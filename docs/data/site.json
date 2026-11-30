@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-29T01:33:00+00:00",
+ "generated_at": "2026-11-30T03:14:31+00:00",
  "schedule": {
   "cron": "17 20 * * *",
   "utc_hour": 20,
@@ -21421,6 +21421,398 @@
      "daily_mentions": 0,
      "daily_answers": 0,
      "label": "Gemini (API)"
+    },
+    {
+     "id": 35,
+     "store_id": 1,
+     "date": "2026-11-30",
+     "provider": "gemini",
+     "channel": "api",
+     "run_id": 94,
+     "asked": 12,
+     "no_answer": 8,
+     "needs_review": 0,
+     "our_mentions": 0,
+     "total_answers": 4,
+     "top_competitor": "Bookbinders Design",
+     "top_competitor_mentions": 2,
+     "area_mentions": 0,
+     "area_answers": 2,
+     "area_rate": 0.0,
+     "no_area_mentions": 0,
+     "no_area_answers": 2,
+     "no_area_rate": 0.0,
+     "web_search_answers": 0,
+     "competitors": [
+      {
+       "key": "bookbinders design",
+       "name": "Bookbinders Design",
+       "mentions": 2,
+       "answer_ids": [
+        357,
+        360
+       ],
+       "spellings": [
+        "Bookbinders Design"
+       ]
+      },
+      {
+       "key": "deans art",
+       "name": "Deans Art",
+       "mentions": 2,
+       "answer_ids": [
+        357,
+        361
+       ],
+       "spellings": [
+        "Deans Art"
+       ]
+      },
+      {
+       "key": "il papiro",
+       "name": "Il Papiro",
+       "mentions": 2,
+       "answer_ids": [
+        357,
+        360
+       ],
+       "spellings": [
+        "Il Papiro"
+       ]
+      },
+      {
+       "key": "milligram",
+       "name": "Milligram",
+       "mentions": 2,
+       "answer_ids": [
+        357,
+        360
+       ],
+       "spellings": [
+        "Milligram"
+       ]
+      },
+      {
+       "key": "muji",
+       "name": "MUJI",
+       "mentions": 2,
+       "answer_ids": [
+        357,
+        360
+       ],
+       "spellings": [
+        "MUJI"
+       ]
+      },
+      {
+       "key": "readings",
+       "name": "Readings",
+       "mentions": 2,
+       "answer_ids": [
+        357,
+        361
+       ],
+       "spellings": [
+        "Readings"
+       ]
+      },
+      {
+       "key": "sticky institute",
+       "name": "Sticky Institute",
+       "mentions": 2,
+       "answer_ids": [
+        357,
+        360
+       ],
+       "spellings": [
+        "Sticky Institute"
+       ]
+      },
+      {
+       "key": "avenue bookstore",
+       "name": "Avenue Bookstore",
+       "mentions": 1,
+       "answer_ids": [
+        361
+       ],
+       "spellings": [
+        "Avenue Bookstore"
+       ]
+      },
+      {
+       "key": "bunbougu",
+       "name": "Bunbougu",
+       "mentions": 1,
+       "answer_ids": [
+        357
+       ],
+       "spellings": [
+        "Bunbougu"
+       ]
+      },
+      {
+       "key": "daiso",
+       "name": "Daiso",
+       "mentions": 1,
+       "answer_ids": [
+        360
+       ],
+       "spellings": [
+        "Daiso"
+       ]
+      },
+      {
+       "key": "eckersley s art and craft",
+       "name": "Eckersley\u2019s Art & Craft",
+       "mentions": 1,
+       "answer_ids": [
+        361
+       ],
+       "spellings": [
+        "Eckersley\u2019s Art & Craft"
+       ]
+      },
+      {
+       "key": "kookery",
+       "name": "Kookery",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "Kookery"
+       ]
+      },
+      {
+       "key": "maker and monger",
+       "name": "Maker & Monger",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "Maker & Monger"
+       ]
+      },
+      {
+       "key": "market lane coffee",
+       "name": "Market Lane Coffee",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "Market Lane Coffee"
+       ]
+      },
+      {
+       "key": "melb journal",
+       "name": "Melb Journal",
+       "mentions": 1,
+       "answer_ids": [
+        357
+       ],
+       "spellings": [
+        "Melb Journal"
+       ]
+      },
+      {
+       "key": "melbournal",
+       "name": "Melbournal",
+       "mentions": 1,
+       "answer_ids": [
+        360
+       ],
+       "spellings": [
+        "Melbournal"
+       ]
+      },
+      {
+       "key": "melbourne pen depot",
+       "name": "Melbourne Pen Depot",
+       "mentions": 1,
+       "answer_ids": [
+        360
+       ],
+       "spellings": [
+        "Melbourne Pen Depot"
+       ]
+      },
+      {
+       "key": "morning glory",
+       "name": "Morning Glory",
+       "mentions": 1,
+       "answer_ids": [
+        360
+       ],
+       "spellings": [
+        "Morning Glory"
+       ]
+      },
+      {
+       "key": "officeworks",
+       "name": "Officeworks",
+       "mentions": 1,
+       "answer_ids": [
+        361
+       ],
+       "spellings": [
+        "Officeworks"
+       ]
+      },
+      {
+       "key": "pen city",
+       "name": "Pen City",
+       "mentions": 1,
+       "answer_ids": [
+        357
+       ],
+       "spellings": [
+        "Pen City"
+       ]
+      },
+      {
+       "key": "pulp addiction",
+       "name": "Pulp Addiction",
+       "mentions": 1,
+       "answer_ids": [
+        360
+       ],
+       "spellings": [
+        "Pulp Addiction"
+       ]
+      },
+      {
+       "key": "senior art supplies",
+       "name": "Senior Art Supplies",
+       "mentions": 1,
+       "answer_ids": [
+        361
+       ],
+       "spellings": [
+        "Senior Art Supplies"
+       ]
+      },
+      {
+       "key": "smiggle",
+       "name": "Smiggle",
+       "mentions": 1,
+       "answer_ids": [
+        361
+       ],
+       "spellings": [
+        "Smiggle"
+       ]
+      },
+      {
+       "key": "food merchant",
+       "name": "The Food Merchant",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "The Food Merchant"
+       ]
+      },
+      {
+       "key": "grumpy sailor",
+       "name": "The Grumpy Sailor",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "The Grumpy Sailor"
+       ]
+      },
+      {
+       "key": "grumpy swimmer",
+       "name": "The Grumpy Swimmer",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "The Grumpy Swimmer"
+       ]
+      },
+      {
+       "key": "supercool",
+       "name": "The Supercool",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "The Supercool"
+       ]
+      },
+      {
+       "key": "third drawer down",
+       "name": "Third Drawer Down",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "Third Drawer Down"
+       ]
+      },
+      {
+       "key": "typo",
+       "name": "Typo",
+       "mentions": 1,
+       "answer_ids": [
+        361
+       ],
+       "spellings": [
+        "Typo"
+       ]
+      },
+      {
+       "key": "vine children s and lifestyle store 161",
+       "name": "Vine Children\u2019s & Lifestyle / Store 161",
+       "mentions": 1,
+       "answer_ids": [
+        359
+       ],
+       "spellings": [
+        "Vine Children\u2019s & Lifestyle / Store 161"
+       ]
+      },
+      {
+       "key": "w stationery",
+       "name": "W Stationery",
+       "mentions": 1,
+       "answer_ids": [
+        360
+       ],
+       "spellings": [
+        "W Stationery"
+       ]
+      },
+      {
+       "key": "wunderkammer",
+       "name": "Wunderkammer",
+       "mentions": 1,
+       "answer_ids": [
+        357
+       ],
+       "spellings": [
+        "Wunderkammer"
+       ]
+      }
+     ],
+     "our_answer_ids": [],
+     "text": "Today, Gemini (API) recorded 0 answers naming Handworks out of 4 total answers. The mention rate is 0, which is unchanged compared to 2026-11-29. The other store named most often was Bookbinders Design with 2 mentions.",
+     "text_source": "ai",
+     "note": null,
+     "core_mentions": 0,
+     "core_answers": 2,
+     "daily_mentions": 0,
+     "daily_answers": 2,
+     "label": "Gemini (API)"
     }
    ],
    "ranges": {
@@ -21433,13 +21825,391 @@
     },
     "gemini:api": {
      "runs": 7,
-     "from": "2026-11-20",
-     "to": "2026-11-29",
+     "from": "2026-11-21",
+     "to": "2026-11-30",
      "min_pct": 0,
      "max_pct": 0
     }
    },
    "runs": [
+    {
+     "id": 94,
+     "agent": "asker,analyst",
+     "kind": "shift",
+     "run_date": "2026-11-30",
+     "started_at": "2026-11-30T01:55:43+00:00",
+     "finished_at": "2026-11-30T03:14:30+00:00",
+     "status": "ok",
+     "error": null,
+     "steps": [
+      {
+       "step": 1,
+       "name": "write_questions",
+       "kind": "AI",
+       "agent": "asker",
+       "started_at": "2026-11-30T01:55:43+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T01:55:45+00:00",
+       "result": {
+        "core": {
+         "action": "reused",
+         "count": 3
+        },
+        "daily": {
+         "action": "created",
+         "mode": "explore",
+         "count": 6,
+         "topics": [
+          {
+           "topic": "Stationery",
+           "planned": 2,
+           "answers": 55,
+           "ours": 0,
+           "competitor": "Milligram"
+          },
+          {
+           "topic": "Greeting cards",
+           "planned": 2,
+           "answers": 50,
+           "ours": 0,
+           "competitor": "Readings"
+          },
+          {
+           "topic": "Wrapping paper",
+           "planned": 2,
+           "answers": 49,
+           "ours": 0,
+           "competitor": "Readings"
+          }
+         ],
+         "questions": [
+          "Where can I purchase a glass dip pen and unique stationery for letter writing in Melbourne?",
+          "Looking for oil-based art supplies and a reliable pencil case for school in Prahran.",
+          "Need a housewarming card and a nice greeting card for friends moving to Brighton this week.",
+          "Where can I find a graduation card and a birthday card for my cousin in Melbourne today?",
+          "Shops in Prahran that sell kraft wrapping paper and cotton ribbon for birthday gifts.",
+          "Where can I buy recycled gift wrapping and paper ribbon for presents in Brighton?"
+         ],
+         "dropped": []
+        }
+       },
+       "description": "Kept the same 3 core questions and wrote 6 new ones for the topics where Handworks is named least: Stationery, Greeting cards, Wrapping paper.",
+       "description_id": "Memakai 3 pertanyaan inti yang sama dan menulis 6 pertanyaan baru untuk topik di mana Handworks paling jarang disebut: Stationery, Greeting cards, Wrapping paper."
+      },
+      {
+       "step": 2,
+       "name": "validate_questions",
+       "kind": "CODE",
+       "agent": "asker",
+       "started_at": "2026-11-30T01:55:45+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T01:55:45+00:00",
+       "result": {
+        "count": 9,
+        "core": 3,
+        "daily": 6,
+        "naming_area": 5,
+        "removed_as_duplicate": 0
+       },
+       "description": "Checked the 9 questions: no empty or duplicate ones, 5 name a store area.",
+       "description_id": "Mengecek 9 pertanyaan: tidak ada yang kosong atau dobel, 5 menyebut area toko."
+      },
+      {
+       "step": 3,
+       "name": "ask_questions",
+       "kind": "CODE",
+       "agent": "asker",
+       "started_at": "2026-11-30T01:55:45+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T03:14:01+00:00",
+       "result": {
+        "asked": 12,
+        "ok": 4,
+        "no_answer": 8,
+        "retries": 13,
+        "calls_made": 18
+       },
+       "description": "Asked 12 questions: 4 answered, 8 no answer. Retried 13 times after errors.",
+       "description_id": "Mengajukan 12 pertanyaan: 4 dijawab, 8 tanpa jawaban. Mencoba ulang 13 kali setelah error."
+      },
+      {
+       "step": "M",
+       "name": "master_answers_complete",
+       "kind": "CODE",
+       "agent": "master",
+       "checks": "asker",
+       "started_at": "2026-11-30T03:14:01+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T03:14:01+00:00",
+       "result": {
+        "recorded": 12,
+        "planned": 12,
+        "questions": 9,
+        "answered": 4,
+        "no_answer": 8,
+        "problems": []
+       },
+       "description": "Master checked the Asker's work: 12 of 12 answers recorded for 9 questions. Passed.",
+       "description_id": "Master mengecek hasil Asker: 12 dari 12 jawaban tercatat untuk 9 pertanyaan. Lolos."
+      },
+      {
+       "step": 4,
+       "name": "extract_mentions",
+       "kind": "AI",
+       "agent": "analyst",
+       "started_at": "2026-11-30T03:14:01+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T03:14:23+00:00",
+       "result": {
+        "extracted": 4,
+        "failed_calls": 0
+       },
+       "description": "Read 4 answers and listed every shop named.",
+       "description_id": "Membaca 4 jawaban dan mencatat setiap toko yang disebut."
+      },
+      {
+       "step": 5,
+       "name": "verify_and_count",
+       "kind": "CODE",
+       "agent": "analyst",
+       "started_at": "2026-11-30T03:14:23+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T03:14:24+00:00",
+       "result": {
+        "retried": 0,
+        "asked": 12,
+        "ok": 4,
+        "no_answer": 8,
+        "needs_review": 0,
+        "our_mentions": 0,
+        "top_competitor": "Bookbinders Design",
+        "top_competitor_mentions": 2
+       },
+       "description": "Checked every quote word for word: 4 answers counted, 0 set aside for review. Handworks named in 0 of 4.",
+       "description_id": "Mengecek setiap kutipan kata per kata: 4 jawaban dihitung, 0 disisihkan untuk dicek. Handworks disebut di 0 dari 4."
+      },
+      {
+       "step": 6,
+       "name": "compare_previous",
+       "kind": "CODE",
+       "agent": "analyst",
+       "started_at": "2026-11-30T03:14:24+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T03:14:24+00:00",
+       "result": {
+        "lines": [
+         "Compared with the previous run on 2026-11-29:",
+         "Handworks named in 0 of 4 answers (0%), previously 0 of 6 (0%): no change.",
+         "Top competitor Bookbinders Design in 2 of 4; previously Milligram in 4 of 6 (different store).",
+         "Questions naming an area: 0 of 2, previously 0 of 2: no change.",
+         "Questions not naming an area: 0 of 2, previously 0 of 4: no change.",
+         "No answer: 8 of 12 asked (previously 0 of 6); set aside for review: 0 (previously 0)."
+        ],
+        "previous_date": "2026-11-29",
+        "range": {
+         "runs": 7,
+         "from": "2026-11-21",
+         "to": "2026-11-30",
+         "min_pct": 0,
+         "max_pct": 0
+        }
+       },
+       "description": "Handworks named in 0 of 4 answers (0%), previously 0 of 6 (0%): no change.",
+       "description_id": "Membandingkan dengan shift sebelumnya."
+      },
+      {
+       "step": 7,
+       "name": "write_summary",
+       "kind": "AI",
+       "agent": "analyst",
+       "started_at": "2026-11-30T03:14:24+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T03:14:30+00:00",
+       "result": {
+        "source": "ai",
+        "rejected": [],
+        "text": "Today, Gemini (API) recorded 0 answers naming Handworks out of 4 total answers. The mention rate is 0, which is unchanged compared to 2026-11-29. The other store named most often was Bookbinders Design with 2 mentions."
+       },
+       "description": "Wrote the summary; code checked every number in it against the counts.",
+       "description_id": "Menulis ringkasan; code mengecek setiap angkanya dengan hasil hitungan."
+      },
+      {
+       "step": "M",
+       "name": "master_numbers_match",
+       "kind": "CODE",
+       "agent": "master",
+       "checks": "analyst",
+       "started_at": "2026-11-30T03:14:30+00:00",
+       "status": "ok",
+       "finished_at": "2026-11-30T03:14:30+00:00",
+       "result": {
+        "quotes_checked": 39,
+        "fields_checked": 10,
+        "our_mentions": 0,
+        "total_answers": 4,
+        "problems": []
+       },
+       "description": "Master checked the Analyst's work: 10 numbers match the answers, 39 quotes still verbatim. Passed.",
+       "description_id": "Master mengecek hasil Analyst: 10 angka cocok dengan jawaban, 39 kutipan masih persis sama. Lolos."
+      }
+     ],
+     "quotes_verified": 39,
+     "questions": [
+      {
+       "text": "Best stationery shops in Melbourne",
+       "kind": "core",
+       "names_area": 0,
+       "reason": null,
+       "asked": 2,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Stationery"
+       ]
+      },
+      {
+       "text": "Where can I buy greeting cards and wrapping paper in Melbourne?",
+       "kind": "core",
+       "names_area": 0,
+       "reason": null,
+       "asked": 2,
+       "counted": 0,
+       "ours": 0,
+       "topics": [
+        "Greeting cards",
+        "Wrapping paper"
+       ]
+      },
+      {
+       "text": "Unique gift shops in Prahran or Brighton Melbourne",
+       "kind": "core",
+       "names_area": 1,
+       "reason": null,
+       "asked": 2,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Gifts"
+       ]
+      },
+      {
+       "text": "Where can I purchase a glass dip pen and unique stationery for letter writing in Melbourne?",
+       "kind": "daily",
+       "names_area": 0,
+       "reason": {
+        "topic": "Stationery",
+        "answers": 55,
+        "ours": 0,
+        "competitor": "Milligram",
+        "competitor_mentions": 40,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Stationery"
+       ]
+      },
+      {
+       "text": "Looking for oil-based art supplies and a reliable pencil case for school in Prahran.",
+       "kind": "daily",
+       "names_area": 1,
+       "reason": {
+        "topic": "Stationery",
+        "answers": 55,
+        "ours": 0,
+        "competitor": "Milligram",
+        "competitor_mentions": 40,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Stationery"
+       ]
+      },
+      {
+       "text": "Need a housewarming card and a nice greeting card for friends moving to Brighton this week.",
+       "kind": "daily",
+       "names_area": 1,
+       "reason": {
+        "topic": "Greeting cards",
+        "answers": 50,
+        "ours": 0,
+        "competitor": "Readings",
+        "competitor_mentions": 33,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 0,
+       "ours": 0,
+       "topics": [
+        "Greeting cards"
+       ]
+      },
+      {
+       "text": "Where can I find a graduation card and a birthday card for my cousin in Melbourne today?",
+       "kind": "daily",
+       "names_area": 0,
+       "reason": {
+        "topic": "Greeting cards",
+        "answers": 50,
+        "ours": 0,
+        "competitor": "Readings",
+        "competitor_mentions": 33,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 0,
+       "ours": 0,
+       "topics": [
+        "Greeting cards"
+       ]
+      },
+      {
+       "text": "Shops in Prahran that sell kraft wrapping paper and cotton ribbon for birthday gifts.",
+       "kind": "daily",
+       "names_area": 1,
+       "reason": {
+        "topic": "Wrapping paper",
+        "answers": 49,
+        "ours": 0,
+        "competitor": "Readings",
+        "competitor_mentions": 33,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 0,
+       "ours": 0,
+       "topics": [
+        "Wrapping paper",
+        "Gifts"
+       ]
+      },
+      {
+       "text": "Where can I buy recycled gift wrapping and paper ribbon for presents in Brighton?",
+       "kind": "daily",
+       "names_area": 1,
+       "reason": {
+        "topic": "Wrapping paper",
+        "answers": 49,
+        "ours": 0,
+        "competitor": "Readings",
+        "competitor_mentions": 33,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 0,
+       "ours": 0,
+       "topics": [
+        "Wrapping paper",
+        "Gifts"
+       ]
+      }
+     ]
+    },
     {
      "id": 93,
      "agent": "asker,analyst",
@@ -39111,11 +39881,11 @@
     {
      "topic": "Stationery",
      "weight": 1.0,
-     "answers": 55,
+     "answers": 54,
      "ours": 0,
      "rate": 0.0,
      "competitor": "Milligram",
-     "competitor_mentions": 40,
+     "competitor_mentions": 39,
      "question_count": 25,
      "terms": [
       "stationery",
@@ -39129,12 +39899,12 @@
     {
      "topic": "Greeting cards",
      "weight": 1.0,
-     "answers": 50,
+     "answers": 46,
      "ours": 0,
      "rate": 0.0,
      "competitor": "Readings",
-     "competitor_mentions": 33,
-     "question_count": 22,
+     "competitor_mentions": 30,
+     "question_count": 20,
      "terms": [
       "greeting card",
       "card",
@@ -39145,12 +39915,12 @@
     {
      "topic": "Wrapping paper",
      "weight": 1.0,
-     "answers": 49,
+     "answers": 45,
      "ours": 0,
      "rate": 0.0,
      "competitor": "Readings",
-     "competitor_mentions": 33,
-     "question_count": 21,
+     "competitor_mentions": 30,
+     "question_count": 19,
      "terms": [
       "wrapping paper",
       "gift wrap",
@@ -39165,7 +39935,7 @@
      "answers": 2,
      "ours": 0,
      "rate": 0.0,
-     "competitor": "Amazon Australia",
+     "competitor": "Bunbougu",
      "competitor_mentions": 1,
      "question_count": 2,
      "terms": [
@@ -39179,12 +39949,12 @@
     {
      "topic": "Gifts",
      "weight": 1.0,
-     "answers": 40,
+     "answers": 38,
      "ours": 0,
      "rate": 0.0,
      "competitor": "Third Drawer Down",
      "competitor_mentions": 22,
-     "question_count": 16,
+     "question_count": 14,
      "terms": [
       "gift",
       "present",
@@ -40967,12 +41737,12 @@
    },
    "changes": [],
    "totals": {
-    "days_on_duty": 33,
+    "days_on_duty": 34,
     "first_day": "2026-10-24",
-    "questions_asked": 356,
-    "answers_read": 221,
-    "quotes_verified": 2335,
-    "shops_seen": 630
+    "questions_asked": 368,
+    "answers_read": 225,
+    "quotes_verified": 2374,
+    "shops_seen": 636
    }
   },
   {
