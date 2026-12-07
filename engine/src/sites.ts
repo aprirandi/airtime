@@ -175,12 +175,21 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
   const headers: Record<string, string> = { apikey: key, "content-type": "application/json" }
   if (!key.startsWith("sb_")) headers["authorization"] = `Bearer ${key}`
   const call = async (path: string, init: { method?: string; body?: unknown; prefer?: string } = {}) => {
-    const res = await doFetch(`${root}/${path}`, {
-      method: init.method ?? "GET",
-      headers: { ...headers, ...(init.prefer ? { prefer: init.prefer } : {}) },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    })
-    const text = await res.text()
+    let res: Awaited<ReturnType<FetchLike>>
+    let text: string
+    try {
+      res = await doFetch(`${root}/${path}`, {
+        method: init.method ?? "GET",
+        headers: { ...headers, ...(init.prefer ? { prefer: init.prefer } : {}) },
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      })
+      text = await res.text()
+    } catch (err) {
+      // the storage could not be reached at all (the name does not resolve, the connection is refused or times out):
+      // say so with the system's error code only, never the address or the key
+      const cause = (err as { cause?: { code?: unknown } } | null)?.cause?.code ?? (err as { name?: unknown } | null)?.name
+      throw new StoreError("storage unreachable", `supabase unreachable ${String(cause ?? "error").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 30)}`)
+    }
     if (!res.ok) {
       let code = ""
       try {
@@ -190,7 +199,12 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
       }
       throw new StoreError(`storage answered ${res.status}`, `supabase ${res.status}${code ? ` ${code.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 20)}` : ""}`)
     }
-    return text ? JSON.parse(text) : null
+    if (!text) return null
+    try {
+      return JSON.parse(text)
+    } catch {
+      throw new StoreError("storage answered with something that is not data", `supabase ${res.status} not json`)
+    }
   }
   const eq = (v: string) => encodeURIComponent(v)
   return {

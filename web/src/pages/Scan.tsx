@@ -51,7 +51,7 @@ export function Scan({ url, platform, go }: { url: string; platform: string; go:
     if (!text) return
     const query = chosen ? `?platform=${encodeURIComponent(chosen)}` : ""
     const plain = () => go(`#/check/${encodeURIComponent(text)}${query}`)
-    // A page of their own for the website; when pages are not switched on, the plain check as before.
+    // A page of their own for the website; when pages are not switched on, or cannot be reached, the plain check as before.
     const id = ++run.current
     setState({ kind: "loading", host: hostOf(text) })
     createSite(text, chosen)
@@ -59,7 +59,7 @@ export function Scan({ url, platform, go }: { url: string; platform: string; go:
       .catch((err: Error) => {
         if (id !== run.current) return
         const f = err instanceof ScanFailure ? err : new ScanFailure("failed", "failed")
-        if (f.code === "storage_off" || f.code === "network") return plain()
+        if (f.code === "storage_off" || f.code === "storage" || f.code === "network") return plain()
         setState({ kind: "error", code: f.code, message: f.message, host: hostOf(text) })
       })
   }
@@ -148,7 +148,7 @@ export function Scan({ url, platform, go }: { url: string; platform: string; go:
         <Card>
           <CardContent className="space-y-2 text-sm" role="alert">
             <div className="text-destructive font-medium">
-              {["bad_address", "too_many", "unreachable", "timeout", "network", "failed"].includes(state.code) ? t(`scan.error.${state.code}`) : t("scan.error.failed")}
+              {["bad_address", "too_many", "unreachable", "timeout", "network", "failed", "storage", "storage_off"].includes(state.code) ? t(`scan.error.${state.code}`) : t("scan.error.failed")}
             </div>
             {["unreachable", "bad_address"].includes(state.code) && (
               <p className="text-muted-foreground text-xs">{t(`scan.hint.${state.code}`, { host: state.host })}</p>

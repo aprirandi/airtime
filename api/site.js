@@ -25163,12 +25163,19 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
   const headers = { apikey: key, "content-type": "application/json" };
   if (!key.startsWith("sb_")) headers["authorization"] = `Bearer ${key}`;
   const call = async (path, init = {}) => {
-    const res = await doFetch(`${root}/${path}`, {
-      method: init.method ?? "GET",
-      headers: { ...headers, ...init.prefer ? { prefer: init.prefer } : {} },
-      body: init.body === void 0 ? void 0 : JSON.stringify(init.body)
-    });
-    const text = await res.text();
+    let res;
+    let text;
+    try {
+      res = await doFetch(`${root}/${path}`, {
+        method: init.method ?? "GET",
+        headers: { ...headers, ...init.prefer ? { prefer: init.prefer } : {} },
+        body: init.body === void 0 ? void 0 : JSON.stringify(init.body)
+      });
+      text = await res.text();
+    } catch (err) {
+      const cause = err?.cause?.code ?? err?.name;
+      throw new StoreError("storage unreachable", `supabase unreachable ${String(cause ?? "error").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 30)}`);
+    }
     if (!res.ok) {
       let code = "";
       try {
@@ -25177,7 +25184,12 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
       }
       throw new StoreError(`storage answered ${res.status}`, `supabase ${res.status}${code ? ` ${code.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 20)}` : ""}`);
     }
-    return text ? JSON.parse(text) : null;
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new StoreError("storage answered with something that is not data", `supabase ${res.status} not json`);
+    }
   };
   const eq = (v) => encodeURIComponent(v);
   return {
