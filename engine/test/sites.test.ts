@@ -3,7 +3,7 @@ import replay from "./replay.json"
 import { clearCache, MemoryLimiter } from "../src/api"
 import { buildGuide, scriptTag } from "../src/guide"
 import { Response, type Fetcher } from "../src/http"
-import { handleSite, hashToken, memoryStore, newToken, storeFromEnv, supabaseStore, type SiteDeps, type SiteStore } from "../src/sites"
+import { handleSite, hashToken, memoryStore, newToken, storeFromEnv, StoreError, supabaseStore, type SiteDeps, type SiteStore } from "../src/sites"
 
 // Two recorded sites on shop.test: a good one (scenario 0) and a weaker one. The address typed is example-shop.com.
 const bodies = replay.bodies as Record<string, string>
@@ -167,6 +167,21 @@ describe("Supabase over its REST interface", () => {
     }
     return { seen, doFetch }
   }
+
+  it("says when the storage cannot be reached, with the error code and without the address or the key", async () => {
+    const down = async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND", hostname: "proj.supabase.co" } })
+    }
+    const store = supabaseStore("https://proj.supabase.co", "SECRET", down)
+    const err = await store.createSite({ token_hash: "h", url: "https://x.com", host: "x.com", platform: "", name: "x.com" }).catch((e) => e)
+    expect(err).toBeInstanceOf(StoreError)
+    expect(err.detail).toBe("supabase unreachable ENOTFOUND")
+    expect(JSON.stringify(err.detail)).not.toMatch(/SECRET|proj/)
+    const r = await call({ store, fetcher: serve(0), createLimiter: new MemoryLimiter(100), rescanLimiter: new MemoryLimiter(100) }, { action: "create", url: "example-shop.com" })
+    expect(r.status).toBe(502)
+    expect(r.body["error"]).toBe("storage")
+    expect(r.body["detail"]).toBe("supabase unreachable ENOTFOUND")
+  })
 
   it("sends the key only in headers and stores only the hash of the link", async () => {
     const f = fake(() => [{ id: "uuid-1", token_hash: "h", url: "https://x.com", host: "x.com", platform: "", name: "x.com", created_at: "now" }])

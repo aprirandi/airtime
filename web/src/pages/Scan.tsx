@@ -148,7 +148,7 @@ export function Scan({ url, platform, go }: { url: string; platform: string; go:
         <Card>
           <CardContent className="space-y-2 text-sm" role="alert">
             <div className="text-destructive font-medium">
-              {["bad_address", "too_many", "unreachable", "timeout", "network", "failed"].includes(state.code) ? t(`scan.error.${state.code}`) : t("scan.error.failed")}
+              {["bad_address", "too_many", "unreachable", "timeout", "network", "failed", "storage", "storage_off"].includes(state.code) ? t(`scan.error.${state.code}`) : t("scan.error.failed")}
             </div>
             {["unreachable", "bad_address"].includes(state.code) && (
               <p className="text-muted-foreground text-xs">{t(`scan.hint.${state.code}`, { host: state.host })}</p>
