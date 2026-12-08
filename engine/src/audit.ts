@@ -7,7 +7,7 @@ import type { Fetcher } from "./http"
 import { allPrompt, fixPrompt } from "./prompts"
 import { REGISTRY } from "./registry"
 import { coverage, gaps, limitedGaps, scoreRows } from "./score"
-import { detectPlatform } from "./platform"
+import { detectPlatform, shopifyDomainOf } from "./platform"
 import { isPasswordPage } from "./storefront"
 import { buildFixes, fixDrafts, profileHint, llmsText, siteName, siteSummary } from "./fixer"
 import { collect, type ScanConfig, type Snapshot } from "./snapshot"
@@ -89,6 +89,8 @@ export async function runAudit(fetch: Fetcher, options: AuditOptions) {
     platform_guess: platform === options.platform ? "" : platform,
     // the homepage was Shopify's password page: this score reads that page, not the store
     password_protected: isPasswordPage(snapshot.homeHtml.text),
+    // the store's own myshopify.com address, so connecting needs no typing
+    shopify_domain: shopifyDomainOf(new URL(snapshot.base).host, snapshot.homeHtml.text),
     site_summary: siteSummary(snapshot),
     prompt_all: allPrompt(gapRows, target, platform, "en", scanned),
     prompt_all_id: allPrompt(gapRows, target, platform, "id", scanned),

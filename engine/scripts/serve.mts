@@ -31,6 +31,8 @@ const lockedStore = `<html lang="en"><head><title>Locked Demo</title><script src
 const html = (url: string, body: string, headers: Record<string, string> = {}, status = 200) =>
   new Response(url, { status, finalUrl: url, headers: { "content-type": "text/html; charset=utf-8", ...headers }, body: new TextEncoder().encode(body), chain: [], error: "" })
 const fake: Fetcher = async (rawUrl, o) => {
+  // an open store on its own myshopify.com address
+  if (rawUrl.includes("open-shop.myshopify.com")) return new URL(rawUrl).pathname === "/" ? html(rawUrl, lockedStore) : new Response(rawUrl, { status: 404, finalUrl: rawUrl })
   if (rawUrl.includes(LOCKED)) {
     const path = new URL(rawUrl).pathname
     if (path === "/password" && o?.method === "POST") {

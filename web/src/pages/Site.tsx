@@ -238,7 +238,7 @@ function SiteFix({ fix, meta, view, busy, onChoose }: { fix: Fix; meta: FixMeta;
 }
 
 /** Under the store's name, when the store is behind its storefront password: the field for it, and where a refusal is said. Nothing when the store is open. */
-function StorefrontInline({ view, busy, notice, detail, onSet, onClear }: { view: SiteView; busy: boolean; notice: string; detail: string; onSet: (password: string) => void; onClear: () => void }) {
+function StorefrontInline({ view, busy, running, notice, detail, onSet, onClear }: { view: SiteView; busy: boolean; running: boolean; notice: string; detail: string; onSet: (password: string) => void; onClear: () => void }) {
   const { t } = useI18n()
   const [password, setPassword] = useState("")
   const sf = view.storefront
@@ -273,7 +273,7 @@ function StorefrontInline({ view, busy, notice, detail, onSet, onClear }: { view
               className="border-input bg-background h-8 w-56 rounded-md border px-2.5 text-sm"
             />
             <Button type="submit" size="sm" disabled={busy || !password}>
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              {running ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
               {t("storefront.read")}
             </Button>
           </form>
@@ -289,7 +289,7 @@ function StorefrontInline({ view, busy, notice, detail, onSet, onClear }: { view
 /** Connecting the store, so that the Fixer can later put its files in the theme for the owner. Nothing is changed by connecting. */
 function ShopifyCard({ view, token, busy, onDisconnect, onClose }: { view: SiteView; token: string; busy: boolean; onDisconnect: () => void; onClose: () => void }) {
   const { t } = useI18n()
-  const [shop, setShop] = useState("")
+  const [shop, setShop] = useState(view.shopify?.suggested ?? "")
   const [working, setWorking] = useState(false)
   const [error, setError] = useState("")
   const connected = view.shopify?.connected
@@ -364,12 +364,16 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const { t, pick } = useI18n()
   const [state, setState] = useState<State>({ kind: "loading" })
   const [busy, setBusy] = useState(false)
+  // which action is running, so that only its own button shows it: every other button is only held until it is done
+  const [working, setWorking] = useState("")
   const [copied, setCopied] = useState(false)
   const [ask, setAsk] = useState<AskState>({ kind: "idle" })
   const triedAsk = useRef(false)
   const [notice, setNotice] = useState("")
   const [noticeDetail, setNoticeDetail] = useState("")
   const [shopifyOpen, setShopifyOpen] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const [connectError, setConnectError] = useState("")
   // what Shopify answered when the owner came back from connecting, shown once
   const [flash] = useState(() => {
     try {
@@ -396,8 +400,9 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   }, [token])
 
   const act = useCallback(
-    async (job: () => Promise<SiteView>): Promise<SiteView | undefined> => {
+    async (job: () => Promise<SiteView>, label = ""): Promise<SiteView | undefined> => {
       setBusy(true)
+      setWorking(label)
       setNotice("")
       setNoticeDetail("")
       try {
@@ -415,6 +420,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
         return undefined
       } finally {
         setBusy(false)
+        setWorking("")
       }
     },
     []
@@ -448,8 +454,25 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
     }
   }, [state, startAsk])
 
+  // The store is already known from the address that was typed at the start: one press goes straight to Shopify's approval page.
+  const connectNow = async () => {
+    setConnecting(true)
+    setConnectError("")
+    try {
+      try {
+        sessionStorage.setItem(PENDING_KEY, token)
+      } catch {
+        /* without it the owner opens their page again from their own link */
+      }
+      window.location.assign((await shopifyConnect(token)).url)
+    } catch (err) {
+      setConnecting(false)
+      setConnectError(err instanceof ScanFailure && err.code === "bad_shop" ? "badShop" : "failed")
+      setShopifyOpen(true)
+    }
+  }
   const recheck = async () => {
-    const view = await act(() => rescanSite(token))
+    const view = await act(() => rescanSite(token), "recheck")
     const a = view?.asker
     const last = a?.history.at(-1)
     // after a re-check, ask again by itself when enough time has passed since the last time
@@ -526,7 +549,8 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{view.site.host}</h1>
             <p className="text-muted-foreground text-sm">{t("site.checked", { d: fmtDate(audit.scanned_at.slice(0, 10)) })}{view.site.platform_used ? ` · ${PLATFORM_NAME[view.site.platform_used] ?? view.site.platform_used}${view.site.platform ? "" : t("site.detected")}` : ""}</p>
-            <StorefrontInline view={view} busy={busy} notice={notice} detail={noticeDetail} onSet={(pw) => void act(() => passwordSet(token, pw))} onClear={() => void act(() => passwordClear(token))} />
+            {connectError && !shopifyOpen && <p className="text-destructive mt-1 text-xs">{t(`shopify.${connectError}`)}</p>}
+            <StorefrontInline view={view} busy={busy} running={working === "password"} notice={notice} detail={noticeDetail} onSet={(pw) => void act(() => passwordSet(token, pw), "password")} onClear={() => void act(() => passwordClear(token), "password")} />
             <p className="text-muted-foreground mt-1 text-xs">{t("site.linkShort")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -536,8 +560,8 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
                   <Check className="size-4" aria-hidden="true" /> {t("shopify.badge")}
                 </Button>
               ) : (
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setShopifyOpen((o) => !o)}>
-                  <Store className="size-4" aria-hidden="true" /> {t("shopify.connect")}
+                <Button size="sm" variant="outline" className="gap-1.5" disabled={connecting} onClick={() => (view.shopify?.suggested ? void connectNow() : setShopifyOpen((o) => !o))}>
+                  {connecting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Store className="size-4" aria-hidden="true" />} {t("shopify.connect")}
                 </Button>
               ))}
             <Button
@@ -558,7 +582,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
             </Button>
             {current === "audit" && (
               <Button onClick={recheck} disabled={busy} className="gap-2">
-                {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />} {busy ? t("site.rechecking") : t("site.recheck")}
+                {working === "recheck" ? <Loader2 className="animate-spin" /> : <RefreshCw />} {working === "recheck" ? t("site.rechecking") : t("site.recheck")}
               </Button>
             )}
           </div>

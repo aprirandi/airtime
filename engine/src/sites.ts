@@ -32,6 +32,8 @@ export interface ScanSummary {
   scanned_at: string
   score: number | null
   label: string
+  /** the check only saw a store's password page: its score says little about the store */
+  protected?: boolean
 }
 
 export interface AskerSummary {
@@ -136,11 +138,13 @@ export function memoryStore(): SiteStore {
       return last ? { scanned_at: last.scanned_at, result: last.result } : null
     },
     async firstScan(siteId) {
-      const first = scans.get(siteId)?.[0]
+      // the first look at the store itself: a check that only saw its password page is not a "before"
+      const list = scans.get(siteId) ?? []
+      const first = list.find((x) => !(x.result as { password_protected?: boolean }).password_protected) ?? list[0]
       return first ? { scanned_at: first.scanned_at, score: first.score, label: first.label, gaps: first.result.gaps } : null
     },
     async history(siteId) {
-      return (scans.get(siteId) ?? []).map(({ scanned_at, score, label }) => ({ scanned_at, score, label }))
+      return (scans.get(siteId) ?? []).map(({ scanned_at, score, label, result }) => ({ scanned_at, score, label, protected: Boolean((result as { password_protected?: boolean }).password_protected) }))
     },
     async setFixState(siteId, checkId, state) {
       states.set(siteId, { ...(states.get(siteId) ?? {}), [checkId]: state })
@@ -254,11 +258,16 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
       return rows[0] ?? null
     },
     async firstScan(siteId) {
-      const rows = (await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label,gaps:result->gaps&order=scanned_at.asc&limit=1`)) as (ScanSummary & { gaps: string[] })[]
-      return rows[0] ?? null
+      // the first look at the store itself: a check that only saw its password page is not a "before"
+      const pick = "select=scanned_at,score,label,gaps:result->gaps&order=scanned_at.asc&limit=1"
+      const real = (await call(`scans?site_id=eq.${eq(siteId)}&or=(result->>password_protected.is.null,result->>password_protected.neq.true)&${pick}`)) as (ScanSummary & { gaps: string[] })[]
+      if (real[0]) return real[0]
+      const any = (await call(`scans?site_id=eq.${eq(siteId)}&${pick}`)) as (ScanSummary & { gaps: string[] })[]
+      return any[0] ?? null
     },
     async history(siteId) {
-      return (await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label&order=scanned_at.asc&limit=60`)) as ScanSummary[]
+      const rows = (await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label,protected:result->password_protected&order=scanned_at.asc&limit=60`)) as (Omit<ScanSummary, "protected"> & { protected: unknown })[]
+      return rows.map((r) => ({ ...r, protected: r.protected === true }))
     },
     async setFixState(siteId, checkId, state) {
       await call("fix_states?on_conflict=site_id,check_id", {
@@ -438,13 +447,15 @@ async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on:
     site: { host: site.host, url: site.url, platform: site.platform, platform_used: platform, name: site.name, created_at: site.created_at },
     latest,
     baseline: first,
-    history,
+    // the checks that read the store itself; those that only saw a password page are left out of the comparison
+    history: history.some((h) => !h.protected) ? history.filter((h) => !h.protected) : history,
     states,
     // gaps in the first scan that now pass: found by the check itself, whoever did the work
     done: (first?.gaps ?? []).filter((id) => passing.has(id)),
     guides,
     // the Shopify store connected to this page, if any: never its tokens
-    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection) },
+    // `suggested` is the store's own address, known from the page that was asked for: connecting needs no typing when it is there
+    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: (scan.result as { shopify_domain?: string }).shopify_domain || "" },
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean((scan.result as { password_protected?: boolean }).password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
@@ -558,7 +569,10 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
     }
     if (req.action === "shopify_connect") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
-      const started = connectStart(deps.shopify, site.id, req.shop)
+      // without an address typed, the page's own store is used
+      const last = await store.latestScan(site.id)
+      const suggested = (last?.result as { shopify_domain?: string } | undefined)?.shopify_domain || ""
+      const started = connectStart(deps.shopify, site.id, req.shop === undefined || req.shop === "" ? suggested : req.shop)
       if (!started.ok) return fail(400, started.error, started.message)
       return { status: 200, body: { url: started.url } }
     }

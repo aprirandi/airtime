@@ -23282,6 +23282,13 @@ function detectPlatform(html) {
   if (/<meta[^>]+name=["']generator["'][^>]+content=["']Squarespace|static1\.squarespace\.com|assets\.squarespace\.com/i.test(page)) return "squarespace";
   return "";
 }
+function shopifyDomainOf(host, html) {
+  const own = host.toLowerCase();
+  if (/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(own)) return own;
+  const page = html.slice(0, 4e5);
+  const m = /Shopify\.shop\s*=\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page) ?? /["']myshopify_domain["']\s*:\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page) ?? /["']shop["']\s*:\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page);
+  return m ? m[1].toLowerCase() : "";
+}
 
 // src/storefront.ts
 function isPasswordPage(html) {
@@ -24020,6 +24027,8 @@ async function runAudit(fetch, options) {
     platform_guess: platform === options.platform ? "" : platform,
     // the homepage was Shopify's password page: this score reads that page, not the store
     password_protected: isPasswordPage(snapshot.homeHtml.text),
+    // the store's own myshopify.com address, so connecting needs no typing
+    shopify_domain: shopifyDomainOf(new URL(snapshot.base).host, snapshot.homeHtml.text),
     site_summary: siteSummary(snapshot),
     prompt_all: allPrompt(gapRows, target, platform, "en", scanned),
     prompt_all_id: allPrompt(gapRows, target, platform, "id", scanned),

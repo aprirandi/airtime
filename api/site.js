@@ -23282,6 +23282,13 @@ function detectPlatform(html) {
   if (/<meta[^>]+name=["']generator["'][^>]+content=["']Squarespace|static1\.squarespace\.com|assets\.squarespace\.com/i.test(page)) return "squarespace";
   return "";
 }
+function shopifyDomainOf(host, html) {
+  const own = host.toLowerCase();
+  if (/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(own)) return own;
+  const page = html.slice(0, 4e5);
+  const m = /Shopify\.shop\s*=\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page) ?? /["']myshopify_domain["']\s*:\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page) ?? /["']shop["']\s*:\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page);
+  return m ? m[1].toLowerCase() : "";
+}
 
 // src/storefront.ts
 function isPasswordPage(html) {
@@ -24020,6 +24027,8 @@ async function runAudit(fetch2, options) {
     platform_guess: platform === options.platform ? "" : platform,
     // the homepage was Shopify's password page: this score reads that page, not the store
     password_protected: isPasswordPage(snapshot.homeHtml.text),
+    // the store's own myshopify.com address, so connecting needs no typing
+    shopify_domain: shopifyDomainOf(new URL(snapshot.base).host, snapshot.homeHtml.text),
     site_summary: siteSummary(snapshot),
     prompt_all: allPrompt(gapRows, target, platform, "en", scanned),
     prompt_all_id: allPrompt(gapRows, target, platform, "id", scanned),
@@ -25384,11 +25393,15 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
       return rows[0] ?? null;
     },
     async firstScan(siteId) {
-      const rows = await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label,gaps:result->gaps&order=scanned_at.asc&limit=1`);
-      return rows[0] ?? null;
+      const pick = "select=scanned_at,score,label,gaps:result->gaps&order=scanned_at.asc&limit=1";
+      const real = await call(`scans?site_id=eq.${eq(siteId)}&or=(result->>password_protected.is.null,result->>password_protected.neq.true)&${pick}`);
+      if (real[0]) return real[0];
+      const any = await call(`scans?site_id=eq.${eq(siteId)}&${pick}`);
+      return any[0] ?? null;
     },
     async history(siteId) {
-      return await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label&order=scanned_at.asc&limit=60`);
+      const rows = await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label,protected:result->password_protected&order=scanned_at.asc&limit=60`);
+      return rows.map((r) => ({ ...r, protected: r.protected === true }));
     },
     async setFixState(siteId, checkId, state) {
       await call("fix_states?on_conflict=site_id,check_id", {
@@ -25524,13 +25537,15 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     site: { host: site.host, url: site.url, platform: site.platform, platform_used: platform, name: site.name, created_at: site.created_at },
     latest,
     baseline: first,
-    history,
+    // the checks that read the store itself; those that only saw a password page are left out of the comparison
+    history: history.some((h) => !h.protected) ? history.filter((h) => !h.protected) : history,
     states,
     // gaps in the first scan that now pass: found by the check itself, whoever did the work
     done: (first?.gaps ?? []).filter((id) => passing.has(id)),
     guides,
     // the Shopify store connected to this page, if any: never its tokens
-    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection) },
+    // `suggested` is the store's own address, known from the page that was asked for: connecting needs no typing when it is there
+    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: scan.result.shopify_domain || "" },
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean(scan.result.password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
@@ -25642,7 +25657,9 @@ async function handleSite(req, deps = {}) {
     }
     if (req.action === "shopify_connect") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
-      const started = connectStart(deps.shopify, site.id, req.shop);
+      const last = await store.latestScan(site.id);
+      const suggested = last?.result?.shopify_domain || "";
+      const started = connectStart(deps.shopify, site.id, req.shop === void 0 || req.shop === "" ? suggested : req.shop);
       if (!started.ok) return fail(400, started.error, started.message);
       return { status: 200, body: { url: started.url } };
     }

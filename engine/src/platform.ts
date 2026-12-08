@@ -10,3 +10,18 @@ export function detectPlatform(html: string): "wordpress" | "shopify" | "wix" | 
   if (/<meta[^>]+name=["']generator["'][^>]+content=["']Squarespace|static1\.squarespace\.com|assets\.squarespace\.com/i.test(page)) return "squarespace"
   return ""
 }
+
+/**
+ * The store's own myshopify.com address, when the page it was asked for is on it or says so: the address itself, or the one
+ * Shopify's scripts put in the page. Empty when neither tells. Only a well-formed myshopify.com address is ever returned.
+ */
+export function shopifyDomainOf(host: string, html: string): string {
+  const own = host.toLowerCase()
+  if (/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(own)) return own
+  const page = html.slice(0, 400_000)
+  const m =
+    /Shopify\.shop\s*=\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page) ??
+    /["']myshopify_domain["']\s*:\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page) ??
+    /["']shop["']\s*:\s*["']([a-z0-9][a-z0-9-]*\.myshopify\.com)["']/i.exec(page)
+  return m ? (m[1] as string).toLowerCase() : ""
+}

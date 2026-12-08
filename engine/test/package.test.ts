@@ -138,7 +138,7 @@ describe("llms.txt for WordPress", () => {
   })
 })
 
-import { detectPlatform } from "../src/platform"
+import { detectPlatform, shopifyDomainOf } from "../src/platform"
 
 describe("platform when the client did not say", () => {
   it("reads WordPress and Shopify from the homepage, and nothing else", () => {
@@ -197,5 +197,20 @@ describe("content signals for Shopify", () => {
     expect((CHECKS.content_signals!(s) as { result: string }).result).toBe("pass")
     const two = { robots: { ok: true, text: "User-agent: *\nContent-Signal: search=yes, ai-input=no\n" } } as never
     expect((CHECKS.content_signals!(two) as { result: string }).result).toBe("partial")
+  })
+})
+
+describe("the store's own address", () => {
+  it("is the page's own host when that is a myshopify.com address", () => {
+    expect(shopifyDomainOf("Handworks-Staging.myshopify.com", "")).toBe("handworks-staging.myshopify.com")
+  })
+  it("is read from the page when the store has its own domain", () => {
+    expect(shopifyDomainOf("www.shop.com", '<script>Shopify.shop = "My-Shop.myshopify.com";</script>')).toBe("my-shop.myshopify.com")
+    expect(shopifyDomainOf("www.shop.com", '{"myshopify_domain":"a-b.myshopify.com"}')).toBe("a-b.myshopify.com")
+  })
+  it("is empty when nothing says, and never a made-up address", () => {
+    expect(shopifyDomainOf("www.shop.com", "<html></html>")).toBe("")
+    expect(shopifyDomainOf("www.shop.com", '<script>Shopify.shop = "evil.example.com";</script>')).toBe("")
+    expect(shopifyDomainOf("shop.myshopify.com.evil.com", "")).toBe("")
   })
 })
