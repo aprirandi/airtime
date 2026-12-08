@@ -25501,6 +25501,9 @@ function storeFromEnv(env = process.env) {
   const key = env["SUPABASE_SERVICE_ROLE_KEY"];
   return url && key ? supabaseStore(url, key) : null;
 }
+function knownShop(host, result) {
+  return shopifyDomainOf(host, "") || result?.shopify_domain || "";
+}
 var defaultCreate = new MemoryLimiter(5, 60 * 6e4);
 var defaultRescan = new MemoryLimiter(6, 10 * 6e4);
 var defaultPassword = new MemoryLimiter(5, 10 * 6e4);
@@ -25545,7 +25548,7 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     guides,
     // the Shopify store connected to this page, if any: never its tokens
     // `suggested` is the store's own address, known from the page that was asked for: connecting needs no typing when it is there
-    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: scan.result.shopify_domain || "" },
+    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: knownShop(site.host, scan.result) },
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean(scan.result.password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
@@ -25658,7 +25661,7 @@ async function handleSite(req, deps = {}) {
     if (req.action === "shopify_connect") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
       const last = await store.latestScan(site.id);
-      const suggested = last?.result?.shopify_domain || "";
+      const suggested = knownShop(site.host, last?.result);
       const started = connectStart(deps.shopify, site.id, req.shop === void 0 || req.shop === "" ? suggested : req.shop);
       if (!started.ok) return fail(400, started.error, started.message);
       return { status: 200, body: { url: started.url } };
