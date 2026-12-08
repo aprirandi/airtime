@@ -62,6 +62,8 @@ describe("a store behind its password", () => {
     const r = await create(deps, { password: "nope" })
     expect(r.status).toBe(400)
     expect(r.body["error"]).toBe("password_wrong")
+    expect(String(r.body["detail"])).toContain("the password page")
+    expect(JSON.stringify(r.body)).not.toContain("nope")
     expect(await store.findSite(hashToken(TOKEN))).toBeNull()
   })
 

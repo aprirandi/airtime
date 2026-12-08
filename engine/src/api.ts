@@ -118,7 +118,11 @@ export async function handleAudit(req: ApiRequest, deps: Deps = {}): Promise<Api
 }
 
 /** Run one audit with a deadline, and turn the ways it can fail into the answers the service gives. */
-class PasswordWrong extends Error {}
+class PasswordWrong extends Error {
+  constructor(readonly detail: string = "") {
+    super("password")
+  }
+}
 
 export async function scanAddress(
   parsed: { baseUrl: string; host: string }, platform: string, deps: Deps = {}, options: { password?: string } = {}
@@ -136,7 +140,7 @@ export async function scanAddress(
         if (login.ok) {
           use = withStorefrontCookie(fetcher, parsed.host, login.cookie)
           password = "used"
-        } else if (login.reason === "wrong") throw new PasswordWrong()
+        } else if (login.reason === "wrong") throw new PasswordWrong(login.detail)
         else if (login.reason === "not_protected") password = "unused"
         else throw new ScanError(`could not reach ${parsed.host}: no answer`)
       }
@@ -150,7 +154,10 @@ export async function scanAddress(
     ])
     return { ok: true, result, password }
   } catch (err) {
-    if (err instanceof PasswordWrong) return { ok: false, response: fail(400, "password_wrong", "The store did not accept that password.") }
+    if (err instanceof PasswordWrong) {
+      const res = fail(400, "password_wrong", "The store did not accept that password.")
+      return { ok: false, response: { ...res, body: { ...res.body, detail: err.detail } } }
+    }
     if (err instanceof ScanError) return { ok: false, response: fail(422, "unreachable", `We could not open ${parsed.host}: ${err.message.replace(/^could not reach \S+: ?/, "")}`) }
     if ((err as Error).message === "deadline") return { ok: false, response: fail(504, "timeout", "The website took too long to answer.") }
     return { ok: false, response: fail(500, "failed", "Something went wrong while checking the website.") }

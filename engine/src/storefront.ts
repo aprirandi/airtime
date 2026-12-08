@@ -63,7 +63,16 @@ export function withStorefrontCookie(fetch: Fetcher, host: string, value: string
 
 export type LoginResult =
   | { ok: true; cookie: string }
-  | { ok: false; reason: "wrong" | "unreachable" | "not_protected" }
+  /** `detail` says what the store answered, by status, address and cookie names only: no password, no cookie value */
+  | { ok: false; reason: "wrong" | "unreachable" | "not_protected"; detail?: string }
+
+const where = (url: string) => {
+  try {
+    return new URL(url).pathname || "/"
+  } catch {
+    return "?"
+  }
+}
 
 /**
  * Logs in with the password. "wrong" means the store did not accept it; "not_protected" means the store has no password
@@ -95,12 +104,12 @@ async function post(fetch: Fetcher, host: string, base: string, page: Response, 
     headers: { "content-type": "application/x-www-form-urlencoded", origin: new URL(base).origin, referer: pageUrl },
   })
   if (posted.error || posted.status === 0) return { ok: false, reason: "unreachable" }
+  // Every cookie the store sends back counts, whatever its name: the proof is that the front door then opens, not what a cookie is called.
   const given = cookiePairs(posted.header("set-cookie"))
-  if (!given.some(([k]) => k === "storefront_digest")) return { ok: false, reason: "wrong" }
   for (const [k, v] of given) jar.set(k, v)
-  // the cookies only count if the store now shows itself instead of the password page
   const cookie = header(jar)
   const check = await withStorefrontCookie(fetch, host, cookie)(`${base}/`)
-  if (check.error || isPasswordPage(check.text)) return { ok: false, reason: "wrong" }
+  const detail = `post ${posted.status}${posted.header("location") ? ` to ${where(posted.header("location"))}` : ""}; cookies set: ${given.map(([k]) => k).join(", ") || "none"}; front door after: ${check.error ? "no answer" : `${check.status} at ${where(check.finalUrl || check.url)}, ${isPasswordPage(check.text) ? "the password page" : "the store"}`}`
+  if (check.error || isPasswordPage(check.text)) return { ok: false, reason: "wrong", detail }
   return { ok: true, cookie }
 }

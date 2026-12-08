@@ -87,7 +87,35 @@ describe("logging in to a password-protected store", () => {
     expect(page.text).toContain("The real store")
   })
   it("says the password was wrong, and no cookie comes out of it", async () => {
-    expect(await storefrontLogin(fetcher(), base, "nope")).toEqual({ ok: false, reason: "wrong" })
+    const r = await storefrontLogin(fetcher(), base, "nope")
+    expect(r).toMatchObject({ ok: false, reason: "wrong" })
+    // it says what the store answered, and never the password or a cookie value
+    const detail = (r as { detail?: string }).detail ?? ""
+    expect(detail).toContain("post 200")
+    expect(detail).toContain("the password page")
+    expect(detail).not.toMatch(/nope|sess1|abc123/)
+  })
+  it("does not depend on what the store calls its cookie: the front door opening is the proof", async () => {
+    const renamed = http.createServer((req, res) => {
+      let body = ""
+      req.on("data", (c) => (body += c))
+      req.on("end", () => {
+        const cookie = String(req.headers["cookie"] ?? "")
+        if (req.url === "/password" && req.method === "POST") {
+          return void (new URLSearchParams(body).get("password") === "open sesame"
+            ? res.writeHead(302, { location: "/", "set-cookie": "storefront_access=granted; path=/" }).end()
+            : res.writeHead(200, { "content-type": "text/html" }).end(PASSWORD_PAGE))
+        }
+        if (req.url === "/password") return void res.writeHead(200, { "content-type": "text/html" }).end(PASSWORD_PAGE)
+        if (cookie.includes("storefront_access=granted")) return void res.writeHead(200, { "content-type": "text/html" }).end(STORE_PAGE)
+        res.writeHead(302, { location: "/password" }).end()
+      })
+    })
+    await new Promise<void>((r) => renamed.listen(0, "127.0.0.1", r))
+    const renamedBase = `http://127.0.0.1:${(renamed.address() as AddressInfo).port}`
+    expect((await storefrontLogin(fetcher(), renamedBase, "open sesame")).ok).toBe(true)
+    expect(await storefrontLogin(fetcher(), renamedBase, "nope")).toMatchObject({ ok: false, reason: "wrong" })
+    await new Promise<void>((r) => renamed.close(() => r()))
   })
   it("says so when the store has no password page, or cannot be reached", async () => {
     const open = http.createServer((_q, s) => s.writeHead(200, { "content-type": "text/html" }).end(STORE_PAGE))
