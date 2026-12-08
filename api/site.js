@@ -23283,6 +23283,37 @@ function detectPlatform(html) {
   return "";
 }
 
+// src/storefront.ts
+function isPasswordPage(html) {
+  return /<form[^>]+action=["']\/password["']/i.test(html) || /name=["']form_type["'][^>]*value=["']storefront_password["']/i.test(html);
+}
+var COOKIE = /(?:^|[,;\s])(storefront_digest=[^;,\s]+)/i;
+function digestCookie(setCookie) {
+  return COOKIE.exec(setCookie)?.[1] ?? "";
+}
+function withStorefrontCookie(fetch2, host, value) {
+  return (url, options = {}) => fetch2(url, { ...options, cookie: { host, value } });
+}
+async function storefrontLogin(fetch2, base, password) {
+  const host = new URL(base).host;
+  const first = await fetch2(`${base}/`);
+  if (first.error || first.status === 0) return { ok: false, reason: "unreachable" };
+  if (!isPasswordPage(first.text)) return { ok: false, reason: "not_protected" };
+  const form = new URLSearchParams({ form_type: "storefront_password", utf8: "\u2713", password });
+  const posted = await fetch2(`${base}/password`, {
+    method: "POST",
+    body: form.toString(),
+    noRedirect: true,
+    headers: { "content-type": "application/x-www-form-urlencoded" }
+  });
+  if (posted.error || posted.status === 0) return { ok: false, reason: "unreachable" };
+  const cookie = digestCookie(posted.header("set-cookie"));
+  if (!cookie) return { ok: false, reason: "wrong" };
+  const check = await withStorefrontCookie(fetch2, host, cookie)(`${base}/`);
+  if (check.error || isPasswordPage(check.text)) return { ok: false, reason: "wrong" };
+  return { ok: true, cookie };
+}
+
 // src/fixer.generated.json
 var fixer_generated_default = {
   client: {
@@ -23935,6 +23966,8 @@ async function runAudit(fetch2, options) {
     profile_hint: profileHint(snapshot),
     llms_draft: llmsText(snapshot, siteName(snapshot)),
     platform_guess: platform === options.platform ? "" : platform,
+    // the homepage was Shopify's password page: this score reads that page, not the store
+    password_protected: isPasswordPage(snapshot.homeHtml.text),
     site_summary: siteSummary(snapshot),
     prompt_all: allPrompt(gapRows, target, platform, "en", scanned),
     prompt_all_id: allPrompt(gapRows, target, platform, "id", scanned),
@@ -24029,9 +24062,11 @@ var publicLookup = ((hostname, options, callback) => {
 });
 function httpFetcher({ timeoutMs = 15e3, allowPrivate = false } = {}) {
   const dispatcher = new import_undici.Agent(allowPrivate ? {} : { connect: { lookup: publicLookup } });
-  return async (url, { headers, userAgent } = {}) => {
+  return async (url, { headers, userAgent, method, body: postBody, noRedirect, cookie } = {}) => {
     const chain = [];
     let current = url;
+    let verb = method ?? "GET";
+    let sending = verb === "POST" ? postBody : void 0;
     for (let hop = 0; hop <= MAX_HOPS; hop++) {
       let parsed;
       try {
@@ -24049,8 +24084,9 @@ function httpFetcher({ timeoutMs = 15e3, allowPrivate = false } = {}) {
       let res;
       try {
         res = await (0, import_undici.request)(current, {
-          method: "GET",
-          headers: { "user-agent": userAgent ?? USER_AGENT, accept: "*/*", ...lowercased(headers) },
+          method: verb,
+          body: sending,
+          headers: { "user-agent": userAgent ?? USER_AGENT, accept: "*/*", ...lowercased(headers), ...cookie && parsed.host === cookie.host ? { cookie: cookie.value } : {} },
           signal: AbortSignal.timeout(timeoutMs),
           dispatcher
         });
@@ -24065,10 +24101,14 @@ function httpFetcher({ timeoutMs = 15e3, allowPrivate = false } = {}) {
         if (value !== void 0) out[name.toLowerCase()] = Array.isArray(value) ? value.join(", ") : String(value);
       }
       const location = out["location"];
-      if (REDIRECTS.has(res.statusCode) && location) {
+      if (REDIRECTS.has(res.statusCode) && location && !noRedirect) {
         res.body.destroy();
         chain.push([res.statusCode, current]);
         current = new URL(location, current).href;
+        if (verb === "POST" && [301, 302, 303].includes(res.statusCode)) {
+          verb = "GET";
+          sending = void 0;
+        }
         continue;
       }
       const body = await readCapped(res.body);
@@ -24185,19 +24225,36 @@ async function handleAudit(req, deps = {}) {
   if (cache.size > 200) cache.delete(cache.keys().next().value);
   return { status: 200, body: { ...result, cached: false } };
 }
-async function scanAddress(parsed, platform, deps = {}) {
+var PasswordWrong = class extends Error {
+};
+async function scanAddress(parsed, platform, deps = {}, options = {}) {
   const fetcher = deps.fetcher ?? httpFetcher({ timeoutMs: 1e4 });
   const deadline = deps.deadlineMs ?? 5e4;
   let timer;
   try {
+    let use = fetcher;
+    let password = "none";
+    const run = async () => {
+      if (options.password) {
+        const login = await storefrontLogin(fetcher, parsed.baseUrl, options.password);
+        if (login.ok) {
+          use = withStorefrontCookie(fetcher, parsed.host, login.cookie);
+          password = "used";
+        } else if (login.reason === "wrong") throw new PasswordWrong();
+        else if (login.reason === "not_protected") password = "unused";
+        else throw new ScanError(`could not reach ${parsed.host}: no answer`);
+      }
+      return runAudit(use, { baseUrl: parsed.baseUrl, platform });
+    };
     const result = await Promise.race([
-      runAudit(fetcher, { baseUrl: parsed.baseUrl, platform }),
+      run(),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error("deadline")), deadline);
       })
     ]);
-    return { ok: true, result };
+    return { ok: true, result, password };
   } catch (err) {
+    if (err instanceof PasswordWrong) return { ok: false, response: fail(400, "password_wrong", "The store did not accept that password.") };
     if (err instanceof ScanError) return { ok: false, response: fail(422, "unreachable", `We could not open ${parsed.host}: ${err.message.replace(/^could not reach \S+: ?/, "")}`) };
     if (err.message === "deadline") return { ok: false, response: fail(504, "timeout", "The website took too long to answer.") };
     return { ok: false, response: fail(500, "failed", "Something went wrong while checking the website.") };
@@ -24832,6 +24889,24 @@ function authorizeUrl(a) {
   const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? SCOPES).join(","), redirect_uri: a.redirectUri, state: a.state });
   return `https://${a.shop}/admin/oauth/authorize?${q}`;
 }
+function keyOf(key) {
+  const k = /^[0-9a-f]{64}$/i.test(key) ? Buffer.from(key, "hex") : Buffer.from(key, "base64");
+  if (k.length !== 32) throw new Error("The encryption key must be 32 bytes.");
+  return k;
+}
+function encryptToken(key, token) {
+  const iv = (0, import_node_crypto.randomBytes)(12);
+  const c = (0, import_node_crypto.createCipheriv)("aes-256-gcm", keyOf(key), iv);
+  const data = Buffer.concat([c.update(token, "utf8"), c.final()]);
+  return ["v1", b64url(iv), b64url(c.getAuthTag()), b64url(data)].join(".");
+}
+function decryptToken(key, sealed) {
+  const [v, iv, tag, data, extra] = sealed.split(".");
+  if (v !== "v1" || !iv || !tag || !data || extra !== void 0) throw new Error("Not an encrypted token.");
+  const d = (0, import_node_crypto.createDecipheriv)("aes-256-gcm", keyOf(key), Buffer.from(iv, "base64url"));
+  d.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([d.update(Buffer.from(data, "base64url")), d.final()]).toString("utf8");
+}
 
 // src/shopify-connect.ts
 function shopifyFromEnv(env = process.env) {
@@ -25266,6 +25341,20 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
       const rows = await call(`fix_states?site_id=eq.${eq(siteId)}&select=check_id,state`);
       return Object.fromEntries(rows.map((r) => [r.check_id, r.state]));
     },
+    async getPassword(siteId) {
+      const rows = await call(`storefront_passwords?site_id=eq.${eq(siteId)}&select=password_enc&limit=1`);
+      return rows[0]?.password_enc ?? null;
+    },
+    async setPassword(siteId, enc) {
+      await call("storefront_passwords?on_conflict=site_id", {
+        method: "POST",
+        body: { site_id: siteId, password_enc: enc, saved_at: (/* @__PURE__ */ new Date()).toISOString() },
+        prefer: "resolution=merge-duplicates,return=minimal"
+      });
+    },
+    async deletePassword(siteId) {
+      await call(`storefront_passwords?site_id=eq.${eq(siteId)}`, { method: "DELETE", prefer: "return=minimal" });
+    },
     async getShopify(siteId) {
       const rows = await call(`shopify_connections?site_id=eq.${eq(siteId)}&select=shop,access_enc,refresh_enc,scopes,expires_at,refresh_expires_at,connected_at&limit=1`);
       const r = rows[0];
@@ -25341,13 +25430,17 @@ function storeFromEnv(env = process.env) {
 }
 var defaultCreate = new MemoryLimiter(5, 60 * 6e4);
 var defaultRescan = new MemoryLimiter(6, 10 * 6e4);
+var defaultPassword = new MemoryLimiter(5, 10 * 6e4);
+function cleanPassword(v) {
+  return typeof v === "string" && v.length > 0 && v.length <= 200 && !/[\u0000-\u001f\u007f]/.test(v) ? v : null;
+}
 function scoreAt(scans, time) {
   const at = new Date(time).getTime();
   const before = scans.filter((s) => new Date(s.scanned_at).getTime() <= at);
   return (before.at(-1) ?? scans[0])?.score ?? null;
 }
 async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
-  const [first, history, states, profile, askerRun, askerHistory, connection] = await Promise.all([
+  const [first, history, states, profile, askerRun, askerHistory, connection, savedPassword] = await Promise.all([
     store.firstScan(site.id),
     store.history(site.id),
     store.fixStates(site.id),
@@ -25355,7 +25448,8 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     store.latestAskerRun(site.id),
     store.askerHistory(site.id),
     // a page must open even if the table for connections is not there yet
-    store.getShopify(site.id).catch(() => null)
+    store.getShopify(site.id).catch(() => null),
+    store.getPassword(site.id).catch(() => null)
   ]);
   const { fetches: _fetches, fix_drafts: drafts, profile_hint: hint, site_summary: _summary, llms_draft: llms, platform_guess: guess, ...latest } = scan.result;
   const passing = new Set(latest.checks.filter((c) => c.result === "pass").map((c) => c.id));
@@ -25377,6 +25471,8 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     guides,
     // the Shopify store connected to this page, if any: never its tokens
     shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection) },
+    // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
+    storefront: { enabled: Boolean(asking.passwords), protected: Boolean(scan.result.password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
     packages: packagesFor(platform, drafts, latest.fixes, llms),
     hint: hint ?? null,
@@ -25394,7 +25490,7 @@ async function handleSite(req, deps = {}) {
   const store = deps.store;
   if (!store) return fail(503, "storage_off", "Saving a page for your website is not switched on yet.");
   const now = deps.now ?? Date.now;
-  const asking = { on: Boolean(deps.asker), hours: deps.askerLimits?.perSiteHours ?? 12, shopify: Boolean(deps.shopify) };
+  const asking = { on: Boolean(deps.asker), hours: deps.askerLimits?.perSiteHours ?? 12, shopify: Boolean(deps.shopify), passwords: Boolean(deps.secretKey) };
   try {
     if (req.action === "create") {
       const parsed = parseAddress(req.url);
@@ -25404,10 +25500,20 @@ async function handleSite(req, deps = {}) {
       const platform = platformRaw === "other" ? "" : platformRaw;
       const taken = (deps.createLimiter ?? defaultCreate).take(req.client, now());
       if (!taken.ok) return fail(429, "too_many", "Too many pages from your address. Try again later.", { "retry-after": String(taken.retryAfterSeconds) });
-      const scanned = await scanAddress(parsed, platform, deps);
+      let password;
+      if (req.password !== void 0 && req.password !== "") {
+        if (!deps.secretKey) return fail(503, "password_off", "Reading a store behind a password is not switched on yet.");
+        if (platformRaw && platformRaw !== "shopify") return fail(400, "not_supported", "A store password is only for Shopify stores.");
+        password = cleanPassword(req.password) ?? void 0;
+        if (!password) return fail(400, "bad_password", "Enter the store's password.");
+        const tried = (deps.passwordLimiter ?? defaultPassword).take(`pw:${req.client}`, now());
+        if (!tried.ok) return fail(429, "too_many", "Too many password tries. Wait a few minutes.", { "retry-after": String(tried.retryAfterSeconds) });
+      }
+      const scanned = await scanAddress(parsed, platform, deps, { password });
       if (!scanned.ok) return scanned.response;
       const token = (deps.token ?? newToken)();
       const site2 = await store.createSite({ token_hash: hashToken(token), url: parsed.baseUrl, host: parsed.host, platform, name: parsed.host });
+      if (password && scanned.password === "used" && deps.secretKey) await store.setPassword(site2.id, encryptToken(deps.secretKey, password));
       await store.addScan(site2.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result });
       return { status: 200, body: { token, ...await viewOf(store, site2, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking) } };
     }
@@ -25423,10 +25529,48 @@ async function handleSite(req, deps = {}) {
     if (req.action === "rescan") {
       const taken = (deps.rescanLimiter ?? defaultRescan).take(hash, now());
       if (!taken.ok) return fail(429, "too_many", "You checked a moment ago. Try again in a few minutes.", { "retry-after": String(taken.retryAfterSeconds) });
-      const scanned = await scanAddress({ baseUrl: site.url, host: site.host }, site.platform, deps);
-      if (!scanned.ok) return scanned.response;
+      let saved;
+      const sealedPassword = deps.secretKey ? await store.getPassword(site.id).catch(() => null) : null;
+      if (sealedPassword && deps.secretKey) {
+        try {
+          saved = decryptToken(deps.secretKey, sealedPassword);
+        } catch {
+          saved = void 0;
+        }
+      }
+      const scanned = await scanAddress({ baseUrl: site.url, host: site.host }, site.platform, deps, { password: saved });
+      if (!scanned.ok) {
+        if (scanned.response.body["error"] === "password_wrong") {
+          await store.deletePassword(site.id);
+          return fail(409, "password_changed", "The saved password no longer works. Enter the new one.");
+        }
+        return scanned.response;
+      }
       await store.addScan(site.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result });
       return { status: 200, body: await viewOf(store, site, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking) };
+    }
+    if (req.action === "password_set") {
+      if (!deps.secretKey) return fail(503, "password_off", "Reading a store behind a password is not switched on yet.");
+      const password = cleanPassword(req.password);
+      if (!password) return fail(400, "bad_password", "Enter the store's password.");
+      const last = await store.latestScan(site.id);
+      if ((site.platform || last?.result?.platform || "") !== "shopify") return fail(400, "not_supported", "A store password is only for Shopify stores.");
+      const limiter = deps.passwordLimiter ?? defaultPassword;
+      const tried = limiter.take(`pw:${hash}`, now());
+      if (!tried.ok) return fail(429, "too_many", "Too many password tries. Wait a few minutes.", { "retry-after": String(tried.retryAfterSeconds) });
+      const byClient = limiter.take(`pw:${req.client}`, now());
+      if (!byClient.ok) return fail(429, "too_many", "Too many password tries. Wait a few minutes.", { "retry-after": String(byClient.retryAfterSeconds) });
+      const scanned = await scanAddress({ baseUrl: site.url, host: site.host }, site.platform, deps, { password });
+      if (!scanned.ok) return scanned.response;
+      if (scanned.password === "used") await store.setPassword(site.id, encryptToken(deps.secretKey, password));
+      await store.addScan(site.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result });
+      return { status: 200, body: await viewOf(store, site, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking) };
+    }
+    if (req.action === "password_clear") {
+      await store.deletePassword(site.id);
+      const scan = await store.latestScan(site.id);
+      if (!scan) return fail(404, "not_found", "This page does not exist.");
+      return { status: 200, body: await viewOf(store, site, scan, asking) };
     }
     if (req.action === "fix") {
       if (typeof req.check_id !== "string" || !BY_ID[req.check_id]) return fail(400, "bad_check", "Unknown item.");
@@ -25586,6 +25730,7 @@ function depsFromEnv(env = process.env) {
   return {
     store: storeFromEnv(env),
     shopify: shopifyFromEnv(env),
+    secretKey: env["TOKEN_ENCRYPTION_KEY"] || void 0,
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs }
   };

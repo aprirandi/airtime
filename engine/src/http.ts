@@ -67,6 +67,16 @@ export class Response {
 export interface FetchOptions {
   headers?: Record<string, string>
   userAgent?: string
+  /** a form post, for logging in to a password-protected storefront; anything else is a GET */
+  method?: "GET" | "POST"
+  body?: string
+  /** return the first answer as it is (with its Set-Cookie), without following a redirect */
+  noRedirect?: boolean
+  /**
+   * A cookie to send, and only to this host: a redirect to any other host goes without it, so a store's cookie can never
+   * reach a site it sends the visitor on to.
+   */
+  cookie?: { host: string; value: string }
 }
 export type Fetcher = (url: string, options?: FetchOptions) => Promise<Response>
 
@@ -119,9 +129,11 @@ export interface HttpFetcherOptions {
 export function httpFetcher({ timeoutMs = 15_000, allowPrivate = false }: HttpFetcherOptions = {}): Fetcher {
   const dispatcher = new Agent(allowPrivate ? {} : { connect: { lookup: publicLookup } })
 
-  return async (url, { headers, userAgent } = {}) => {
+  return async (url, { headers, userAgent, method, body: postBody, noRedirect, cookie } = {}) => {
     const chain: [number, string][] = []
     let current = url
+    let verb: "GET" | "POST" = method ?? "GET"
+    let sending: string | undefined = verb === "POST" ? postBody : undefined
     for (let hop = 0; hop <= MAX_HOPS; hop++) {
       let parsed: URL
       try {
@@ -141,8 +153,9 @@ export function httpFetcher({ timeoutMs = 15_000, allowPrivate = false }: HttpFe
         // request(), not fetch(): it sends only the headers given here, as the Python engine does. fetch() adds its
         // own (accept-language, accept-encoding), which can change what a site serves, such as the shop currency.
         res = await request(current, {
-          method: "GET",
-          headers: { "user-agent": userAgent ?? USER_AGENT, accept: "*/*", ...lowercased(headers) },
+          method: verb,
+          body: sending,
+          headers: { "user-agent": userAgent ?? USER_AGENT, accept: "*/*", ...lowercased(headers), ...(cookie && parsed.host === cookie.host ? { cookie: cookie.value } : {}) },
           signal: AbortSignal.timeout(timeoutMs),
           dispatcher,
         })
@@ -157,10 +170,15 @@ export function httpFetcher({ timeoutMs = 15_000, allowPrivate = false }: HttpFe
         if (value !== undefined) out[name.toLowerCase()] = Array.isArray(value) ? value.join(", ") : String(value)
       }
       const location = out["location"]
-      if (REDIRECTS.has(res.statusCode) && location) {
+      if (REDIRECTS.has(res.statusCode) && location && !noRedirect) {
         res.body.destroy()
         chain.push([res.statusCode, current])
         current = new URL(location, current).href
+        // after a post, a redirect is followed with a plain GET (301, 302 and 303 all do this)
+        if (verb === "POST" && [301, 302, 303].includes(res.statusCode)) {
+          verb = "GET"
+          sending = undefined
+        }
         continue
       }
       const body = await readCapped(res.body)

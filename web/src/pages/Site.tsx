@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
 import { useI18n, type T } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { getSite, rescanSite, runAsk, setFix, shopifyConnect, shopifyDisconnect } from "@/lib/site"
+import { getSite, passwordClear, passwordSet, rescanSite, runAsk, setFix, shopifyConnect, shopifyDisconnect } from "@/lib/site"
 import type { BusinessCardPackage, Fix, FixChoice, Guide, SiteView } from "@/lib/types"
 import { FixList, mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
@@ -19,6 +19,8 @@ import { FLASH_KEY, PENDING_KEY } from "@/pages/ShopifyReturn"
 type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "error"; code: string; message: string }
 
 const PLATFORM_NAME: Record<string, string> = { wordpress: "WordPress", shopify: "Shopify", woocommerce: "WooCommerce", wix: "Wix", squarespace: "Squarespace" }
+/** failures the page shows in place instead of replacing itself with an error */
+const SOFT = ["password_wrong", "password_changed", "bad_password", "not_supported", "password_off", "too_many"]
 const SCORE_TONE = { strong: "text-success", needs_work: "text-warning", blockers: "text-destructive", none: "" } as const
 
 function Steps({ guide, lang, t }: { guide: Guide; lang: "en" | "id"; t: T }) {
@@ -235,6 +237,55 @@ function SiteFix({ fix, meta, view, busy, onChoose }: { fix: Fix; meta: FixMeta;
   )
 }
 
+/** A store still behind its storefront password: the check saw only the password page, so the owner can give the password to read the store itself. */
+function StorefrontCard({ view, busy, notice, onSet, onClear }: { view: SiteView; busy: boolean; notice: string; onSet: (password: string) => void; onClear: () => void }) {
+  const { t } = useI18n()
+  const [password, setPassword] = useState("")
+  const sf = view.storefront
+  if (!sf?.enabled || view.site.platform_used !== "shopify" || !(sf.protected || sf.saved)) return null
+  return (
+    <Card>
+      <CardContent className="space-y-3 pt-6 text-sm">
+        {sf.saved && !sf.protected ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{t("storefront.saved")}</span>
+            <Button size="sm" variant="outline" disabled={busy} onClick={onClear}>
+              {t("storefront.remove")}
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="font-medium">{t("storefront.title")}</div>
+            <p className="text-muted-foreground text-xs">{t("storefront.intro")}</p>
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (password) onSet(password)
+              }}
+            >
+              <input
+                type="password"
+                autoComplete="off"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-label={t("storefront.label")}
+                placeholder={t("storefront.label")}
+                className="border-input bg-background h-9 min-w-64 flex-1 rounded-md border px-3 text-sm"
+              />
+              <Button type="submit" size="sm" disabled={busy || !password}>
+                {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                {t("storefront.read")}
+              </Button>
+            </form>
+          </>
+        )}
+        {notice && <p className="text-destructive text-xs">{t(`storefront.notice.${notice}`)}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
 /** Connecting the store, so that the Fixer can later put its files in the theme for the owner. Nothing is changed by connecting. */
 function ShopifyCard({ view, token, busy, onDisconnect }: { view: SiteView; token: string; busy: boolean; onDisconnect: () => void }) {
   const { t } = useI18n()
@@ -308,6 +359,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const [copied, setCopied] = useState(false)
   const [ask, setAsk] = useState<AskState>({ kind: "idle" })
   const triedAsk = useRef(false)
+  const [notice, setNotice] = useState("")
   // what Shopify answered when the owner came back from connecting, shown once
   const [flash] = useState(() => {
     try {
@@ -336,12 +388,15 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const act = useCallback(
     async (job: () => Promise<SiteView>): Promise<SiteView | undefined> => {
       setBusy(true)
+      setNotice("")
       try {
         const view = await job()
         setState({ kind: "ready", view })
         return view
       } catch (err) {
-        fail(err)
+        // a password that was refused or has changed is said on the page, which stays where it is
+        if (err instanceof ScanFailure && SOFT.includes(err.code)) setNotice(err.code)
+        else fail(err)
         return undefined
       } finally {
         setBusy(false)
@@ -581,6 +636,8 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
           {flash && (
             <p className={cn("rounded-lg border p-3 text-sm", flash === "ok" ? "border-success text-success" : "border-destructive text-destructive")}>{t(`shopify.flash.${flash}`)}</p>
           )}
+          <StorefrontCard view={view} busy={busy} notice={notice} onSet={(pw) => void act(() => passwordSet(token, pw))} onClear={() => void act(() => passwordClear(token))} />
+          {notice && !(view.storefront?.protected || view.storefront?.saved) && <p className="text-destructive text-sm">{t(`storefront.notice.${notice}`)}</p>}
           {view.shopify?.enabled && view.site.platform_used === "shopify" && (
             <ShopifyCard view={view} token={token} busy={busy} onDisconnect={() => void act(() => shopifyDisconnect(token))} />
           )}

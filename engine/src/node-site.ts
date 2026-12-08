@@ -43,6 +43,7 @@ export function depsFromEnv(env: Record<string, string | undefined> = process.en
   return {
     store: storeFromEnv(env),
     shopify: shopifyFromEnv(env),
+    secretKey: env["TOKEN_ENCRYPTION_KEY"] || undefined,
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs },
   }

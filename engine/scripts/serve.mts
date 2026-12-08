@@ -24,7 +24,19 @@ const auPages: Record<string, string> = {
   "/": `<html lang="en"><head><meta property="og:site_name" content="Paper Plane"><meta property="og:title" content="Paper Plane"><link rel="stylesheet" href="/wp-content/themes/paper/style.css"><meta name="description" content="Greeting cards, wrapping paper and journals for every occasion, chosen by people who love paper."></head><body><h1>Paper Plane</h1><h2>Greeting cards</h2><h2>Journals</h2><p>${"We sell handmade greeting cards, wrapping paper and journals. ".repeat(8)}</p><a href="/pages/about-us">About us</a> <a href="/pages/contact">Contact</a> <a href="/policies/privacy-policy">Privacy policy</a></body></html>`,
   "/pages/contact": `<html><body><h1>Contact</h1><p>Visit us at 12 Chapel St Prahran VIC 3181 or call (03) 9123 4567. Email hello@paperplane.example.com.</p></body></html>`,
 }
+// A made-up Shopify store behind its storefront password ("open sesame"): the real page only for a visitor with the cookie
+const LOCKED = "locked-demo.example.com"
+const passwordPage = `<html><head><title>Opening soon</title></head><body><form method="post" action="/password"><input type="hidden" name="form_type" value="storefront_password"><input type="password" name="password"></form></body></html>`
+const lockedStore = `<html lang="en"><head><title>Locked Demo</title><script src="https://cdn.shopify.com/s/a.js"></script><meta name="description" content="Handmade candles and soap, poured in small batches and shipped across Australia."></head><body><h1>Locked Demo</h1><p>${"We make candles and soap by hand. ".repeat(12)}</p></body></html>`
+const html = (url: string, body: string, headers: Record<string, string> = {}, status = 200) =>
+  new Response(url, { status, finalUrl: url, headers: { "content-type": "text/html; charset=utf-8", ...headers }, body: new TextEncoder().encode(body), chain: [], error: "" })
 const fake: Fetcher = async (rawUrl, o) => {
+  if (rawUrl.includes(LOCKED)) {
+    const path = new URL(rawUrl).pathname
+    if (path === "/password" && o?.method === "POST") return new URLSearchParams(o.body ?? "").get("password") === "open sesame" ? html(rawUrl, "", { "set-cookie": "storefront_digest=good; path=/" }, 302) : html(rawUrl, passwordPage)
+    if (path !== "/") return new Response(rawUrl, { status: 404, finalUrl: rawUrl })
+    return html(rawUrl, o?.cookie?.value === "storefront_digest=good" ? lockedStore : passwordPage)
+  }
   if (rawUrl.includes(AU)) {
     const path = new URL(rawUrl).pathname
     const html = auPages[path]
@@ -65,7 +77,7 @@ const shopifyConfig: ShopifyConfig = {
   clientId: "local-id", clientSecret: "local-secret", redirectUri: `http://localhost:${port}/api/shopify`, encryptionKey: randomBytes(32).toString("base64"),
   fetch: async () => ({ ok: true, status: 200, json: async () => ({ access_token: "shpat_local", refresh_token: "shprt_local", expires_in: 3600, refresh_token_expires_in: 7776000, scope: "read_themes,write_themes" }) }),
 }
-const siteApi = makeSiteHandler({ store: sharedStore, shopify: shopifyConfig, asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
+const siteApi = makeSiteHandler({ store: sharedStore, shopify: shopifyConfig, secretKey: randomBytes(32).toString("base64"), asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
 const root = join(import.meta.dirname, "..", "..", "web", "dist")
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" }
 

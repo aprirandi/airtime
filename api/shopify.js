@@ -20737,6 +20737,20 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
       const rows = await call(`fix_states?site_id=eq.${eq(siteId)}&select=check_id,state`);
       return Object.fromEntries(rows.map((r) => [r.check_id, r.state]));
     },
+    async getPassword(siteId) {
+      const rows = await call(`storefront_passwords?site_id=eq.${eq(siteId)}&select=password_enc&limit=1`);
+      return rows[0]?.password_enc ?? null;
+    },
+    async setPassword(siteId, enc) {
+      await call("storefront_passwords?on_conflict=site_id", {
+        method: "POST",
+        body: { site_id: siteId, password_enc: enc, saved_at: (/* @__PURE__ */ new Date()).toISOString() },
+        prefer: "resolution=merge-duplicates,return=minimal"
+      });
+    },
+    async deletePassword(siteId) {
+      await call(`storefront_passwords?site_id=eq.${eq(siteId)}`, { method: "DELETE", prefer: "return=minimal" });
+    },
     async getShopify(siteId) {
       const rows = await call(`shopify_connections?site_id=eq.${eq(siteId)}&select=shop,access_enc,refresh_enc,scopes,expires_at,refresh_expires_at,connected_at&limit=1`);
       const r = rows[0];
@@ -20812,6 +20826,7 @@ function storeFromEnv(env = process.env) {
 }
 var defaultCreate = new MemoryLimiter(5, 60 * 6e4);
 var defaultRescan = new MemoryLimiter(6, 10 * 6e4);
+var defaultPassword = new MemoryLimiter(5, 10 * 6e4);
 
 // src/node-shopify.ts
 function makeShopifyHandler(env = () => process.env) {
