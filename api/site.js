@@ -24958,6 +24958,49 @@ function authorizeUrl(a) {
   const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? SCOPES).join(","), redirect_uri: a.redirectUri, state: a.state });
   return `https://${a.shop}/admin/oauth/authorize?${q}`;
 }
+var ShopifyAuthError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+  code;
+};
+async function tokenRequest(shop, fields, doFetch, now) {
+  let res;
+  try {
+    res = await doFetch(`https://${shop}/admin/oauth/access_token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: new URLSearchParams(fields).toString()
+    });
+  } catch {
+    throw new ShopifyAuthError("exchange_failed", "Could not reach Shopify.");
+  }
+  if (!res.ok) throw new ShopifyAuthError("exchange_failed", `Shopify answered HTTP ${res.status}.`);
+  const b3 = await res.json().catch(() => null);
+  const text = (v) => typeof v === "string" && v ? v : "";
+  const secs = (v) => typeof v === "number" && v > 0 ? v : 0;
+  if (!b3 || !text(b3.access_token)) throw new ShopifyAuthError("exchange_failed", "Shopify gave no access token.");
+  if (!text(b3.refresh_token) || !secs(b3.expires_in)) throw new ShopifyAuthError("exchange_failed", "Shopify gave a token that does not expire, or no refresh token.");
+  const scopes = typeof b3.scope === "string" ? b3.scope.split(",").map((x) => x.trim()).filter(Boolean) : [];
+  return {
+    token: text(b3.access_token),
+    refreshToken: text(b3.refresh_token),
+    scopes,
+    expiresAt: new Date(now + secs(b3.expires_in) * 1e3).toISOString(),
+    refreshExpiresAt: new Date(now + (secs(b3.refresh_token_expires_in) || 90 * 86400) * 1e3).toISOString()
+  };
+}
+function checkScopes(scopes) {
+  const granted = (need) => scopes.includes(need) || need === "read_themes" && scopes.includes("write_themes");
+  const missing = SCOPES.filter((s) => !granted(s));
+  if (missing.length) throw new ShopifyAuthError("missing_scope", `Shopify did not grant: ${missing.join(", ")}.`);
+}
+async function refreshTokens(a) {
+  const set = await tokenRequest(a.shop, { client_id: a.clientId, client_secret: a.clientSecret, grant_type: "refresh_token", refresh_token: a.refreshToken }, a.fetch ?? fetch, a.now ?? Date.now());
+  checkScopes(set.scopes);
+  return set;
+}
 function keyOf(key) {
   const k = /^[0-9a-f]{64}$/i.test(key) ? Buffer.from(key, "hex") : Buffer.from(key, "base64");
   if (k.length !== 32) throw new Error("The encryption key must be 32 bytes.");
@@ -24969,12 +25012,89 @@ function encryptToken(key, token) {
   const data = Buffer.concat([c.update(token, "utf8"), c.final()]);
   return ["v1", b64url(iv), b64url(c.getAuthTag()), b64url(data)].join(".");
 }
-function decryptToken(key, sealed) {
-  const [v, iv, tag, data, extra] = sealed.split(".");
+function decryptToken(key, sealed2) {
+  const [v, iv, tag, data, extra] = sealed2.split(".");
   if (v !== "v1" || !iv || !tag || !data || extra !== void 0) throw new Error("Not an encrypted token.");
   const d = (0, import_node_crypto.createDecipheriv)("aes-256-gcm", keyOf(key), Buffer.from(iv, "base64url"));
   d.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([d.update(Buffer.from(data, "base64url")), d.final()]).toString("utf8");
+}
+
+// src/shopify-admin.ts
+var ADMIN_VERSION = "2026-10";
+var AdminError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+  code;
+};
+var withTimeout = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15e3) });
+async function adminQuery(a) {
+  const shop = normalizeShop(a.shop);
+  if (!shop || shop !== a.shop) throw new AdminError("refused", "That is not a store address.");
+  let res;
+  try {
+    res = await (a.fetch ?? withTimeout)(`https://${shop}/admin/api/${ADMIN_VERSION}/graphql.json`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json", "x-shopify-access-token": a.token },
+      body: JSON.stringify({ query: a.query, variables: a.variables ?? {} })
+    });
+  } catch {
+    throw new AdminError("unreachable", "Could not reach Shopify.");
+  }
+  if (res.status === 401 || res.status === 403) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.");
+  if (res.status === 429) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
+  if (!res.ok) throw new AdminError("unreachable", `Shopify answered HTTP ${res.status}.`);
+  const body = await res.json().catch(() => null);
+  if (!body || typeof body !== "object") throw new AdminError("bad_answer", "Shopify gave an answer we could not read.");
+  if (body.errors?.length) {
+    const codes = body.errors.map((e) => String(e.extensions?.code ?? ""));
+    if (codes.includes("THROTTLED")) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
+    if (codes.includes("ACCESS_DENIED")) throw new AdminError("unauthorized", "Shopify did not allow that. The connection may lack the permission. Connect the store again.");
+    throw new AdminError("refused", `Shopify refused the request: ${String(body.errors[0]?.message ?? "no reason").slice(0, 160)}`);
+  }
+  if (!body.data) throw new AdminError("bad_answer", "Shopify gave an answer without data.");
+  return body.data;
+}
+
+// src/shopify-themes.ts
+var THEME_ID = /^gid:\/\/shopify\/OnlineStoreTheme\/\d{1,20}$/;
+var WATCHED = ["layout/theme.liquid", "templates/robots.txt.liquid", "snippets/airtime-business-card.liquid"];
+var ROLES = /* @__PURE__ */ new Set(["MAIN", "UNPUBLISHED", "DEVELOPMENT"]);
+async function listThemes(c) {
+  const data = await adminQuery({
+    ...c,
+    query: "query { themes(first: 50) { nodes { id name role updatedAt } } }"
+  });
+  return data.themes.nodes.filter((t) => ROLES.has(t.role) && THEME_ID.test(t.id)).map((t) => ({ id: t.id, name: String(t.name).slice(0, 120), role: t.role, updatedAt: t.updatedAt })).sort((a, b3) => a.role === "MAIN" ? -1 : b3.role === "MAIN" ? 1 : b3.updatedAt.localeCompare(a.updatedAt));
+}
+async function readFiles(c, themeId, filenames) {
+  if (!THEME_ID.test(themeId)) throw new Error("not a theme id");
+  const data = await adminQuery({
+    ...c,
+    query: `query($id: ID!, $names: [String!]) { theme(id: $id) { files(filenames: $names, first: 50) { nodes { filename checksumMd5 size body { ... on OnlineStoreThemeFileBodyText { content } } } } } }`,
+    variables: { id: themeId, names: [...filenames] }
+  });
+  if (!data.theme) return [];
+  return data.theme.files.nodes.map((f) => ({
+    filename: f.filename,
+    content: typeof f.body?.content === "string" ? f.body.content : null,
+    checksum: f.checksumMd5 ?? "",
+    size: Number(f.size) || 0
+  }));
+}
+var RENDER_CARD = /\{%-?\s*render\s+['"]airtime-business-card['"]\s*-?%\}/;
+var HEAD_OPEN = /<head(?:\s[^>]*)?>/i;
+function inspectFiles(files) {
+  const by = new Map(files.map((f) => [f.filename, f]));
+  const layout = by.get("layout/theme.liquid");
+  const robots = by.get("templates/robots.txt.liquid");
+  return {
+    layout: { exists: Boolean(layout), hasHead: Boolean(layout?.content && HEAD_OPEN.test(layout.content)), rendersCard: Boolean(layout?.content && RENDER_CARD.test(layout.content)), size: layout?.size ?? 0 },
+    cardSnippet: by.has("snippets/airtime-business-card.liquid"),
+    robots: !robots ? "default" : robots.content && /Added by Airtime/.test(robots.content) && /Content-Signal/.test(robots.content) ? "airtime" : "custom"
+  };
 }
 
 // src/shopify-connect.ts
@@ -24992,6 +25112,28 @@ function connectStart(config, siteId, shopInput, now = Date.now()) {
   const shop = normalizeShop(shopInput);
   if (!shop) return { ok: false, error: "bad_shop", message: "Enter your store's address, like my-store.myshopify.com." };
   return { ok: true, url: authorizeUrl({ shop, clientId: config.clientId, redirectUri: config.redirectUri, state: makeState(config.clientSecret, siteId, shop, now) }) };
+}
+var sealed = (config, set, shop, connectedAt) => ({
+  shop,
+  scopes: set.scopes,
+  expires_at: set.expiresAt,
+  refresh_expires_at: set.refreshExpiresAt,
+  connected_at: connectedAt,
+  access_enc: encryptToken(config.encryptionKey, set.token),
+  refresh_enc: encryptToken(config.encryptionKey, set.refreshToken)
+});
+async function accessTokenFor(config, store, siteId, now = Date.now()) {
+  const c = await store.getShopify(siteId);
+  if (!c) return null;
+  if (new Date(c.expires_at).getTime() - now > 2 * 6e4) return { shop: c.shop, token: decryptToken(config.encryptionKey, c.access_enc) };
+  if (new Date(c.refresh_expires_at).getTime() <= now) return null;
+  try {
+    const set = await refreshTokens({ shop: c.shop, clientId: config.clientId, clientSecret: config.clientSecret, refreshToken: decryptToken(config.encryptionKey, c.refresh_enc), fetch: config.fetch, now });
+    await store.setShopify(siteId, sealed(config, set, c.shop, c.connected_at));
+    return { shop: c.shop, token: set.token };
+  } catch {
+    return null;
+  }
 }
 
 // src/sites.ts
@@ -25333,6 +25475,9 @@ function buildGuide(checkId, platform, draft) {
 
 // src/sites.ts
 var FIX_STATES = ["open", "self", "asked_fixer"];
+function summarize(rows) {
+  return rows.map((r) => ({ filename: r.filename, existed: r.existed, size: r.size, checksum: r.checksum, taken_at: r.taken_at }));
+}
 var hashToken = (token) => (0, import_node_crypto2.createHash)("sha256").update(token).digest("hex");
 var newToken = () => (0, import_node_crypto2.randomBytes)(24).toString("base64url");
 var StoreError = class extends Error {
@@ -25442,6 +25587,17 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
     },
     async deleteShopify(siteId) {
       await call(`shopify_connections?site_id=eq.${eq(siteId)}`, { method: "DELETE", prefer: "return=minimal" });
+    },
+    async getBackups(siteId, themeId) {
+      return await call(`shopify_backups?site_id=eq.${eq(siteId)}&theme_id=eq.${eq(themeId)}&select=filename,existed,content,checksum,size,taken_at&order=filename`);
+    },
+    async saveBackups(siteId, themeId, rows) {
+      if (!rows.length) return;
+      await call("shopify_backups?on_conflict=site_id,theme_id,filename", {
+        method: "POST",
+        body: rows.map((r) => ({ site_id: siteId, theme_id: themeId, ...r })),
+        prefer: "resolution=ignore-duplicates,return=minimal"
+      });
     },
     async getProfile(siteId) {
       const rows = await call(`profiles?site_id=eq.${eq(siteId)}&select=name,aliases,city,country,areas,categories&limit=1`);
@@ -25665,6 +25821,34 @@ async function handleSite(req, deps = {}) {
       const started = connectStart(deps.shopify, site.id, req.shop === void 0 || req.shop === "" ? suggested : req.shop);
       if (!started.ok) return fail(400, started.error, started.message);
       return { status: 200, body: { url: started.url } };
+    }
+    if (req.action === "shopify_themes" || req.action === "shopify_backup") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.");
+      const admin = { ...access, fetch: deps.shopifyFetch };
+      const wanted = typeof req.theme_id === "string" ? req.theme_id : "";
+      try {
+        const themes = await listThemes(admin);
+        if (req.action === "shopify_themes" && !wanted) return { status: 200, body: { themes } };
+        const theme = themes.find((t) => t.id === wanted);
+        if (!theme) return fail(404, "no_theme", "That theme is not in the store.");
+        const files = await readFiles(admin, theme.id, WATCHED);
+        const inspection = inspectFiles(files);
+        if (req.action === "shopify_themes") return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } };
+        const taken = (/* @__PURE__ */ new Date()).toISOString();
+        const have = new Set((await store.getBackups(site.id, theme.id)).map((b3) => b3.filename));
+        const rows = WATCHED.filter((n) => !have.has(n)).map((n) => {
+          const f = files.find((x) => x.filename === n);
+          return { filename: n, existed: Boolean(f), content: f?.content ?? null, checksum: f?.checksum ?? "", size: f?.size ?? 0, taken_at: taken };
+        });
+        if (rows.some((r) => r.existed && r.content === null)) return fail(422, "not_text", "A file in this theme is not plain text, so it cannot be backed up safely.");
+        await store.saveBackups(site.id, theme.id, rows);
+        return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } };
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message);
+        throw err;
+      }
     }
     if (req.action === "shopify_disconnect") {
       await store.deleteShopify(site.id);

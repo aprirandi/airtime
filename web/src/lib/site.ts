@@ -34,6 +34,18 @@ export const askFinish = (token: string, run: string) => call({ action: "ask_fin
 /** Without an address, the page's own store is used. */
 export const shopifyConnect = (token: string, shop?: string) => call<{ url: string }>({ action: "shopify_connect", token, ...(shop ? { shop } : {}) })
 export const shopifyDisconnect = (token: string) => call({ action: "shopify_disconnect", token })
+export interface ThemeInfo { id: string; name: string; role: "MAIN" | "UNPUBLISHED" | "DEVELOPMENT"; updatedAt: string }
+export interface ThemeCheck {
+  layout: { exists: boolean; hasHead: boolean; rendersCard: boolean; size: number }
+  cardSnippet: boolean
+  robots: "default" | "airtime" | "custom"
+}
+export interface BackupFile { filename: string; existed: boolean; size: number; checksum: string; taken_at: string }
+export interface ThemesAnswer { themes: ThemeInfo[]; theme?: ThemeInfo; inspection?: ThemeCheck; backup?: BackupFile[] }
+/** Read only: the store's themes, and with a theme, what its files say. */
+export const shopifyThemes = (token: string, theme_id?: string) => call<ThemesAnswer>({ action: "shopify_themes", token, ...(theme_id ? { theme_id } : {}) })
+/** Copies the files the Fixer may change; reads the store, changes nothing in it. */
+export const shopifyBackup = (token: string, theme_id: string) => call<ThemesAnswer>({ action: "shopify_backup", token, theme_id })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })
 export type { BusinessProfile }

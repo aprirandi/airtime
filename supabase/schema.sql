@@ -99,7 +99,22 @@ alter table fix_states enable row level security;
 alter table profiles enable row level security;
 alter table asker_runs enable row level security;
 alter table asker_answers enable row level security;
+-- A copy of the theme files the Fixer may change, taken before it changes anything, so a change can be undone. One row per
+-- file; the first copy is kept. existed = false: the theme had no such file, so undo removes it.
+create table if not exists shopify_backups (
+  site_id   uuid not null references sites(id) on delete cascade,
+  theme_id  text not null,
+  filename  text not null,
+  existed   boolean not null,
+  content   text,
+  checksum  text not null default '',
+  size      bigint not null default 0,
+  taken_at  timestamptz not null default now(),
+  primary key (site_id, theme_id, filename)
+);
+
 alter table shopify_connections enable row level security;
+alter table shopify_backups enable row level security;
 alter table storefront_passwords enable row level security;
 
 -- Newer Supabase projects do not give the API roles access to new tables by themselves. The server uses the service
