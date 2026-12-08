@@ -25253,6 +25253,39 @@ async function removeCard(c) {
   return { removed: await readCard(c) === null };
 }
 
+// src/shopify-probe.ts
+var PROBE_FILE = "snippets/airtime-probe.liquid";
+var BODY = "{% comment %}Airtime write test. Safe to delete.{% endcomment %}\n";
+async function probeWrite(c, themeId) {
+  try {
+    const w = await adminQuery({
+      ...c,
+      query: `mutation($id: ID!, $files: [OnlineStoreThemeFilesUpsertFileInput!]!) { themeFilesUpsert(themeId: $id, files: $files) { userErrors { message } } }`,
+      variables: { id: themeId, files: [{ filename: PROBE_FILE, body: { type: "TEXT", value: BODY } }] }
+    });
+    const bad = w.themeFilesUpsert.userErrors[0];
+    if (bad) return { allowed: false, step: "write", code: "refused", message: bad.message.slice(0, 300) };
+  } catch (err) {
+    if (err instanceof AdminError) return { allowed: false, step: "write", code: err.code, message: err.message.slice(0, 300) };
+    throw err;
+  }
+  const back = await readFiles(c, themeId, [PROBE_FILE]).catch(() => []);
+  if (back[0]?.content !== BODY) return { allowed: false, step: "read", message: "The file was accepted but did not read back." };
+  try {
+    const d = await adminQuery({
+      ...c,
+      query: `mutation($id: ID!, $f: [String!]!) { themeFilesDelete(themeId: $id, files: $f) { userErrors { message } } }`,
+      variables: { id: themeId, f: [PROBE_FILE] }
+    });
+    const bad = d.themeFilesDelete.userErrors[0];
+    if (bad) return { allowed: true, step: "delete", message: `Write works, but the test file could not be deleted: ${bad.message.slice(0, 200)}` };
+  } catch (err) {
+    if (err instanceof AdminError) return { allowed: true, step: "delete", code: err.code, message: err.message.slice(0, 300) };
+    throw err;
+  }
+  return { allowed: true, step: "done" };
+}
+
 // src/shopify-pages.ts
 var PAGE_KINDS = ["about", "contact"];
 var MIN_CHARS = 500;
@@ -26333,6 +26366,21 @@ async function handleSite(req, deps = {}) {
       } catch (err) {
         if (err instanceof PageError) return fail(400, err.code, err.message);
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
+        throw err;
+      }
+    }
+    if (req.action === "shopify_probe") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.");
+      const admin = { ...access, fetch: deps.shopifyFetch };
+      try {
+        const themes = await listThemes(admin);
+        const target = themes.find((t) => t.role !== "MAIN");
+        if (!target) return fail(409, "no_spare_theme", "There is no theme besides the live one to test on. Duplicate your theme in Shopify first; the test never writes to the live theme.");
+        return { status: 200, body: { theme: target.name, ...await probeWrite(admin, target.id) } };
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message);
         throw err;
       }
     }

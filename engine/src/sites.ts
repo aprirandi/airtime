@@ -13,6 +13,7 @@ import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./
 import { ContactError, validateContact, withContact, type Contact } from "./contact"
 import { applyPlan, planApply } from "./shopify-apply"
 import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./shopify-embed"
+import { probeWrite } from "./shopify-probe"
 import { PAGE_KINDS, PageError, draftPages, plainLength, publishPages, readMemory, readPages, textOf, undoPages, type PageKind } from "./shopify-pages"
 import { TAGS_HANDLE, anyTag, publishTags, readTags, removeTags, wantedTags } from "./shopify-tags"
 import { accessTokenFor, connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
@@ -835,6 +836,21 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       } catch (err) {
         if (err instanceof PageError) return fail(400, err.code, err.message)
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
+        throw err
+      }
+    }
+    if (req.action === "shopify_probe") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.")
+      const admin = { ...access, fetch: deps.shopifyFetch }
+      try {
+        const themes = await listThemes(admin)
+        const target = themes.find((t) => t.role !== "MAIN")
+        if (!target) return fail(409, "no_spare_theme", "There is no theme besides the live one to test on. Duplicate your theme in Shopify first; the test never writes to the live theme.")
+        return { status: 200, body: { theme: target.name, ...(await probeWrite(admin, target.id)) } }
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message)
         throw err
       }
     }
