@@ -1,0 +1,1057 @@
+{
+ "store": {
+  "slug": "handworks",
+  "name": "Handworks"
+ },
+ "run": {
+  "id": 127,
+  "agent": "asker,analyst",
+  "kind": "shift",
+  "run_date": "2026-12-08",
+  "started_at": "2026-12-08T06:45:06+00:00",
+  "finished_at": "2026-12-08T07:22:06+00:00",
+  "status": "ok",
+  "error": null,
+  "steps": [
+   {
+    "step": 1,
+    "name": "write_questions",
+    "kind": "AI",
+    "agent": "asker",
+    "started_at": "2026-12-08T06:45:06+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T06:45:18+00:00",
+    "result": {
+     "core": {
+      "action": "reused",
+      "count": 3
+     },
+     "daily": {
+      "action": "created",
+      "mode": "explore",
+      "count": 6,
+      "topics": [
+       {
+        "topic": "Stationery",
+        "planned": 2,
+        "answers": 50,
+        "ours": 0,
+        "competitor": "Milligram"
+       },
+       {
+        "topic": "Greeting cards",
+        "planned": 2,
+        "answers": 41,
+        "ours": 0,
+        "competitor": "Readings"
+       },
+       {
+        "topic": "Wrapping paper",
+        "planned": 2,
+        "answers": 40,
+        "ours": 0,
+        "competitor": "Readings"
+       }
+      ],
+      "questions": [
+       "Where can I find ergonomic mechanical pencils and unique stationery sets for university students in Melbourne?",
+       "Looking for metallic calligraphy ink and durable art supplies for a lettering hobby in Brighton.",
+       "Need a humorous milestone birthday card and a blank greeting card in Prahran today.",
+       "Where can I buy a traditional wedding card for my brother getting hitched in Melbourne this weekend?",
+       "Where can I find metallic gift wrapping and thin satin ribbon for holiday presents in Brighton?",
+       "Shops in Prahran that sell floral gift wrap and colorful ribbon for birthday presents."
+      ],
+      "dropped": [
+       "not one of today's topics (Stationery \u2014 write 2 questions. Topic words: stationery, pen, pencil, desk accessory, art supplies, calligraphy.): 'Where can I find metallic gel pens and cute stationery for my study desk in Brighton?'",
+       "not one of today's topics (Stationery \u2014 write 2 questions. Topic words: stationery, pen, pencil, desk accessory, art supplies, calligraphy.): 'Looking for watercolor art supplies and a ceramic pen holder for a creative project in Melbourne.'",
+       "not one of today's topics (Greeting cards \u2014 write 2 questions. Topic words: greeting card, card, birthday card, wedding card.): 'Need a cute pet birthday card and a sweet greeting card in Prahran today.'",
+       "not one of today's topics (Greeting cards \u2014 write 2 questions. Topic words: greeting card, card, birthday card, wedding card.): 'Where can I find an anniversary greeting card and a stylish wedding card in Brighton?'",
+       "not one of today's topics (Wrapping paper \u2014 write 2 questions. Topic words: wrapping paper, gift wrap, gift wrapping, wrapping, ribbon.): \"Where can I buy polka dot wrapping paper and satin ribbon for a child's birthday in Melbourne?\"",
+       "not one of today's topics (Wrapping paper \u2014 write 2 questions. Topic words: wrapping paper, gift wrap, gift wrapping, wrapping, ribbon.): 'Shops in Brighton that sell metallic gift wrap and curling ribbon for presents.'"
+      ]
+     }
+    },
+    "description": "Kept the same 3 core questions and wrote 6 new ones for the topics where Handworks is named least: Stationery, Greeting cards, Wrapping paper.",
+    "description_id": "Memakai 3 pertanyaan inti yang sama dan menulis 6 pertanyaan baru untuk topik di mana Handworks paling jarang disebut: Stationery, Greeting cards, Wrapping paper."
+   },
+   {
+    "step": 2,
+    "name": "validate_questions",
+    "kind": "CODE",
+    "agent": "asker",
+    "started_at": "2026-12-08T06:45:18+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T06:45:18+00:00",
+    "result": {
+     "count": 9,
+     "core": 3,
+     "daily": 6,
+     "naming_area": 5,
+     "removed_as_duplicate": 0
+    },
+    "description": "Checked the 9 questions: no empty or duplicate ones, 5 name a store area.",
+    "description_id": "Mengecek 9 pertanyaan: tidak ada yang kosong atau dobel, 5 menyebut area toko."
+   },
+   {
+    "step": 3,
+    "name": "ask_questions",
+    "kind": "CODE",
+    "agent": "asker",
+    "started_at": "2026-12-08T06:45:18+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T07:21:51+00:00",
+    "result": {
+     "asked": 12,
+     "ok": 2,
+     "no_answer": 10,
+     "retries": 14,
+     "calls_made": 18
+    },
+    "description": "Asked 12 questions: 2 answered, 10 no answer. Retried 14 times after errors.",
+    "description_id": "Mengajukan 12 pertanyaan: 2 dijawab, 10 tanpa jawaban. Mencoba ulang 14 kali setelah error."
+   },
+   {
+    "step": "M",
+    "name": "master_answers_complete",
+    "kind": "CODE",
+    "agent": "master",
+    "checks": "asker",
+    "started_at": "2026-12-08T07:21:51+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T07:21:51+00:00",
+    "result": {
+     "recorded": 12,
+     "planned": 12,
+     "questions": 9,
+     "answered": 2,
+     "no_answer": 10,
+     "problems": []
+    },
+    "description": "Master checked the Asker's work: 12 of 12 answers recorded for 9 questions. Passed.",
+    "description_id": "Master mengecek hasil Asker: 12 dari 12 jawaban tercatat untuk 9 pertanyaan. Lolos."
+   },
+   {
+    "step": 4,
+    "name": "extract_mentions",
+    "kind": "AI",
+    "agent": "analyst",
+    "started_at": "2026-12-08T07:21:51+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T07:22:03+00:00",
+    "result": {
+     "extracted": 2,
+     "failed_calls": 0
+    },
+    "description": "Read 2 answers and listed every shop named.",
+    "description_id": "Membaca 2 jawaban dan mencatat setiap toko yang disebut."
+   },
+   {
+    "step": 5,
+    "name": "verify_and_count",
+    "kind": "CODE",
+    "agent": "analyst",
+    "started_at": "2026-12-08T07:22:03+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T07:22:03+00:00",
+    "result": {
+     "retried": 0,
+     "asked": 12,
+     "ok": 2,
+     "no_answer": 10,
+     "needs_review": 0,
+     "our_mentions": 0,
+     "top_competitor": "Bookbinders Design",
+     "top_competitor_mentions": 2
+    },
+    "description": "Checked every quote word for word: 2 answers counted, 0 set aside for review. Handworks named in 0 of 2.",
+    "description_id": "Mengecek setiap kutipan kata per kata: 2 jawaban dihitung, 0 disisihkan untuk dicek. Handworks disebut di 0 dari 2."
+   },
+   {
+    "step": 6,
+    "name": "compare_previous",
+    "kind": "CODE",
+    "agent": "analyst",
+    "started_at": "2026-12-08T07:22:03+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T07:22:03+00:00",
+    "result": {
+     "lines": [
+      "Compared with the previous run on 2026-12-07:",
+      "Handworks named in 0 of 2 answers (0%), previously 0 of 10 (0%): no change.",
+      "Top competitor Bookbinders Design in 2 of 2; previously Deans Art in 5 of 10 (different store).",
+      "Questions naming an area: 0 of 0, previously 0 of 4: not comparable (no counted answers on one of the days).",
+      "Questions not naming an area: 0 of 2, previously 0 of 6: no change.",
+      "No answer: 10 of 12 asked (previously 2 of 12); set aside for review: 0 (previously 0)."
+     ],
+     "previous_date": "2026-12-07",
+     "range": {
+      "runs": 7,
+      "from": "2026-11-28",
+      "to": "2026-12-08",
+      "min_pct": 0,
+      "max_pct": 0
+     }
+    },
+    "description": "Handworks named in 0 of 2 answers (0%), previously 0 of 10 (0%): no change.",
+    "description_id": "Membandingkan dengan shift sebelumnya."
+   },
+   {
+    "step": 7,
+    "name": "write_summary",
+    "kind": "AI",
+    "agent": "analyst",
+    "started_at": "2026-12-08T07:22:03+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T07:22:06+00:00",
+    "result": {
+     "source": "ai",
+     "rejected": [],
+     "text": "Today, Gemini (API) recorded 0 mentions of Handworks out of 2 evaluated answers. This resulted in an appearance rate of 0, which is unchanged compared to 2026-12-07. The competing business Bookbinders Design appeared in 2 answers during the same period."
+    },
+    "description": "Wrote the summary; code checked every number in it against the counts.",
+    "description_id": "Menulis ringkasan; code mengecek setiap angkanya dengan hasil hitungan."
+   },
+   {
+    "step": "M",
+    "name": "master_numbers_match",
+    "kind": "CODE",
+    "agent": "master",
+    "checks": "analyst",
+    "started_at": "2026-12-08T07:22:06+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-08T07:22:06+00:00",
+    "result": {
+     "quotes_checked": 18,
+     "fields_checked": 10,
+     "our_mentions": 0,
+     "total_answers": 2,
+     "problems": []
+    },
+    "description": "Master checked the Analyst's work: 10 numbers match the answers, 18 quotes still verbatim. Passed.",
+    "description_id": "Master mengecek hasil Analyst: 10 angka cocok dengan jawaban, 18 kutipan masih persis sama. Lolos."
+   }
+  ],
+  "quotes_verified": 18,
+  "questions": [
+   {
+    "text": "Best stationery shops in Melbourne",
+    "kind": "core",
+    "names_area": 0,
+    "reason": null,
+    "asked": 2,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Stationery"
+    ]
+   },
+   {
+    "text": "Where can I buy greeting cards and wrapping paper in Melbourne?",
+    "kind": "core",
+    "names_area": 0,
+    "reason": null,
+    "asked": 2,
+    "counted": 0,
+    "ours": 0,
+    "topics": [
+     "Greeting cards",
+     "Wrapping paper"
+    ]
+   },
+   {
+    "text": "Unique gift shops in Prahran or Brighton Melbourne",
+    "kind": "core",
+    "names_area": 1,
+    "reason": null,
+    "asked": 2,
+    "counted": 0,
+    "ours": 0,
+    "topics": [
+     "Gifts"
+    ]
+   },
+   {
+    "text": "Where can I find ergonomic mechanical pencils and unique stationery sets for university students in Melbourne?",
+    "kind": "daily",
+    "names_area": 0,
+    "reason": {
+     "topic": "Stationery",
+     "answers": 50,
+     "ours": 0,
+     "competitor": "Milligram",
+     "competitor_mentions": 35,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Stationery"
+    ]
+   },
+   {
+    "text": "Looking for metallic calligraphy ink and durable art supplies for a lettering hobby in Brighton.",
+    "kind": "daily",
+    "names_area": 1,
+    "reason": {
+     "topic": "Stationery",
+     "answers": 50,
+     "ours": 0,
+     "competitor": "Milligram",
+     "competitor_mentions": 35,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 0,
+    "ours": 0,
+    "topics": [
+     "Stationery"
+    ]
+   },
+   {
+    "text": "Need a humorous milestone birthday card and a blank greeting card in Prahran today.",
+    "kind": "daily",
+    "names_area": 1,
+    "reason": {
+     "topic": "Greeting cards",
+     "answers": 41,
+     "ours": 0,
+     "competitor": "Readings",
+     "competitor_mentions": 28,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 0,
+    "ours": 0,
+    "topics": [
+     "Greeting cards"
+    ]
+   },
+   {
+    "text": "Where can I buy a traditional wedding card for my brother getting hitched in Melbourne this weekend?",
+    "kind": "daily",
+    "names_area": 0,
+    "reason": {
+     "topic": "Greeting cards",
+     "answers": 41,
+     "ours": 0,
+     "competitor": "Readings",
+     "competitor_mentions": 28,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 0,
+    "ours": 0,
+    "topics": [
+     "Greeting cards"
+    ]
+   },
+   {
+    "text": "Where can I find metallic gift wrapping and thin satin ribbon for holiday presents in Brighton?",
+    "kind": "daily",
+    "names_area": 1,
+    "reason": {
+     "topic": "Wrapping paper",
+     "answers": 40,
+     "ours": 0,
+     "competitor": "Readings",
+     "competitor_mentions": 27,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 0,
+    "ours": 0,
+    "topics": [
+     "Wrapping paper",
+     "Gifts"
+    ]
+   },
+   {
+    "text": "Shops in Prahran that sell floral gift wrap and colorful ribbon for birthday presents.",
+    "kind": "daily",
+    "names_area": 1,
+    "reason": {
+     "topic": "Wrapping paper",
+     "answers": 40,
+     "ours": 0,
+     "competitor": "Readings",
+     "competitor_mentions": 27,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 0,
+    "ours": 0,
+    "topics": [
+     "Wrapping paper",
+     "Gifts"
+    ]
+   }
+  ]
+ },
+ "summary": {
+  "id": 42,
+  "store_id": 1,
+  "date": "2026-12-08",
+  "provider": "gemini",
+  "channel": "api",
+  "run_id": 127,
+  "asked": 12,
+  "no_answer": 10,
+  "needs_review": 0,
+  "our_mentions": 0,
+  "total_answers": 2,
+  "top_competitor": "Bookbinders Design",
+  "top_competitor_mentions": 2,
+  "area_mentions": 0,
+  "area_answers": 0,
+  "area_rate": null,
+  "no_area_mentions": 0,
+  "no_area_answers": 2,
+  "no_area_rate": 0.0,
+  "web_search_answers": 0,
+  "competitors": [
+   {
+    "key": "bookbinders design",
+    "name": "Bookbinders Design",
+    "mentions": 2,
+    "answer_ids": [
+     423,
+     426
+    ],
+    "spellings": [
+     "Bookbinders Design"
+    ]
+   },
+   {
+    "key": "deans art",
+    "name": "Deans Art",
+    "mentions": 2,
+    "answer_ids": [
+     423,
+     426
+    ],
+    "spellings": [
+     "Deans Art"
+    ]
+   },
+   {
+    "key": "il papiro",
+    "name": "Il Papiro",
+    "mentions": 2,
+    "answer_ids": [
+     423,
+     426
+    ],
+    "spellings": [
+     "Il Papiro"
+    ]
+   },
+   {
+    "key": "milligram",
+    "name": "Milligram",
+    "mentions": 2,
+    "answer_ids": [
+     423,
+     426
+    ],
+    "spellings": [
+     "Milligram"
+    ]
+   },
+   {
+    "key": "muji",
+    "name": "MUJI",
+    "mentions": 2,
+    "answer_ids": [
+     423,
+     426
+    ],
+    "spellings": [
+     "MUJI"
+    ]
+   },
+   {
+    "key": "daiso",
+    "name": "Daiso",
+    "mentions": 1,
+    "answer_ids": [
+     426
+    ],
+    "spellings": [
+     "Daiso"
+    ]
+   },
+   {
+    "key": "kinokuniya",
+    "name": "Kinokuniya",
+    "mentions": 1,
+    "answer_ids": [
+     426
+    ],
+    "spellings": [
+     "Kinokuniya"
+    ]
+   },
+   {
+    "key": "melbournalia",
+    "name": "Melbournalia",
+    "mentions": 1,
+    "answer_ids": [
+     423
+    ],
+    "spellings": [
+     "Melbournalia"
+    ]
+   },
+   {
+    "key": "melbourne pen depot",
+    "name": "Melbourne Pen Depot",
+    "mentions": 1,
+    "answer_ids": [
+     423
+    ],
+    "spellings": [
+     "Melbourne Pen Depot"
+    ]
+   },
+   {
+    "key": "mu and friends",
+    "name": "Mu & Friends",
+    "mentions": 1,
+    "answer_ids": [
+     426
+    ],
+    "spellings": [
+     "Mu & Friends"
+    ]
+   },
+   {
+    "key": "pinky s store",
+    "name": "Pinky's Store",
+    "mentions": 1,
+    "answer_ids": [
+     423
+    ],
+    "spellings": [
+     "Pinky's Store"
+    ]
+   },
+   {
+    "key": "senior art supplies melbourne artists supplies",
+    "name": "Senior Art Supplies / Melbourne Artists' Supplies",
+    "mentions": 1,
+    "answer_ids": [
+     423
+    ],
+    "spellings": [
+     "Senior Art Supplies / Melbourne Artists' Supplies"
+    ]
+   },
+   {
+    "key": "tafts the fountain pen shop",
+    "name": "Tafts The Fountain Pen Shop",
+    "mentions": 1,
+    "answer_ids": [
+     423
+    ],
+    "spellings": [
+     "Tafts The Fountain Pen Shop"
+    ]
+   }
+  ],
+  "our_answer_ids": [],
+  "text": "Today, Gemini (API) recorded 0 mentions of Handworks out of 2 evaluated answers. This resulted in an appearance rate of 0, which is unchanged compared to 2026-12-07. The competing business Bookbinders Design appeared in 2 answers during the same period.",
+  "text_source": "ai",
+  "note": null,
+  "core_mentions": 0,
+  "core_answers": 1,
+  "daily_mentions": 0,
+  "daily_answers": 1,
+  "label": "Gemini (API)"
+ },
+ "comparison": [
+  "Compared with the previous run on 2026-12-07:",
+  "Handworks named in 0 of 2 answers (0%), previously 0 of 10 (0%): no change.",
+  "Top competitor Bookbinders Design in 2 of 2; previously Deans Art in 5 of 10 (different store).",
+  "Questions naming an area: 0 of 0, previously 0 of 4: not comparable (no counted answers on one of the days).",
+  "Questions not naming an area: 0 of 2, previously 0 of 6: no change.",
+  "No answer: 10 of 12 asked (previously 2 of 12); set aside for review: 0 (previously 0)."
+ ],
+ "comparison_id": [
+  "Dibandingkan dengan shift sebelumnya (2026-12-07):",
+  "Handworks disebut di 0 dari 2 jawaban (0%), sebelumnya 0 dari 10 (0%): tidak berubah.",
+  "Kompetitor teratas Bookbinders Design di 2 dari 2; sebelumnya Deans Art di 5 dari 10 (toko berbeda).",
+  "Pertanyaan yang menyebut area: 0 dari 0, sebelumnya 0 dari 4: tidak bisa dibandingkan (tidak ada jawaban terhitung di salah satu hari).",
+  "Pertanyaan lain: 0 dari 2, sebelumnya 0 dari 6: tidak berubah.",
+  "Tanpa jawaban: 10 dari 12 (sebelumnya 2 dari 12); disisihkan untuk dicek: 0 (sebelumnya 0)."
+ ],
+ "answers": [
+  {
+   "id": 423,
+   "question": "Best stationery shops in Melbourne",
+   "names_area": false,
+   "kind": "core",
+   "attempt": 1,
+   "asked_at": "2026-12-08T06:57:30+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "Melbourne is arguably Australia's capital of paper, pens, and design, with a stationery scene ranging from historic pen specialists to hyper-curated Japanese boutiques. \n\nHere are the best stationery shops in Melbourne, broken down by what they do best:\n\n---\n\n### **The Curated & High-End Specialists**\n\n*   **Bookbinders Design** *(Melbourne CBD)*\n    *   **The Vibe:** Minimalist, high-quality European craftsmanship.\n    *   **What to buy:** Cloth-bound notebooks, photo albums, archival boxes (many of which can be embossed in-store), alongside high-end pens from brands like Kaweco and Caran d'Ache.\n    *   **Location:** 348 Little Collins St.\n\n*   **Milligram** *(Melbourne CBD & Chadstone)*\n    *   **The Vibe:** The modern aesthetician\u2019s playground.\n    *   **What to buy:** A massive range of cult international brands including Midori, Rhodia, LAMY, Leuchtturm1917, and Delfonics, plus their own in-house designed notebooks, lifestyle goods, and desk lighting.\n    *   **Location:** Melbourne Central (CBD) and Chadstone Shopping Centre.\n\n---\n\n### **Japanese Stationery & Design**\n\n*   **MUJI** *(Melbourne CBD & Chadstone)*\n    *   **The Vibe:** The ultimate minimalist Japanese retail experience.\n    *   **What to buy:** Their famous smooth gel-ink pens, plantation paper notebooks, acrylic desk organizers, and minimalist pencil cases. Cheap, durable, and universally loved.\n    *   **Location:** Emporium Melbourne (CBD) and Chadstone.\n\n*   **Il Papiro** *(Melbourne CBD)*\n    *   **The Vibe:** Old-world Italian tradition (a brief departure from Japan, but essential for niche paper lovers).\n    *   **What to buy:** Hand-marbled Florentine paper, wax seals, calligraphy sets, and leather-bound journals. Walking in feels like stepping into a 17th-century Florence workshop.\n    *   **Location:** 10 Degraves St.\n\n---\n\n### **The Pen & Calligraphy Experts**\n\n*   **Melbourne Pen Depot** *(Glen Waverley)*\n    *   **The Vibe:** Serious paradise for fountain pen enthusiasts and collectors.\n    *   **What to buy:** Premium and everyday fountain pens (Montblanc, Pilot, Sailor, Visconti), specialty inks, and pen repair advice. \n    *   **Location:** The Glen Shopping Centre, Glen Waverley.\n\n*   **Tafts The Fountain Pen Shop** *(Online-focused, with periodic pop-ups)*\n    *   *Note:* Formerly a staple on Collins Street, Tafts is historic in Melbourne. While largely trading online now, they are still a prime local distributor for fountain pen lovers.\n\n---\n\n### **Art Supplies & Creative Paper**\n\n*   **Senior Art Supplies / Melbourne Artists' Supplies** *(CBD, Fitzroy, Brunswick)*\n    *   **The Vibe:** Messy, inspiring, practical artist havens.\n    *   **What to buy:** Open-stock single sheets of fine art paper (heavy cotton rag, Fabriano, Arches), technical markers, gouache, and sketchbooks. \n\n*   **Deans Art** *(Brunswick & Collingwood)*\n    *   **The Vibe:** Long-running, beloved community art and stationery shops.\n    *   **What to buy:** Everything from drawing pads and technical fineliners to specialty printmaking paper and Japanese washi tapes.\n\n---\n\n### **Independent Design, Gifts & Ephemera**\n\n*   **Pinky's Store** *(Preston)*\n    *   **The Vibe:** Quirky, colorful, independent, and fun.\n    *   **What to buy:** Risograph cards, funky planners, notebooks from local independent illustrators, and cheerful desk accessories.\n    *   **Location:** 28 Gilbert Rd, Preston.\n\n*   **Melbournalia** *(Melbourne CBD)*\n    *   **The Vibe:** Locally made goods celebrating Melbourne.\n    *   **What to buy:** Beautiful greeting cards, prints, and notebooks designed and printed by local Victorian artists and presses.\n    *   **Location:** 212 Bourke St.\n\n---\n\n### **Quick Melbourne Tip for Stationery Crawls:**\nIf you want to hit multiple spots in one afternoon, start on **Degraves Street** for *Il Papiro*, walk 5 minutes up to Little Collins St for *Bookbinders Design*, and end at **Melbourne Central / Emporium** for *Milligram* and *MUJI*.",
+   "sources": [],
+   "retries": [
+    {
+     "at": "2026-12-08T06:45:18+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 30.0
+    },
+    {
+     "at": "2026-12-08T06:45:49+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 60.0
+    },
+    {
+     "at": "2026-12-08T06:51:49+00:00",
+     "error": "network error: The read operation timed out",
+     "wait_seconds": 120.0
+    }
+   ],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Bookbinders Design",
+     "store_key": "bookbinders design",
+     "is_ours": 0,
+     "position": 1,
+     "rank": null,
+     "tone": null,
+     "quote": "Bookbinders Design (Melbourne CBD)"
+    },
+    {
+     "store_name": "Milligram",
+     "store_key": "milligram",
+     "is_ours": 0,
+     "position": 2,
+     "rank": null,
+     "tone": null,
+     "quote": "Milligram (Melbourne CBD & Chadstone)"
+    },
+    {
+     "store_name": "MUJI",
+     "store_key": "muji",
+     "is_ours": 0,
+     "position": 3,
+     "rank": null,
+     "tone": null,
+     "quote": "MUJI (Melbourne CBD & Chadstone)"
+    },
+    {
+     "store_name": "Il Papiro",
+     "store_key": "il papiro",
+     "is_ours": 0,
+     "position": 4,
+     "rank": null,
+     "tone": null,
+     "quote": "Il Papiro (Melbourne CBD)"
+    },
+    {
+     "store_name": "Melbourne Pen Depot",
+     "store_key": "melbourne pen depot",
+     "is_ours": 0,
+     "position": 5,
+     "rank": null,
+     "tone": null,
+     "quote": "Melbourne Pen Depot (Glen Waverley)"
+    },
+    {
+     "store_name": "Tafts The Fountain Pen Shop",
+     "store_key": "tafts the fountain pen shop",
+     "is_ours": 0,
+     "position": 6,
+     "rank": null,
+     "tone": null,
+     "quote": "Tafts The Fountain Pen Shop (Online-focused, with periodic pop-ups)"
+    },
+    {
+     "store_name": "Senior Art Supplies / Melbourne Artists' Supplies",
+     "store_key": "senior art supplies melbourne artists supplies",
+     "is_ours": 0,
+     "position": 7,
+     "rank": null,
+     "tone": null,
+     "quote": "Senior Art Supplies / Melbourne Artists' Supplies (CBD, Fitzroy, Brunswick)"
+    },
+    {
+     "store_name": "Deans Art",
+     "store_key": "deans art",
+     "is_ours": 0,
+     "position": 8,
+     "rank": null,
+     "tone": null,
+     "quote": "Deans Art (Brunswick & Collingwood)"
+    },
+    {
+     "store_name": "Pinky's Store",
+     "store_key": "pinky s store",
+     "is_ours": 0,
+     "position": 9,
+     "rank": null,
+     "tone": null,
+     "quote": "Pinky's Store (Preston)"
+    },
+    {
+     "store_name": "Melbournalia",
+     "store_key": "melbournalia",
+     "is_ours": 0,
+     "position": 10,
+     "rank": null,
+     "tone": null,
+     "quote": "Melbournalia (Melbourne CBD)"
+    }
+   ]
+  },
+  {
+   "id": 432,
+   "question": "Best stationery shops in Melbourne",
+   "names_area": false,
+   "kind": "core",
+   "attempt": 2,
+   "asked_at": "2026-12-08T07:21:51+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "BudgetExceeded: gemini/gemini-3.8-flash: call budget of 18 used",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 424,
+   "question": "Where can I buy greeting cards and wrapping paper in Melbourne?",
+   "names_area": false,
+   "kind": "core",
+   "attempt": 1,
+   "asked_at": "2026-12-08T06:57:30+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "RateLimitError: HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [
+    {
+     "at": "2026-12-08T06:57:32+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 30.0
+    },
+    {
+     "at": "2026-12-08T06:58:03+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 60.0
+    },
+    {
+     "at": "2026-12-08T06:59:04+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 120.0
+    },
+    {
+     "at": "2026-12-08T07:01:05+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 240.0
+    }
+   ],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 433,
+   "question": "Where can I buy greeting cards and wrapping paper in Melbourne?",
+   "names_area": false,
+   "kind": "core",
+   "attempt": 2,
+   "asked_at": "2026-12-08T07:21:51+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "BudgetExceeded: gemini/gemini-3.8-flash: call budget of 18 used",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 425,
+   "question": "Unique gift shops in Prahran or Brighton Melbourne",
+   "names_area": true,
+   "kind": "core",
+   "attempt": 1,
+   "asked_at": "2026-12-08T07:08:40+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "RateLimitError: HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [
+    {
+     "at": "2026-12-08T07:08:48+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 30.0
+    },
+    {
+     "at": "2026-12-08T07:09:22+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 60.0
+    },
+    {
+     "at": "2026-12-08T07:10:23+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 120.0
+    },
+    {
+     "at": "2026-12-08T07:12:23+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 240.0
+    }
+   ],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 434,
+   "question": "Unique gift shops in Prahran or Brighton Melbourne",
+   "names_area": true,
+   "kind": "core",
+   "attempt": 2,
+   "asked_at": "2026-12-08T07:21:51+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "BudgetExceeded: gemini/gemini-3.8-flash: call budget of 18 used",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 426,
+   "question": "Where can I find ergonomic mechanical pencils and unique stationery sets for university students in Melbourne?",
+   "names_area": false,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-08T07:20:16+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "Melbourne is one of the best cities in Australia for stationery lovers. For **ergonomic mechanical pencils** (which require precision Japanese brands) and **unique, student-friendly stationery sets**, here are the best brick-and-mortar stores to check out:\n\n---\n\n### 1. Best for Ergonomic Mechanical Pencils (Japanese Imports)\nIf you are looking for pencils specifically engineered to reduce hand strain during long lectures and exams, you want Japanese brands like **Uni-ball (Kuru Toga, Alpha-Gel)**, **Zebra (DelGuard)**, or **Pentel (Orenz, Smash)**.\n\n*   **Milligram**\n    *   *Locations:* Melbourne Central, QV Melbourne, Barkly Square (Brunswick)\n    *   *Best for:* Premium ergonomic drafting pencils like the **Kaweco Special**, **Lamy Safari/2000**, and **Rhodia Scripter**. They also stock the highest quality notebooks (Clairefontaine, Midori, Leuchtturm1917) that hold up well to heavy study use.\n*   **Daiso & Wabi Sabi / Specialty Japanese Grocers**\n    *   *Locations:* Midtown Plaza (Bourke St), Melbourne Central, Flinders Street\n    *   *Best for:* Budget-friendly ergonomic grips and shaker-pencils. Midtown Daiso often carries affordable shaker-pencils and clip-on silicone ergonomic grips.\n*   **Deans Art**\n    *   *Locations:* 168-170 Gertrude St, Fitzroy (and near RMIT on Lonsdale St)\n    *   *Best for:* Technical, drafting, and architecture-grade mechanical pencils (Staedtler 925, Rotring 600/800, Pentel GraphGear). These feature knurled metal grips and balanced weight distribution designed to prevent fatigue.\n*   **Kinokuniya Pop-ups / Morning / Tokyo Hometown**\n    *   *Locations:* Elizabeth Street and Chinatown arcades\n    *   *Best for:* Direct-import Uni **Alpha-Gel** pencils (which use the squishy, shock-absorbing silicone gel grip\u2014widely considered the holy grail for ergonomic writing).\n\n---\n\n### 2. Best for Unique Stationery Sets & Aesthetics\nIf you want stationery that stands out from standard Officeworks supplies\u2014ranging from cute Korean/Japanese aesthetics to sleek, minimalist design:\n\n*   **Il Papiro**\n    *   *Location:* 10 Degraves St, CBD\n    *   *Vibe:* Classic European, leather-bound, and hand-marbled Italian paper. \n    *   *Best for:* Very unique, heirloom-quality letter sets, journals, and desktop accessories for students who prefer a vintage/dark-academia aesthetic.\n*   **Mu & Friends / O-Hayo / Morning Lifestyle**\n    *   *Locations:* Melbourne Central (Lower Ground & Level 2) and Chinatown arcades\n    *   *Vibe:* Kawaii, pastel, and trendy Asian stationery.\n    *   *Best for:* Curated boxed sets of mild-liner-style highlighters, themed pencil cases, aesthetic sticky notes, and modular desktop organisers.\n*   **Bookbinders Design**\n    *   *Location:* 348 Little Collins St, CBD\n    *   *Vibe:* Minimalist Scandinavian design and bespoke stationery.\n    *   *Best for:* Customisable cloth-bound notebook sets, premium Swedish desktop sets, and archival-quality folders.\n*   **MUJI**\n    *   *Location:* Emporium Melbourne (Level 2) and Chadstone\n    *   *Vibe:* Clean, functional, minimalist Japanese.\n    *   *Best for:* Modular acrylic desk sets, low-centre-of-gravity mechanical pencils, and cohesive, minimalist notebook/pen sets at very student-friendly prices.\n\n---\n\n### Recommended Shopping Route\nTo hit the highest concentration of these shops in one go:\n1. Start at **Melbourne Central** (Milligram, Muji next door at Emporium, and various Asian stationery pop-ups on the lower ground).\n2. Walk down **Little Collins Street** to visit **Bookbinders Design**.\n3. Finish at **Degraves Street** for **Il Papiro**.",
+   "sources": [],
+   "retries": [
+    {
+     "at": "2026-12-08T07:16:31+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 30.0
+    }
+   ],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Milligram",
+     "store_key": "milligram",
+     "is_ours": 0,
+     "position": 1,
+     "rank": null,
+     "tone": null,
+     "quote": "Milligram"
+    },
+    {
+     "store_name": "Daiso",
+     "store_key": "daiso",
+     "is_ours": 0,
+     "position": 2,
+     "rank": null,
+     "tone": null,
+     "quote": "Daiso & Wabi Sabi / Specialty Japanese Grocers"
+    },
+    {
+     "store_name": "Deans Art",
+     "store_key": "deans art",
+     "is_ours": 0,
+     "position": 3,
+     "rank": null,
+     "tone": null,
+     "quote": "Deans Art"
+    },
+    {
+     "store_name": "Kinokuniya",
+     "store_key": "kinokuniya",
+     "is_ours": 0,
+     "position": 4,
+     "rank": null,
+     "tone": null,
+     "quote": "Kinokuniya Pop-ups / Morning / Tokyo Hometown"
+    },
+    {
+     "store_name": "Il Papiro",
+     "store_key": "il papiro",
+     "is_ours": 0,
+     "position": 5,
+     "rank": null,
+     "tone": null,
+     "quote": "Il Papiro"
+    },
+    {
+     "store_name": "Mu & Friends",
+     "store_key": "mu and friends",
+     "is_ours": 0,
+     "position": 6,
+     "rank": null,
+     "tone": null,
+     "quote": "Mu & Friends / O-Hayo / Morning Lifestyle"
+    },
+    {
+     "store_name": "Bookbinders Design",
+     "store_key": "bookbinders design",
+     "is_ours": 0,
+     "position": 7,
+     "rank": null,
+     "tone": null,
+     "quote": "Bookbinders Design"
+    },
+    {
+     "store_name": "MUJI",
+     "store_key": "muji",
+     "is_ours": 0,
+     "position": 8,
+     "rank": null,
+     "tone": null,
+     "quote": "MUJI"
+    }
+   ]
+  },
+  {
+   "id": 427,
+   "question": "Looking for metallic calligraphy ink and durable art supplies for a lettering hobby in Brighton.",
+   "names_area": true,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-08T07:20:16+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "BudgetExceeded: gemini/gemini-3.8-flash: call budget of 18 used",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [
+    {
+     "at": "2026-12-08T07:20:20+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 30.0
+    },
+    {
+     "at": "2026-12-08T07:20:51+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 60.0
+    }
+   ],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 428,
+   "question": "Need a humorous milestone birthday card and a blank greeting card in Prahran today.",
+   "names_area": true,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-08T07:21:51+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "BudgetExceeded: gemini/gemini-3.8-flash: call budget of 18 used",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 429,
+   "question": "Where can I buy a traditional wedding card for my brother getting hitched in Melbourne this weekend?",
+   "names_area": false,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-08T07:21:51+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "BudgetExceeded: gemini/gemini-3.8-flash: call budget of 18 used",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 430,
+   "question": "Where can I find metallic gift wrapping and thin satin ribbon for holiday presents in Brighton?",
+   "names_area": true,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-08T07:21:51+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "BudgetExceeded: gemini/gemini-3.8-flash: call budget of 18 used",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 431,
+   "question": "Shops in Prahran that sell floral gift wrap and colorful ribbon for birthday presents.",
+   "names_area": true,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-08T07:21:51+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "BudgetExceeded: gemini/gemini-3.8-flash: call budget of 18 used",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": []
+  }
+ ]
+}
