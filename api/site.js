@@ -21944,17 +21944,17 @@ function content_signals(snap) {
       if (CONTENT_SIGNAL_KEYS.includes(key) && (value === "yes" || value === "no")) found[key] = value;
     }
   }
-  const lines = splitLines(snap.robots.text);
-  const rules2 = lines.filter((line) => pyStrip(line) !== "" && !pyStrip(line).startsWith("#"));
+  const lines2 = splitLines(snap.robots.text);
+  const rules2 = lines2.filter((line) => pyStrip(line) !== "" && !pyStrip(line).startsWith("#"));
   const head = rules2.slice(0, 25).map((line) => clip(line, 120));
   const names = Object.keys(found);
   if (names.length === CONTENT_SIGNAL_KEYS.length) {
-    return passed("robots.txt declares ai-train, search and ai-input preferences.", { signals: found, robots_head: head, robots_lines: lines.length });
+    return passed("robots.txt declares ai-train, search and ai-input preferences.", { signals: found, robots_head: head, robots_lines: lines2.length });
   }
   return graded(
     pyRound(100 * names.length / CONTENT_SIGNAL_KEYS.length),
     !names.length ? "robots.txt has no Content-Signal directive." : "robots.txt declares only: " + names.join(", ") + ".",
-    { signals: found, robots_head: head, robots_lines: lines.length }
+    { signals: found, robots_head: head, robots_lines: lines2.length }
   );
 }
 function parseLinkHeader(value) {
@@ -23111,15 +23111,15 @@ function contextLines(checkId, details, lang) {
   if (checkId === "raw_html_content" && "outline" in d) {
     const outline = d["outline"].map(([lvl, text]) => `H${lvl} "${text}"`).join(", ");
     const ratio = typeof d["ratio"] === "number" ? d["ratio"] : 0;
-    const lines = [outline ? fmt(c.outline, { outline }) : c.no_headings, fmt(c.text, { chars: String(d["text_chars"] ?? 0), pct: fixed(ratio * 100, 1) })];
+    const lines2 = [outline ? fmt(c.outline, { outline }) : c.no_headings, fmt(c.text, { chars: String(d["text_chars"] ?? 0), pct: fixed(ratio * 100, 1) })];
     const levels = Array.isArray(d["headings"]) ? d["headings"] : [];
     if (levels[0] === 1) {
-      lines.push(c.first_ok);
+      lines2.push(c.first_ok);
       const i = levels.findIndex((b3, k) => k > 0 && b3 > levels[k - 1] + 1);
-      if (i > 0) lines.push(fmt(c.jump, { a: levels[i - 1], b: levels[i], c: levels[i - 1] + 1 }));
+      if (i > 0) lines2.push(fmt(c.jump, { a: levels[i - 1], b: levels[i], c: levels[i - 1] + 1 }));
     }
-    if (ratio < 0.05) lines.push(fmt(c.thin, { pct: fixed(ratio * 100, 1) }));
-    return lines;
+    if (ratio < 0.05) lines2.push(fmt(c.thin, { pct: fixed(ratio * 100, 1) }));
+    return lines2;
   }
   if (checkId === "jsonld_organization") {
     if ("org_type" in d) return [factsOrg(c, d, false)];
@@ -23155,16 +23155,16 @@ function issueBlock(d, row, site, platform, lang, heading) {
   const hint = levels0 === 1 ? void 0 : d.platform_fix[platform];
   const group = REGISTRY.groups[String(d.group)]?.[lang] ?? "";
   const tier = en ? row.tier : TIER_ID[row.tier] ?? row.tier;
-  const lines = [`${heading}: ${en ? d.name : d.name_id} (${tier}, ${group})`, `${t.found}: ${row.evidence}`];
+  const lines2 = [`${heading}: ${en ? d.name : d.name_id} (${tier}, ${group})`, `${t.found}: ${row.evidence}`];
   const here = contextLines(d.id, row.details, lang);
-  if (here.length) lines.push(`${t.here}: ${here[0]}`, ...here.slice(1));
-  lines.push(`${t.todo}: ${en ? d.fix : d.fix_id}`);
-  if (hint) lines.push(`${fmt(t.on_platform, { platform: platformName(platform) })}: ${hint[lang]}`);
-  if (d.ask) lines.push(`${t.ask}: ${d.ask[lang]}`);
+  if (here.length) lines2.push(`${t.here}: ${here[0]}`, ...here.slice(1));
+  lines2.push(`${t.todo}: ${en ? d.fix : d.fix_id}`);
+  if (hint) lines2.push(`${fmt(t.on_platform, { platform: platformName(platform) })}: ${hint[lang]}`);
+  if (d.ask) lines2.push(`${t.ask}: ${d.ask[lang]}`);
   if (d.verify) {
-    lines.push(`${t.check}:`, `    ${d.verify.command.split("{site}").join(site)}`, `${t.expect}: ${en ? d.verify.en : d.verify.id}`);
+    lines2.push(`${t.check}:`, `    ${d.verify.command.split("{site}").join(site)}`, `${t.expect}: ${en ? d.verify.en : d.verify.id}`);
   }
-  return lines;
+  return lines2;
 }
 var rules = (lang, asks = false, quoted = false) => [
   `${TEXT[lang].rules_head}:`,
@@ -24625,7 +24625,7 @@ async function inferCategories(summary, name, provider) {
 }
 
 // src/agent.ts
-var import_node_crypto2 = require("node:crypto");
+var import_node_crypto3 = require("node:crypto");
 
 // src/shopify-oauth.ts
 var import_node_crypto = require("node:crypto");
@@ -24790,6 +24790,186 @@ function inspectFiles(files) {
   };
 }
 
+// src/fixer-jobs.ts
+var import_node_crypto2 = require("node:crypto");
+var TRANSITIONS = {
+  recommendation_selected: ["job_created", "failed"],
+  job_created: ["agent_started", "failed"],
+  agent_started: ["analyzing", "failed"],
+  analyzing: ["preparing_fix", "failed"],
+  preparing_fix: ["validating", "failed"],
+  validating: ["awaiting_approval", "failed"],
+  awaiting_approval: ["applying", "failed"],
+  ready_to_apply: ["applying", "failed"],
+  applying: ["verifying", "ready_to_apply", "failed"],
+  verifying: ["completed", "failed"],
+  completed: [],
+  failed: []
+};
+var canTransition = (from, to) => TRANSITIONS[from].includes(to);
+var isFinished = (s) => s === "completed" || s === "failed";
+function fixerModeFromEnv(env = process.env) {
+  const asked = (env["FIXER_MODE"] ?? "").trim().toLowerCase();
+  const deployed = env["NODE_ENV"] === "production" || !!env["VERCEL"] || !!env["VERCEL_ENV"];
+  const haveSecrets = !!env["AGENT_KEY"] && env["AGENT_KEY"].length >= 24 && !!env["GITHUB_DISPATCH_TOKEN"];
+  if (asked && asked !== "mock" && asked !== "production") return { mode: "off", reason: `FIXER_MODE must be "mock" or "production", not "${asked.slice(0, 20)}".` };
+  if (asked === "production") return haveSecrets ? { mode: "production", reason: "" } : { mode: "off", reason: "FIXER_MODE=production needs AGENT_KEY (24+ characters) and GITHUB_DISPATCH_TOKEN." };
+  if (asked === "mock") return deployed && env["FIXER_ALLOW_MOCK"] !== "1" ? { mode: "off", reason: "Mock mode is refused on a deployed server unless FIXER_ALLOW_MOCK=1." } : { mode: "mock", reason: "" };
+  if (haveSecrets) return { mode: "production", reason: "" };
+  if (!deployed) return { mode: "mock", reason: "" };
+  return { mode: "off", reason: "FIXER_MODE is not set and the production secrets are missing." };
+}
+var MAX_PATCH = 2e5;
+var MAX_FILE = 2e5;
+var MAX_CHANGED_FILES = 10;
+var MAX_CHANGED_LINES = 400;
+var ALLOWED_FILE = /^(layout|sections|snippets|blocks|templates)\/[A-Za-z0-9_.-]+\.liquid$/;
+var lines = (s) => {
+  if (s === "") return [];
+  const l = s.split("\n");
+  if (l[l.length - 1] === "") l.pop();
+  else l.push("\\ No newline at end of file");
+  return l;
+};
+function diffOps(a, b3) {
+  let s = 0;
+  while (s < a.length && s < b3.length && a[s] === b3[s]) s++;
+  let ea = a.length;
+  let eb = b3.length;
+  while (ea > s && eb > s && a[ea - 1] === b3[eb - 1]) {
+    ea--;
+    eb--;
+  }
+  const out = a.slice(0, s).map((l) => [" ", l]);
+  const ma = a.slice(s, ea);
+  const mb = b3.slice(s, eb);
+  if (ma.length * mb.length > 4e6) {
+    for (const l of ma) out.push(["-", l]);
+    for (const l of mb) out.push(["+", l]);
+  } else {
+    const w = mb.length + 1;
+    const t = new Uint32Array((ma.length + 1) * w);
+    for (let i2 = ma.length - 1; i2 >= 0; i2--) for (let j2 = mb.length - 1; j2 >= 0; j2--) t[i2 * w + j2] = ma[i2] === mb[j2] ? t[(i2 + 1) * w + j2 + 1] + 1 : Math.max(t[(i2 + 1) * w + j2], t[i2 * w + j2 + 1]);
+    let i = 0;
+    let j = 0;
+    while (i < ma.length && j < mb.length) {
+      if (ma[i] === mb[j]) {
+        out.push([" ", ma[i]]);
+        i++;
+        j++;
+      } else if (t[(i + 1) * w + j] >= t[i * w + j + 1]) out.push(["-", ma[i++]]);
+      else out.push(["+", mb[j++]]);
+    }
+    while (i < ma.length) out.push(["-", ma[i++]]);
+    while (j < mb.length) out.push(["+", mb[j++]]);
+  }
+  for (const l of a.slice(ea)) out.push([" ", l]);
+  return out;
+}
+function unifiedDiff(filename, before, after) {
+  const ops = diffOps(lines(before), lines(after));
+  const changed = ops.flatMap(([k], i) => k === " " ? [] : [i]);
+  if (!changed.length) return { text: "", added: 0, removed: 0 };
+  const ranges = [];
+  for (const i of changed) {
+    const lo = Math.max(0, i - 3);
+    const hi = Math.min(ops.length, i + 4);
+    const last = ranges[ranges.length - 1];
+    if (last && lo <= last[1]) last[1] = hi;
+    else ranges.push([lo, hi]);
+  }
+  const at = [];
+  let o = 1;
+  let n = 1;
+  for (const [k] of ops) {
+    at.push([o, n]);
+    if (k !== "+") o++;
+    if (k !== "-") n++;
+  }
+  const out = [`--- a/${filename}`, `+++ b/${filename}`];
+  for (const [lo, hi] of ranges) {
+    const part = ops.slice(lo, hi);
+    out.push(`@@ -${at[lo][0]},${part.filter(([k]) => k !== "+").length} +${at[lo][1]},${part.filter(([k]) => k !== "-").length} @@`);
+    for (const [k, l] of part) out.push(k + l);
+  }
+  return { text: out.join("\n") + "\n", added: ops.filter(([k]) => k === "+").length, removed: ops.filter(([k]) => k === "-").length };
+}
+function buildProposal(changes, summary) {
+  const files = changes.filter((c) => c.before !== c.after).sort((x, y) => x.filename < y.filename ? -1 : 1);
+  let added = 0;
+  let removed = 0;
+  const parts = files.map((f) => {
+    const d = unifiedDiff(f.filename, f.before, f.after);
+    added += d.added;
+    removed += d.removed;
+    return d.text;
+  });
+  const hash = (0, import_node_crypto2.createHash)("sha256").update(JSON.stringify(files.map((f) => [f.filename, f.after]))).digest("hex");
+  return { summary: summary.slice(0, 600), patch: parts.join(""), hash, files, stats: { files: files.length, added, removed } };
+}
+var addedText = (f) => unifiedDiff(f.filename, f.before, f.after).text.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
+var liquidBalanced = (s) => (s.match(/\{%/g)?.length ?? 0) === (s.match(/%\}/g)?.length ?? 0) && (s.match(/\{\{/g)?.length ?? 0) === (s.match(/\}\}/g)?.length ?? 0);
+function validateProposal(p) {
+  const checks = [];
+  const add = (id, ok, severity, message) => checks.push({ id, ok, severity, message });
+  add("has_changes", p.files.length > 0, "error", p.files.length ? `${p.files.length} file(s) changed.` : "The agent made no change.");
+  const outside = p.files.filter((f) => !ALLOWED_FILE.test(f.filename)).map((f) => f.filename);
+  add("files_allowed", outside.length === 0, "error", outside.length ? `Not a theme code file: ${outside.slice(0, 3).join(", ")}.` : "Only theme Liquid files were touched.");
+  add("change_size", p.files.length <= MAX_CHANGED_FILES && p.stats.added + p.stats.removed <= MAX_CHANGED_LINES, "error", `${p.stats.added} lines added, ${p.stats.removed} removed in ${p.stats.files} file(s); the limit is ${MAX_CHANGED_FILES} files and ${MAX_CHANGED_LINES} lines.`);
+  add("file_size", p.files.every((f) => f.after.length <= MAX_FILE) && p.patch.length <= MAX_PATCH, "error", "Every changed file and the patch fit the size limit.");
+  const added = p.files.map(addedText).join("\n");
+  const risky = /<script\b|<iframe\b|javascript:|\son[a-z]+\s*=/i.test(added);
+  add("no_active_content", !risky, "error", risky ? "The change adds a script, an iframe or an inline event handler." : "The change adds no script, iframe or inline handler.");
+  const broken = p.files.filter((f) => liquidBalanced(f.before) && !liquidBalanced(f.after)).map((f) => f.filename);
+  add("liquid_balanced", broken.length === 0, "error", broken.length ? `Liquid tags no longer match in ${broken.slice(0, 3).join(", ")}.` : "Liquid tags still match.");
+  const urls = /https?:\/\//i.test(added);
+  add("no_new_links", !urls, "warn", urls ? "The change adds a web address. Check it is intended." : "The change adds no web addresses.");
+  return { ok: checks.every((c) => c.ok || c.severity === "warn"), checks };
+}
+var TransitionError = class extends Error {
+};
+async function advance(store, job, to, msg, fields = {}, level = "info") {
+  if (!canTransition(job.status, to)) throw new TransitionError(`A job cannot go from ${job.status} to ${to}.`);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const next = { ...job, ...fields, status: to, updated_at: now, logs: [...job.logs, { at: now, state: to, level, msg }] };
+  if (isFinished(to)) next.finished_at = now;
+  await store.updateJob(job.id, { ...fields, status: to, updated_at: now, logs: next.logs, ...isFinished(to) ? { finished_at: now } : {} });
+  return next;
+}
+var logLine = (state, msg, level = "info") => ({ at: (/* @__PURE__ */ new Date()).toISOString(), state, level, msg });
+var failJob = (store, job, code, message, fields = {}) => advance(store, job, "failed", message, { ...fields, error: message.slice(0, 300), error_code: code }, "error");
+async function finishProposal(store, job, changes, summary) {
+  let j = job;
+  if (j.status === "analyzing") j = await advance(store, j, "preparing_fix", `Preparing a change from ${changes.length} edited file(s).`);
+  const proposal = buildProposal(changes, summary);
+  j = await advance(store, j, "validating", "Checking the proposed change.", { proposal, patch: proposal.patch, summary: proposal.summary });
+  const validation = validateProposal(proposal);
+  const bad = validation.checks.find((c) => !c.ok && c.severity === "error");
+  if (bad) return failJob(store, j, bad.id === "has_changes" ? "no_change" : "validation_failed", bad.message, { validation });
+  return advance(store, j, "awaiting_approval", "The change passed every check. Waiting for your approval; nothing has been applied.", { validation });
+}
+function jobView(j) {
+  if (!j) return null;
+  return {
+    id: j.id,
+    status: j.status,
+    mode: j.mode,
+    attempt: j.attempt,
+    summary: j.summary,
+    patch: j.patch,
+    error: j.error,
+    error_code: j.error_code,
+    created_at: j.created_at,
+    updated_at: j.updated_at,
+    finished_at: j.finished_at,
+    approved_at: j.approved_at,
+    proposal: j.proposal ? { summary: j.proposal.summary, hash: j.proposal.hash, patch: j.proposal.patch, stats: j.proposal.stats, files: j.proposal.files.map((f) => f.filename) } : null,
+    validation: j.validation,
+    logs: j.logs.slice(-60),
+    result: j.result
+  };
+}
+
 // src/agent.ts
 function agentFromEnv(env = process.env) {
   const key = env["AGENT_KEY"];
@@ -24801,10 +24981,10 @@ var keyOk = (given, expected) => {
   if (typeof given !== "string") return false;
   const a = Buffer.from(given);
   const b3 = Buffer.from(expected);
-  return a.length === b3.length && (0, import_node_crypto2.timingSafeEqual)(a, b3);
+  return a.length === b3.length && (0, import_node_crypto3.timingSafeEqual)(a, b3);
 };
-var MAX_PATCH = 2e5;
 var JOBS_PER_DAY = 3;
+var MAX_ATTEMPTS = 3;
 var FETCH_JSON = (u, i) => fetch(u, i);
 async function dispatchJob(cfg, jobId, doFetch = FETCH_JSON) {
   const r = await doFetch(`https://api.github.com/repos/${cfg.repo}/actions/workflows/${encodeURIComponent(cfg.workflow)}/dispatches`, {
@@ -24816,7 +24996,7 @@ async function dispatchJob(cfg, jobId, doFetch = FETCH_JSON) {
 }
 var WANTED = /^(layout|sections|snippets|blocks|templates)\/[A-Za-z0-9_.-]+\.liquid$/;
 var MAX_FILES = 200;
-var MAX_FILE = 2e5;
+var MAX_FILE2 = 2e5;
 var MAX_TOTAL = 25e5;
 async function themeSources(c, themeId) {
   if (!THEME_ID.test(themeId)) throw new Error("not a theme id");
@@ -24828,7 +25008,7 @@ async function themeSources(c, themeId) {
       query: `query($id: ID!, $after: String) { theme(id: $id) { files(first: 250, after: $after) { nodes { filename size } pageInfo { hasNextPage endCursor } } } }`,
       variables: { id: themeId, after }
     });
-    for (const f of r.theme?.files.nodes ?? []) if (WANTED.test(f.filename) && Number(f.size) <= MAX_FILE) names.push(f.filename);
+    for (const f of r.theme?.files.nodes ?? []) if (WANTED.test(f.filename) && Number(f.size) <= MAX_FILE2) names.push(f.filename);
     if (!r.theme?.files.pageInfo.hasNextPage) break;
     after = r.theme.files.pageInfo.endCursor;
   }
@@ -24844,6 +25024,128 @@ async function themeSources(c, themeId) {
   }
   return out;
 }
+
+// src/fixer-ports.ts
+var MOCK_SCENARIOS = ["success", "no_change", "bad_output", "agent_crash", "read_fail", "dispatch_fail", "write_denied", "write_corrupt", "verify_fail"];
+var isScenario = (v) => typeof v === "string" && MOCK_SCENARIOS.includes(v);
+function shopifyThemePort(admin) {
+  return {
+    async readLive() {
+      const live = (await listThemes(admin)).find((t) => t.role === "MAIN");
+      if (!live) throw new Error("There is no live theme to read.");
+      return { theme: { id: live.id, name: live.name, role: live.role }, files: await themeSources(admin, live.id) };
+    },
+    read: (theme, names) => readFiles(admin, theme.id, names).then((r) => r.filter((f) => f.content !== null).map((f) => ({ filename: f.filename, content: f.content }))),
+    async spare() {
+      const t = (await listThemes(admin)).find((x) => x.role !== "MAIN");
+      return t ? { id: t.id, name: t.name, role: t.role } : null;
+    },
+    async write(theme, files) {
+      if (theme.role === "MAIN") return { ok: false, code: "refused", message: "Airtime does not write to the live theme." };
+      try {
+        const r = await adminQuery({
+          ...admin,
+          query: `mutation($id: ID!, $files: [OnlineStoreThemeFilesUpsertFileInput!]!) { themeFilesUpsert(themeId: $id, files: $files) { userErrors { message } } }`,
+          variables: { id: theme.id, files: files.map((f) => ({ filename: f.filename, body: { type: "TEXT", value: f.content } })) }
+        });
+        const bad = r.themeFilesUpsert.userErrors[0];
+        return bad ? { ok: false, code: "refused", message: bad.message.slice(0, 300) } : { ok: true };
+      } catch (err) {
+        if (err instanceof AdminError) return { ok: false, code: err.code === "no_permission" ? "no_permission" : err.code === "unreachable" ? "unreachable" : "write_failed", message: err.message.slice(0, 300) };
+        throw err;
+      }
+    }
+  };
+}
+var SAMPLE_HERO = `<section class="hero">
+  <h4>Kemeja Boss</h4>
+  <h2>Featured shirts</h2>
+  <h4>Free shipping over 500k</h4>
+  <p>Hand-picked kemeja for the office and the weekend.</p>
+</section>
+`;
+var SAMPLE_LAYOUT = `<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+<head>
+  <title>{{ page_title }}</title>
+  {{ content_for_header }}
+</head>
+<body>
+  {% section 'hero' %}
+  {{ content_for_layout }}
+</body>
+</html>
+`;
+var MockShopify = class {
+  label = "mock";
+  themes = {
+    "mock/live": { ref: { id: "mock/live", name: "Mock Dawn (live)", role: "MAIN" }, files: { "sections/hero.liquid": SAMPLE_HERO, "layout/theme.liquid": SAMPLE_LAYOUT } },
+    "mock/copy": { ref: { id: "mock/copy", name: "Mock Dawn (copy)", role: "UNPUBLISHED" }, files: { "sections/hero.liquid": SAMPLE_HERO, "layout/theme.liquid": SAMPLE_LAYOUT } }
+  };
+  /** every write attempted, so a test can prove the live theme was never touched */
+  writes = [];
+  port(scenario = "success") {
+    return {
+      readLive: async () => {
+        if (scenario === "read_fail") throw new Error("Mock Shopify: the store could not be read.");
+        const live = this.themes["mock/live"];
+        return { theme: live.ref, files: Object.entries(live.files).filter(([n]) => ALLOWED_FILE.test(n)).map(([filename, content]) => ({ filename, content })) };
+      },
+      read: async (theme, names) => {
+        const t = this.themes[theme.id];
+        const real = names.filter((n) => t && n in t.files).map((n) => ({ filename: n, content: t.files[n] }));
+        return scenario === "verify_fail" && theme.role !== "MAIN" ? real.map((f) => ({ ...f, content: f.content + "<!-- stale -->" })) : real;
+      },
+      spare: async () => this.themes["mock/copy"].ref,
+      write: async (theme, files) => {
+        this.writes.push({ theme: theme.id, files: files.map((f) => f.filename) });
+        if (theme.role === "MAIN") return { ok: false, code: "refused", message: "Mock Shopify: the live theme is read only." };
+        if (scenario === "write_denied") return { ok: false, code: "no_permission", message: "Mock Shopify: Access denied for themeFilesUpsert field. The user needs write_themes and an exemption from Shopify to modify theme files." };
+        const t = this.themes[theme.id];
+        if (!t) return { ok: false, code: "write_failed", message: "Mock Shopify: no such theme." };
+        for (const f of files) t.files[f.filename] = scenario === "write_corrupt" ? f.content.slice(0, Math.floor(f.content.length / 2)) : f.content;
+        return { ok: true };
+      }
+    };
+  }
+};
+var MockDispatcher = class {
+  label = "mock";
+  sent = [];
+  async dispatch(jobId, scenario = "success") {
+    if (scenario === "dispatch_fail") return { ok: false, status: 404 };
+    this.sent.push({ job_id: jobId, at: (/* @__PURE__ */ new Date()).toISOString() });
+    return { ok: true, status: 204 };
+  }
+};
+var HEADING = /<(\/?)h([1-6])(\b[^>]*)>/gi;
+function mockAgent(files, scenario = "success") {
+  if (scenario === "agent_crash") throw new Error("Mock agent: the model process exited before finishing.");
+  if (scenario === "no_change") return [];
+  const out = [];
+  for (const f of files) {
+    if (!ALLOWED_FILE.test(f.filename)) continue;
+    let prev = 0;
+    let open = 0;
+    const after = f.content.replace(HEADING, (all, slash, level, rest) => {
+      const n = Number(level);
+      if (slash) {
+        const l = open || n;
+        return `</h${l}>`;
+      }
+      const fixed2 = prev && n > prev + 1 ? prev + 1 : n;
+      prev = fixed2;
+      open = fixed2;
+      return fixed2 === n ? all : `<h${fixed2}${rest}>`;
+    });
+    if (after !== f.content) out.push({ filename: f.filename, before: f.content, after: scenario === "bad_output" ? after.replace("</section>", `<script src="https://example.invalid/x.js"></script></section>`) : after });
+  }
+  return out;
+}
+var MockWorld = class {
+  shopify = new MockShopify();
+  dispatcher = new MockDispatcher();
+};
 
 // src/zip.ts
 var TABLE = (() => {
@@ -25377,12 +25679,12 @@ var textOf = (html) => html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>\s*/gi, 
 function draftPages(a) {
   const about = [`About ${a.name}`, a.description ?? ""].filter(Boolean).join("\n\n");
   const c = a.contact;
-  const lines = [];
-  if (c?.phone) lines.push(`Phone: ${c.phone}`);
-  if (c?.email) lines.push(`Email: ${c.email}`);
+  const lines2 = [];
+  if (c?.phone) lines2.push(`Phone: ${c.phone}`);
+  if (c?.email) lines2.push(`Email: ${c.email}`);
   const addr = c ? [c.street, c.locality, c.region, c.postcode, c.country].filter(Boolean).join(", ") : "";
-  if (addr) lines.push(`Address: ${addr}`);
-  const contact = lines.length ? [`Contact ${a.name}`, lines.join("\n")].join("\n\n") : "";
+  if (addr) lines2.push(`Address: ${addr}`);
+  const contact = lines2.length ? [`Contact ${a.name}`, lines2.join("\n")].join("\n\n") : "";
   return { about, contact };
 }
 var memoryQuery = `query($ns: String!, $k: String!) { currentAppInstallation { id metafield(namespace: $ns, key: $k) { value } } }`;
@@ -25573,7 +25875,7 @@ async function accessTokenFor(config, store, siteId, now = Date.now()) {
 }
 
 // src/sites.ts
-var import_node_crypto3 = require("node:crypto");
+var import_node_crypto4 = require("node:crypto");
 
 // src/tutorials.ts
 var b2 = (en, id) => ({ en, id });
@@ -25914,8 +26216,8 @@ var FIX_STATES = ["open", "self", "asked_fixer"];
 function summarize(rows) {
   return rows.map((r) => ({ filename: r.filename, existed: r.existed, size: r.size, checksum: r.checksum, taken_at: r.taken_at }));
 }
-var hashToken = (token) => (0, import_node_crypto3.createHash)("sha256").update(token).digest("hex");
-var newToken = () => (0, import_node_crypto3.randomBytes)(24).toString("base64url");
+var hashToken = (token) => (0, import_node_crypto4.createHash)("sha256").update(token).digest("hex");
+var newToken = () => (0, import_node_crypto4.randomBytes)(24).toString("base64url");
 var StoreError = class extends Error {
   constructor(message, detail = "") {
     super(message);
@@ -26035,9 +26337,13 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
         prefer: "resolution=ignore-duplicates,return=minimal"
       });
     },
-    async createJob(siteId, checkId, prompt) {
-      const rows = await call("agent_jobs", { method: "POST", body: { site_id: siteId, check_id: checkId, prompt }, prefer: "return=representation" });
+    async createJob(siteId, checkId, prompt, extra = {}) {
+      const rows = await call("agent_jobs", { method: "POST", body: { site_id: siteId, check_id: checkId, prompt, status: "job_created", ...extra }, prefer: "return=representation" });
       return rows[0];
+    },
+    async claimJob(id, from, to, fields = {}) {
+      const rows = await call(`agent_jobs?id=eq.${eq(id)}&status=in.(${from.map((x) => eq(x)).join(",")})`, { method: "PATCH", body: { ...fields, status: to, updated_at: (/* @__PURE__ */ new Date()).toISOString() }, prefer: "return=representation" });
+      return rows[0] ?? null;
     },
     async getJob(id) {
       const rows = await call(`agent_jobs?id=eq.${eq(id)}&select=*&limit=1`);
@@ -26229,33 +26535,46 @@ async function handleSite(req, deps = {}) {
     if (req.action === "agent_pull" || req.action === "agent_push") {
       if (!deps.agent || !keyOk(req.agent_key, deps.agent.key)) return fail(403, "forbidden", "Not allowed.");
       const job = typeof req.job_id === "string" && /^[0-9a-f-]{36}$/.test(req.job_id) ? await store.getJob(req.job_id) : null;
-      if (!job) return fail(404, "not_found", "No such job.");
+      if (!job || job.mode !== "production") return fail(404, "not_found", "No such job.");
+      const access = deps.shopify ? await accessTokenFor(deps.shopify, store, job.site_id).catch(() => null) : null;
       if (req.action === "agent_pull") {
-        if (job.status !== "queued") return fail(409, "not_queued", "This job already started.");
-        const access = deps.shopify ? await accessTokenFor(deps.shopify, store, job.site_id).catch(() => null) : null;
+        const j = await store.claimJob(job.id, ["agent_started"], "analyzing", { logs: [...job.logs, logLine("analyzing", "The agent picked up the job and is reading the theme.")] });
+        if (!j) return fail(409, "not_queued", "This job already started.");
         if (!access) {
-          await store.updateJob(job.id, { status: "failed", error: "The Shopify store is not connected.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+          await failJob(store, j, "not_connected", "The Shopify store is not connected.");
           return fail(409, "not_connected", "Connect the Shopify store first.");
         }
-        const admin = { ...access, fetch: deps.shopifyFetch };
-        const live = (await listThemes(admin)).find((t) => t.role === "MAIN");
-        if (!live) {
-          await store.updateJob(job.id, { status: "failed", error: "There is no live theme to read.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
-          return fail(409, "no_theme", "There is no live theme to read.");
+        try {
+          const read = await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive();
+          return { status: 200, body: { prompt: job.prompt, files: read.files } };
+        } catch {
+          await failJob(store, j, "read_failed", "The theme could not be read.");
+          return fail(409, "no_theme", "The live theme could not be read.");
         }
-        const files = await themeSources(admin, live.id);
-        await store.updateJob(job.id, { status: "running" });
-        return { status: 200, body: { prompt: job.prompt, files } };
       }
-      if (job.status !== "running") return fail(409, "not_running", "This job is not running.");
-      const patch = typeof req.patch === "string" ? req.patch : "";
-      if (patch.length > MAX_PATCH) {
-        await store.updateJob(job.id, { status: "failed", error: "The change was too large to show.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+      if (job.status !== "analyzing") return fail(409, "not_running", "This job is not running.");
+      const failedText = typeof req.error === "string" ? req.error.slice(0, 300) : "";
+      if (failedText) {
+        await failJob(store, job, "agent_failed", failedText);
         return { status: 200, body: { ok: true } };
       }
-      const failedText = typeof req.error === "string" ? req.error.slice(0, 300) : "";
-      if (failedText || !patch.trim()) await store.updateJob(job.id, { status: "failed", error: failedText || "The agent made no change.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
-      else await store.updateJob(job.id, { status: "done", patch, summary: typeof req.summary === "string" ? req.summary.slice(0, 600) : "", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+      const sent = Array.isArray(req.files) ? req.files.filter((f) => typeof f?.filename === "string" && typeof f?.content === "string").slice(0, 50) : [];
+      let changes = [];
+      if (sent.length) {
+        if (!access) {
+          await failJob(store, job, "not_connected", "The Shopify store is not connected.");
+          return { status: 200, body: { ok: true } };
+        }
+        try {
+          const before = await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive();
+          const had = new Map(before.files.map((f) => [f.filename, f.content]));
+          changes = sent.map((f) => ({ filename: f.filename, before: had.get(f.filename) ?? "", after: f.content }));
+        } catch {
+          await failJob(store, job, "read_failed", "The theme could not be read to compare the change.");
+          return { status: 200, body: { ok: true } };
+        }
+      }
+      await finishProposal(store, job, changes, typeof req.summary === "string" ? req.summary : "");
       return { status: 200, body: { ok: true } };
     }
     if (typeof req.token !== "string" || req.token.length < 20 || req.token.length > 200) return fail(404, "not_found", "This page does not exist.");
@@ -26497,30 +26816,98 @@ async function handleSite(req, deps = {}) {
         throw err;
       }
     }
-    if (req.action === "agent_start" || req.action === "agent_status") {
-      if (!deps.agent) return fail(503, "agent_off", "The Fixer agent is not switched on yet.");
+    if (req.action === "agent_start" || req.action === "agent_status" || req.action === "agent_retry" || req.action === "agent_approve") {
+      const mode = deps.agent ? "production" : deps.fixer ? "mock" : "off";
+      if (mode === "off") return fail(503, "agent_off", deps.fixerReason || "The Fixer agent is not switched on yet.");
       const checkId = typeof req.check_id === "string" ? req.check_id : "";
       const scan = await store.latestScan(site.id);
       if (!scan) return fail(404, "not_found", "This page does not exist.");
-      const view = (j) => j ? { id: j.id, status: j.status, summary: j.summary, patch: j.patch, error: j.error, created_at: j.created_at } : null;
-      if (req.action === "agent_status") return { status: 200, body: { job: view(await store.latestJob(site.id, checkId)) } };
-      if (req.consent !== true) return fail(400, "consent", "Confirm that your theme code may be sent to the AI model first.");
+      const scenario = mode === "mock" && isScenario(req.scenario) ? req.scenario : "success";
+      const tag = mode === "mock" ? "mock: " : "";
+      const ports = async () => {
+        if (mode === "mock") return deps.fixer.world.shopify.port(scenario);
+        const access = deps.shopify ? await accessTokenFor(deps.shopify, store, site.id).catch(() => null) : null;
+        return access ? shopifyThemePort({ ...access, fetch: deps.shopifyFetch }) : null;
+      };
+      const reply = (j2, extra = {}) => ({ status: 200, body: { mode, job: jobView(j2), ...extra } });
+      if (req.action === "agent_status") return reply(await store.latestJob(site.id, checkId));
+      if (req.action === "agent_approve") {
+        const job2 = await store.latestJob(site.id, checkId);
+        if (!job2 || !job2.proposal) return fail(404, "no_proposal", "There is no proposed change to approve.");
+        if (req.approve !== true) return fail(400, "approve", "Approve the change explicitly first.");
+        if (typeof req.proposal_hash !== "string" || req.proposal_hash !== job2.proposal.hash) return fail(409, "stale_proposal", "The proposal changed. Review it again before approving.");
+        if (job2.status === "completed") return reply(job2, { already: true });
+        if (job2.status !== "awaiting_approval" && job2.status !== "ready_to_apply") return fail(409, "not_approvable", `A job that is ${job2.status} cannot be approved.`);
+        if (!job2.validation?.ok) return fail(409, "not_valid", "This change did not pass its checks.");
+        const now2 = (/* @__PURE__ */ new Date()).toISOString();
+        const claimed = await store.claimJob(job2.id, ["awaiting_approval", "ready_to_apply"], "applying", { approved_at: now2, error: "", error_code: "", logs: [...job2.logs, logLine("applying", `${tag}Approved. Writing the change to a theme copy; the live theme is not touched.`)] });
+        if (!claimed) return fail(409, "busy", "This change is already being applied.");
+        const theme2 = await ports();
+        if (!theme2) return reply(await failJob(store, claimed, "not_connected", "The Shopify store is not connected."));
+        const p = claimed.proposal;
+        const names = p.files.map((f) => f.filename);
+        const manual = (note) => ({ outcome: "manual_patch", theme: "", files: names, verified: false, live_theme_touched: false, mode, note });
+        const target = await theme2.spare().catch(() => null);
+        if (!target) return reply(await advance(store, claimed, "ready_to_apply", `${tag}There is no theme besides the live one to write to. Apply the patch by hand.`, { error_code: "no_spare_theme", result: manual("No unpublished theme to write to. Duplicate your theme in Shopify, or apply the patch by hand.") }));
+        const w = await theme2.write(target, p.files.map((f) => ({ filename: f.filename, content: f.after }))).catch(() => ({ ok: false, code: "write_failed", message: "The store could not be reached." }));
+        if (!w.ok) {
+          if (w.code === "no_permission" || w.code === "refused") return reply(await advance(store, claimed, "ready_to_apply", `${tag}Shopify did not allow the write. The patch is ready to apply by hand.`, { error: w.message.slice(0, 300), error_code: w.code, result: manual("Shopify refused the write. Apply the patch by hand, or ask Shopify for the theme-write exemption.") }));
+          return reply(await failJob(store, claimed, "write_failed", w.message));
+        }
+        const verifying = await advance(store, claimed, "verifying", `${tag}Written to "${target.name}". Reading the files back.`);
+        const back = await theme2.read(target, names).catch(() => []);
+        const norm2 = (t) => (t ?? "").replace(/\r\n/g, "\n");
+        const same2 = p.files.every((f) => norm2(back.find((b3) => b3.filename === f.filename)?.content) === norm2(f.after));
+        if (!same2) return reply(await failJob(store, verifying, "verify_mismatch", "The theme copy does not match the approved change after writing it."));
+        return reply(await advance(store, verifying, "completed", `${tag}Verified: the copy "${target.name}" holds exactly the approved change. Publish it from Shopify when you are ready.`, { result: { outcome: "applied_to_theme_copy", theme: target.name, files: names, verified: true, live_theme_touched: false, mode, note: "The change is on an unpublished copy of your theme. Preview it, then publish that copy in Shopify." } }));
+      }
+      if (req.consent !== true) return fail(400, "consent", mode === "mock" ? "Confirm to start the mock run." : "Confirm that your theme code may be sent to the AI model first.");
       const r = scan.result;
       const fix = r.fixes.find((f) => f.check_id === checkId && f.status !== "platform_held");
       const row = r.checks.find((c) => c.id === checkId);
       if (!fix || !row) return fail(409, "nothing_to_fix", "There is nothing open to fix for this item.");
-      const running = await store.latestJob(site.id, checkId);
-      if (running && (running.status === "queued" || running.status === "running") && Date.now() - Date.parse(running.created_at) < 30 * 6e4) return fail(409, "already_running", "The agent is already working on this.");
+      const idem = `${site.id}|${checkId}|${scan.scanned_at}`;
+      const latest = await store.latestJob(site.id, checkId);
+      const same = latest && latest.idem === idem ? latest : null;
+      if (req.action === "agent_retry" && same?.status !== "failed") return fail(409, "not_failed", "Only a failed job can be retried.");
+      if (same && same.status !== "failed") return reply(same, { reused: true });
+      const attempt = same ? same.attempt + 1 : 1;
+      if (attempt > MAX_ATTEMPTS) return fail(409, "too_many_attempts", `This has failed ${MAX_ATTEMPTS} times. Check the reason first, or run a new check.`);
       if (await store.jobsSince(site.id, new Date(Date.now() - 864e5).toISOString()) >= JOBS_PER_DAY) return fail(429, "too_many", `The agent can run ${JOBS_PER_DAY} times a day for one page. Try again tomorrow.`);
+      const shop = (await store.getShopify(site.id))?.shop ?? (mode === "mock" ? "mock-store.myshopify.com" : "");
+      if (!shop) return fail(409, "not_connected", "Connect the Shopify store first.");
       const platform = site.platform || r.platform || r.platform_guess || "shopify";
       const prompt = fixPrompt(checkId, { check_id: checkId, tier: fix.tier, evidence: row.evidence ?? "", details: row.details }, site.url, platform, "en");
-      const job = await store.createJob(site.id, checkId, prompt);
-      const sent = await dispatchJob(deps.agent, job.id, deps.agentFetch).catch(() => ({ ok: false, status: 0 }));
+      let job;
+      try {
+        job = await store.createJob(site.id, checkId, prompt, { mode, idem, attempt, shop, logs: [logLine("recommendation_selected", `${tag}Recommendation "${checkId}" selected.`), logLine("job_created", `${tag}Job created (attempt ${attempt}) for ${shop}.`)] });
+      } catch (err) {
+        const again = await store.latestJob(site.id, checkId);
+        if (again && again.idem === idem && again.status !== "failed") return reply(again, { reused: true });
+        throw err;
+      }
+      const sent = mode === "mock" ? await deps.fixer.world.dispatcher.dispatch(job.id, scenario) : await dispatchJob(deps.agent, job.id, deps.agentFetch).catch(() => ({ ok: false, status: 0 }));
       if (!sent.ok) {
-        await store.updateJob(job.id, { status: "failed", error: "The agent could not be started.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+        await failJob(store, job, "dispatch_failed", "The agent could not be started.");
         return fail(502, "dispatch_failed", "The agent could not be started. Try again in a minute.");
       }
-      return { status: 200, body: { job: view(job) } };
+      job = await advance(store, job, "agent_started", mode === "mock" ? "mock: the dispatch was recorded; no GitHub workflow was started." : "The agent job was started on GitHub Actions.");
+      if (mode === "production") return reply(job);
+      let j = await advance(store, job, "analyzing", "mock: the agent is reading the theme.");
+      const theme = deps.fixer.world.shopify.port(scenario);
+      let files;
+      try {
+        files = (await theme.readLive()).files;
+      } catch (err) {
+        return reply(await failJob(store, j, "read_failed", err instanceof Error ? err.message : "The theme could not be read."));
+      }
+      let changes;
+      try {
+        changes = mockAgent(files, scenario);
+      } catch (err) {
+        return reply(await failJob(store, j, "agent_failed", err instanceof Error ? err.message : "The agent stopped before it finished."));
+      }
+      return reply(await finishProposal(store, j, changes, `mock agent: closed heading-level gaps in ${changes.length} file(s)`));
     }
     if (req.action === "shopify_probe") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
@@ -26648,7 +27035,7 @@ async function handleSite(req, deps = {}) {
 }
 
 // src/node-site.ts
-var MAX_BODY2 = 262144;
+var MAX_BODY2 = 1e6;
 function readBody2(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -26678,10 +27065,14 @@ function depsFromEnv(env = process.env) {
   const raw = env["ASKER_DAILY_RUNS"];
   const daily = raw === void 0 || raw.trim() === "" ? 1 : Number(raw);
   const runs = Number.isInteger(daily) && daily >= 0 ? daily : 1;
+  const fixer = fixerModeFromEnv(env);
   return {
     store: storeFromEnv(env),
     shopify: shopifyFromEnv(env),
-    agent: agentFromEnv(env),
+    // production only with its secrets; mock only when FIXER_MODE allows it; otherwise off, with the reason. Never mock by fallback.
+    agent: fixer.mode === "production" ? agentFromEnv(env) : null,
+    fixer: fixer.mode === "mock" ? { world: new MockWorld() } : null,
+    fixerReason: fixer.reason,
     secretKey: env["TOKEN_ENCRYPTION_KEY"] || void 0,
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs }

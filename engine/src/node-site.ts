@@ -3,10 +3,12 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import { clientOf } from "./node"
 import { geminiProvider } from "./asker"
 import { agentFromEnv } from "./agent"
+import { fixerModeFromEnv } from "./fixer-jobs"
+import { MockWorld } from "./fixer-ports"
 import { handleSite, shopifyFromEnv, storeFromEnv, type SiteDeps } from "./sites"
 
-// the agent job sends back a patch of up to 200 000 characters; every other request is small
-const MAX_BODY = 262144
+// the agent job sends back the files it changed (up to 10 of 200 000 characters); every other request is small
+const MAX_BODY = 1_000_000
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -42,10 +44,14 @@ export function depsFromEnv(env: Record<string, string | undefined> = process.en
   const raw = env["ASKER_DAILY_RUNS"]
   const daily = raw === undefined || raw.trim() === "" ? 1 : Number(raw)
   const runs = Number.isInteger(daily) && daily >= 0 ? daily : 1
+  const fixer = fixerModeFromEnv(env)
   return {
     store: storeFromEnv(env),
     shopify: shopifyFromEnv(env),
-    agent: agentFromEnv(env),
+    // production only with its secrets; mock only when FIXER_MODE allows it; otherwise off, with the reason. Never mock by fallback.
+    agent: fixer.mode === "production" ? agentFromEnv(env) : null,
+    fixer: fixer.mode === "mock" ? { world: new MockWorld() } : null,
+    fixerReason: fixer.reason,
     secretKey: env["TOKEN_ENCRYPTION_KEY"] || undefined,
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs },

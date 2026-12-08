@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { agentStart, agentStatus, contactSet, shopifyCard, shopifyPublishCard, shopifyPages, shopifyProbe, shopifyPublishPages, shopifyPublishTags, shopifyTags, shopifyUndoPages, shopifyUnpublishCard, shopifyUnpublishTags, type AgentJob, type CardState, type PagesState, type Probe, type TagsState } from "@/lib/site"
+import { FixerJobPanel } from "@/pages/FixerJobPanel"
+import { contactSet, shopifyCard, shopifyPublishCard, shopifyPages, shopifyProbe, shopifyPublishPages, shopifyPublishTags, shopifyTags, shopifyUndoPages, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type PagesState, type Probe, type TagsState } from "@/lib/site"
 import type { SiteView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -44,9 +45,6 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
   const [pgNeeds, setPgNeeds] = useState(false)
   const [texts, setTexts] = useState<{ about: string; contact: string }>({ about: "", contact: "" })
   const [probe, setProbe] = useState<Probe | null>(null)
-  const [agent, setAgent] = useState<Record<string, AgentJob | null>>({})
-  const [consent, setConsent] = useState(false)
-  const [copied, setCopied] = useState(false)
   const [working, setWorking] = useState("")
   const [error, setError] = useState("")
   const c0 = view.contact
@@ -69,26 +67,6 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
       live = false
     }
   }, [connected, token])
-
-  useEffect(() => {
-    if (!connected) return
-    let live = true
-    const load = () =>
-      THEME_IDS.forEach((id) =>
-        agentStatus(token, id).then(
-          (r) => live && setAgent((a) => ({ ...a, [id]: r.job })),
-          () => undefined
-        )
-      )
-    load()
-    const timer = setInterval(() => {
-      if (Object.values(agent).some((j) => j && (j.status === "queued" || j.status === "running"))) load()
-    }, 6000)
-    return () => {
-      live = false
-      clearInterval(timer)
-    }
-  }, [connected, token, agent])
 
   const result = (id: string) => view.latest.checks.find((c) => c.id === id)?.result
   const passes = (id: string) => result(id) === "pass"
@@ -126,19 +104,6 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
     setTexts({ about: r.pages.about.text || r.drafts.about, contact: r.pages.contact.text || r.drafts.contact })
   })
   const runProbe = () => run("probe", async () => setProbe(await shopifyProbe(token)))
-  const startAgent = (id: string) =>
-    run("agent", async () => {
-      const r = await agentStart(token, id)
-      setAgent((a) => ({ ...a, [id]: r.job }))
-    })
-  const copyPatch = async (patch: string) => {
-    try {
-      await navigator.clipboard.writeText(patch)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-    }
-  }
   const undo = () => run("undo", async () => setCard(await shopifyUnpublishCard(token)))
 
   let cardStatus: Status
@@ -322,41 +287,7 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
                 <Chip status={THEME_IDS.includes(f.check_id) ? "permission" : "manual"} />
               </div>
               <p className="text-muted-foreground text-xs">{THEME_IDS.includes(f.check_id) ? t("jobs.theme") : t("jobs.other")}</p>
-              {THEME_IDS.includes(f.check_id) && connected && (
-                <div className="space-y-2">
-                  {(() => {
-                    const job = agent[f.check_id]
-                    const busy = job?.status === "queued" || job?.status === "running"
-                    return (
-                      <>
-                        {!busy && (
-                          <label className="flex items-start gap-2 text-xs">
-                            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
-                            <span>{t("jobs.agent.consent")}</span>
-                          </label>
-                        )}
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button size="sm" variant="outline" disabled={working !== "" || busy || !consent} onClick={() => void startAgent(f.check_id)}>
-                            {working === "agent" || busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                            {busy ? t("jobs.agent.working") : t("jobs.agent.run")}
-                          </Button>
-                        </div>
-                        {job?.status === "failed" && <p className="text-destructive text-xs">{t("jobs.agent.failed", { why: job.error })}</p>}
-                        {job?.status === "done" && (
-                          <div className="space-y-2">
-                            <p className="text-xs">{t("jobs.agent.done")}</p>
-                            <pre className="bg-muted max-h-72 overflow-auto rounded-md p-3 text-xs whitespace-pre-wrap">{job.patch}</pre>
-                            <Button size="sm" onClick={() => void copyPatch(job.patch)}>
-                              {copied ? t("jobs.agent.copied") : t("jobs.agent.copy")}
-                            </Button>
-                            <p className="text-muted-foreground text-xs">{t("jobs.agent.apply")}</p>
-                          </div>
-                        )}
-                      </>
-                    )
-                  })()}
-                </div>
-              )}
+              {THEME_IDS.includes(f.check_id) && connected && <FixerJobPanel token={token} checkId={f.check_id} />}
             </div>
           ))}
           {connected && (

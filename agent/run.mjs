@@ -53,5 +53,7 @@ if (run.error || run.status !== 0) await finish("The agent did not finish.")
 
 const patch = git("diff")
 if (!patch.trim()) await finish("The agent made no change.")
-const pushed = await post({ action: "agent_push", patch, summary: `${model.replace("opencode/", "")}: ${patch.split("\n").filter((l) => l.startsWith("+++ ")).map((l) => l.slice(6)).join(", ").slice(0, 300)}` })
+// the whole text of each changed file goes back too: Airtime builds the diff itself and checks it before showing it
+const changed = git("diff", "--name-only").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 10).map((filename) => ({ filename, content: readFileSync(join(work, filename), "utf8") }))
+const pushed = await post({ action: "agent_push", patch, files: changed, summary: `${model.replace("opencode/", "")}: ${patch.split("\n").filter((l) => l.startsWith("+++ ")).map((l) => l.slice(6)).join(", ").slice(0, 300)}` })
 await finish(pushed.status === 200 ? "" : "The result could not be saved.")

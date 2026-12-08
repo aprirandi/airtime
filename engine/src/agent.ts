@@ -32,22 +32,10 @@ export const keyOk = (given: unknown, expected: string) => {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-export type JobStatus = "queued" | "running" | "done" | "failed"
-export interface AgentJob {
-  id: string
-  site_id: string
-  check_id: string
-  status: JobStatus
-  prompt: string
-  patch: string
-  summary: string
-  error: string
-  created_at: string
-  finished_at: string | null
-}
-
-export const MAX_PATCH = 200_000
+export type { FixerJob as AgentJob, FixerState as JobStatus } from "./fixer-jobs"
+export { MAX_PATCH } from "./fixer-jobs"
 export const JOBS_PER_DAY = 3
+export const MAX_ATTEMPTS = 3
 const FETCH_JSON = (u: string, i: RequestInit) => fetch(u, i)
 
 /** Starts the GitHub workflow. The only input is the job id, which is not a secret: the job must also hold the key. */

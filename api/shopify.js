@@ -20788,9 +20788,13 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
         prefer: "resolution=ignore-duplicates,return=minimal"
       });
     },
-    async createJob(siteId, checkId, prompt) {
-      const rows = await call("agent_jobs", { method: "POST", body: { site_id: siteId, check_id: checkId, prompt }, prefer: "return=representation" });
+    async createJob(siteId, checkId, prompt, extra = {}) {
+      const rows = await call("agent_jobs", { method: "POST", body: { site_id: siteId, check_id: checkId, prompt, status: "job_created", ...extra }, prefer: "return=representation" });
       return rows[0];
+    },
+    async claimJob(id, from, to, fields = {}) {
+      const rows = await call(`agent_jobs?id=eq.${eq(id)}&status=in.(${from.map((x) => eq(x)).join(",")})`, { method: "PATCH", body: { ...fields, status: to, updated_at: (/* @__PURE__ */ new Date()).toISOString() }, prefer: "return=representation" });
+      return rows[0] ?? null;
     },
     async getJob(id) {
       const rows = await call(`agent_jobs?id=eq.${eq(id)}&select=*&limit=1`);
