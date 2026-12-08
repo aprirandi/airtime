@@ -32,6 +32,8 @@ export interface ScanSummary {
   scanned_at: string
   score: number | null
   label: string
+  /** the check only saw a store's password page: its score says little about the store */
+  protected?: boolean
 }
 
 export interface AskerSummary {
@@ -136,11 +138,13 @@ export function memoryStore(): SiteStore {
       return last ? { scanned_at: last.scanned_at, result: last.result } : null
     },
     async firstScan(siteId) {
-      const first = scans.get(siteId)?.[0]
+      // the first look at the store itself: a check that only saw its password page is not a "before"
+      const list = scans.get(siteId) ?? []
+      const first = list.find((x) => !(x.result as { password_protected?: boolean }).password_protected) ?? list[0]
       return first ? { scanned_at: first.scanned_at, score: first.score, label: first.label, gaps: first.result.gaps } : null
     },
     async history(siteId) {
-      return (scans.get(siteId) ?? []).map(({ scanned_at, score, label }) => ({ scanned_at, score, label }))
+      return (scans.get(siteId) ?? []).map(({ scanned_at, score, label, result }) => ({ scanned_at, score, label, protected: Boolean((result as { password_protected?: boolean }).password_protected) }))
     },
     async setFixState(siteId, checkId, state) {
       states.set(siteId, { ...(states.get(siteId) ?? {}), [checkId]: state })
@@ -254,11 +258,16 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
       return rows[0] ?? null
     },
     async firstScan(siteId) {
-      const rows = (await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label,gaps:result->gaps&order=scanned_at.asc&limit=1`)) as (ScanSummary & { gaps: string[] })[]
-      return rows[0] ?? null
+      // the first look at the store itself: a check that only saw its password page is not a "before"
+      const pick = "select=scanned_at,score,label,gaps:result->gaps&order=scanned_at.asc&limit=1"
+      const real = (await call(`scans?site_id=eq.${eq(siteId)}&or=(result->>password_protected.is.null,result->>password_protected.neq.true)&${pick}`)) as (ScanSummary & { gaps: string[] })[]
+      if (real[0]) return real[0]
+      const any = (await call(`scans?site_id=eq.${eq(siteId)}&${pick}`)) as (ScanSummary & { gaps: string[] })[]
+      return any[0] ?? null
     },
     async history(siteId) {
-      return (await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label&order=scanned_at.asc&limit=60`)) as ScanSummary[]
+      const rows = (await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label,protected:result->password_protected&order=scanned_at.asc&limit=60`)) as (Omit<ScanSummary, "protected"> & { protected: unknown })[]
+      return rows.map((r) => ({ ...r, protected: r.protected === true }))
     },
     async setFixState(siteId, checkId, state) {
       await call("fix_states?on_conflict=site_id,check_id", {
@@ -438,7 +447,8 @@ async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on:
     site: { host: site.host, url: site.url, platform: site.platform, platform_used: platform, name: site.name, created_at: site.created_at },
     latest,
     baseline: first,
-    history,
+    // the checks that read the store itself; those that only saw a password page are left out of the comparison
+    history: history.some((h) => !h.protected) ? history.filter((h) => !h.protected) : history,
     states,
     // gaps in the first scan that now pass: found by the check itself, whoever did the work
     done: (first?.gaps ?? []).filter((id) => passing.has(id)),

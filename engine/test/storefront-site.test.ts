@@ -57,6 +57,30 @@ describe("a store behind its password", () => {
     expect(JSON.stringify(got.body)).not.toMatch(/open sesame|password_enc/)
   })
 
+  it("does not count the jump from the password page to the store as progress", async () => {
+    const { deps } = setup()
+    const first = await create(deps)
+    const before = (first.body as { latest: { score: number } }).latest.score
+    const after = await call(deps, { action: "password_set", password: "open sesame" })
+    const v = after.body as { latest: { score: number }; baseline: { score: number } | null; history: { score: number }[]; done: string[] }
+    expect(v.latest.score).toBeGreaterThan(before)
+    // the "before" is the first look at the store itself, so nothing has changed since it, and nothing is claimed as done
+    expect(v.baseline?.score).toBe(v.latest.score)
+    expect(v.history).toHaveLength(1)
+    expect(v.done).toEqual([])
+    // a re-check after that compares with the first look at the store
+    const again = (await call(deps, { action: "rescan" })).body as { history: unknown[]; baseline: { score: number } | null }
+    expect(again.history).toHaveLength(2)
+    expect(again.baseline?.score).toBe(v.latest.score)
+  })
+
+  it("keeps the password page as the only look when that is all there is", async () => {
+    const { deps } = setup()
+    const v = (await create(deps)).body as { baseline: unknown; history: unknown[] }
+    expect(v.baseline).not.toBeNull()
+    expect(v.history).toHaveLength(1)
+  })
+
   it("makes no page when the password is wrong", async () => {
     const { store, deps } = setup()
     const r = await create(deps, { password: "nope" })
