@@ -115,6 +115,12 @@ function sitemap(snap: Snapshot): Outcome {
   return passed(`A valid sitemap with ${entries} entries, listed in robots.txt.`, { entries })
 }
 
+/** Where the heading order breaks when the first heading is fine: " (H2 is followed by H4)". */
+function jumpNote(levels: number[]): string {
+  const i = levels.findIndex((b, k) => k > 0 && b > (levels[k - 1] as number) + 1)
+  return i > 0 ? ` (H${levels[i - 1]} is followed by H${levels[i]}, skipping a level)` : ""
+}
+
 function raw_html_content(snap: Snapshot): Outcome {
   const { home, homePage: page } = snap
   if (!home.ok) return failed(`The homepage returned HTTP ${home.status}.`)
@@ -125,7 +131,7 @@ function raw_html_content(snap: Snapshot): Outcome {
   const rules: [string, boolean][] = [
     [`at least ${MIN_TEXT} characters of text (${chars} found)`, chars >= MIN_TEXT],
     ["an H1 heading", levels.includes(1)],
-    ["headings in order starting at H1" + (sequential || !levels.length ? "" : ` (first is H${levels[0]})`), sequential],
+    ["headings in order starting at H1" + (sequential || !levels.length ? "" : levels[0] !== 1 ? ` (first is H${levels[0]})` : jumpNote(levels)), sequential],
     [`text is at least ${Math.round(MIN_RATIO * 100)}% of the HTML (${fixed(ratio * 100, 1)}%)`, ratio >= MIN_RATIO],
   ]
   const missing = rules.filter(([, ok]) => !ok).map(([name]) => name)

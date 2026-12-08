@@ -21732,6 +21732,10 @@ function sitemap(snap) {
   if (!snap.sitemapListed) return partial(50, `A valid sitemap with ${entries} entries exists, but robots.txt does not list it.`, { entries });
   return passed(`A valid sitemap with ${entries} entries, listed in robots.txt.`, { entries });
 }
+function jumpNote(levels) {
+  const i = levels.findIndex((b, k) => k > 0 && b > levels[k - 1] + 1);
+  return i > 0 ? ` (H${levels[i - 1]} is followed by H${levels[i]}, skipping a level)` : "";
+}
 function raw_html_content(snap) {
   const { home, homePage: page } = snap;
   if (!home.ok) return failed(`The homepage returned HTTP ${home.status}.`);
@@ -21742,7 +21746,7 @@ function raw_html_content(snap) {
   const rules2 = [
     [`at least ${MIN_TEXT} characters of text (${chars} found)`, chars >= MIN_TEXT],
     ["an H1 heading", levels.includes(1)],
-    ["headings in order starting at H1" + (sequential || !levels.length ? "" : ` (first is H${levels[0]})`), sequential],
+    ["headings in order starting at H1" + (sequential || !levels.length ? "" : levels[0] !== 1 ? ` (first is H${levels[0]})` : jumpNote(levels)), sequential],
     [`text is at least ${Math.round(MIN_RATIO * 100)}% of the HTML (${fixed(ratio * 100, 1)}%)`, ratio >= MIN_RATIO]
   ];
   const missing = rules2.filter(([, ok]) => !ok).map(([name]) => name);
@@ -23051,6 +23055,9 @@ var CONTEXT = {
     outline: "Headings, in order: {outline}.",
     no_headings: "The page has no headings.",
     text: "Visible text: {chars} characters, {pct}% of the HTML.",
+    first_ok: "The first heading is already an H1, so changing the first heading will not fix this.",
+    jump: "The heading order breaks where an H{a} is followed by an H{b}; give that heading the level H{c} (or add the missing level).",
+    thin: "The text is only {pct}% of the HTML (it needs 5%). The page is mostly markup, scripts and data around the text, so heading levels will not fix this: the markup around the content has to shrink, for example by moving inline scripts and JSON data out of the page.",
     org: "The Organization entity {name}(type {type}). It has: {present}.",
     org_lacks: " It lacks: {missing}.",
     org_none_types: "The homepage has JSON-LD of these types, but no Organization: {types}.",
@@ -23070,6 +23077,9 @@ var CONTEXT = {
     outline: "Heading, berurutan: {outline}.",
     no_headings: "Halaman tidak punya heading.",
     text: "Teks yang terlihat: {chars} karakter, {pct}% dari HTML.",
+    first_ok: "Heading pertama sudah H1, jadi mengubah heading pertama tidak akan memperbaiki ini.",
+    jump: "Urutan heading putus di tempat H{a} diikuti H{b}; beri heading itu tingkat H{c} (atau tambahkan tingkat yang hilang).",
+    thin: "Teks hanya {pct}% dari HTML (butuh 5%). Halaman ini kebanyakan markup, skrip, dan data di sekitar teks, jadi mengubah tingkat heading tidak akan memperbaikinya: markup di sekitar konten yang harus diperkecil, misalnya dengan memindahkan skrip inline dan data JSON keluar dari halaman.",
     org: "Entitas Organization {name}(tipe {type}). Isinya: {present}.",
     org_lacks: " Yang belum ada: {missing}.",
     org_none_types: "Beranda punya JSON-LD bertipe ini, tapi tidak ada Organization: {types}.",
@@ -23101,7 +23111,15 @@ function contextLines(checkId, details, lang) {
   if (checkId === "raw_html_content" && "outline" in d) {
     const outline = d["outline"].map(([lvl, text]) => `H${lvl} "${text}"`).join(", ");
     const ratio = typeof d["ratio"] === "number" ? d["ratio"] : 0;
-    return [outline ? fmt(c.outline, { outline }) : c.no_headings, fmt(c.text, { chars: String(d["text_chars"] ?? 0), pct: fixed(ratio * 100, 1) })];
+    const lines = [outline ? fmt(c.outline, { outline }) : c.no_headings, fmt(c.text, { chars: String(d["text_chars"] ?? 0), pct: fixed(ratio * 100, 1) })];
+    const levels = Array.isArray(d["headings"]) ? d["headings"] : [];
+    if (levels[0] === 1) {
+      lines.push(c.first_ok);
+      const i = levels.findIndex((b, k) => k > 0 && b > levels[k - 1] + 1);
+      if (i > 0) lines.push(fmt(c.jump, { a: levels[i - 1], b: levels[i], c: levels[i - 1] + 1 }));
+    }
+    if (ratio < 0.05) lines.push(fmt(c.thin, { pct: fixed(ratio * 100, 1) }));
+    return lines;
   }
   if (checkId === "jsonld_organization") {
     if ("org_type" in d) return [factsOrg(c, d, false)];
@@ -23133,7 +23151,8 @@ var platformLabel = (p, lang) => p ? fmt(TEXT[lang].platform, { platform: platfo
 function issueBlock(d, row, site, platform, lang, heading) {
   const t = TEXT[lang];
   const en = lang === "en";
-  const hint = d.platform_fix[platform];
+  const levels0 = d.id === "raw_html_content" && Array.isArray(row.details?.["headings"]) ? row.details["headings"][0] : void 0;
+  const hint = levels0 === 1 ? void 0 : d.platform_fix[platform];
   const group = REGISTRY.groups[String(d.group)]?.[lang] ?? "";
   const tier = en ? row.tier : TIER_ID[row.tier] ?? row.tier;
   const lines = [`${heading}: ${en ? d.name : d.name_id} (${tier}, ${group})`, `${t.found}: ${row.evidence}`];

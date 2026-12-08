@@ -69,6 +69,9 @@ const CONTEXT = {
     outline: "Headings, in order: {outline}.",
     no_headings: "The page has no headings.",
     text: "Visible text: {chars} characters, {pct}% of the HTML.",
+    first_ok: "The first heading is already an H1, so changing the first heading will not fix this.",
+    jump: "The heading order breaks where an H{a} is followed by an H{b}; give that heading the level H{c} (or add the missing level).",
+    thin: "The text is only {pct}% of the HTML (it needs 5%). The page is mostly markup, scripts and data around the text, so heading levels will not fix this: the markup around the content has to shrink, for example by moving inline scripts and JSON data out of the page.",
     org: "The Organization entity {name}(type {type}). It has: {present}.",
     org_lacks: " It lacks: {missing}.",
     org_none_types: "The homepage has JSON-LD of these types, but no Organization: {types}.",
@@ -88,6 +91,9 @@ const CONTEXT = {
     outline: "Heading, berurutan: {outline}.",
     no_headings: "Halaman tidak punya heading.",
     text: "Teks yang terlihat: {chars} karakter, {pct}% dari HTML.",
+    first_ok: "Heading pertama sudah H1, jadi mengubah heading pertama tidak akan memperbaiki ini.",
+    jump: "Urutan heading putus di tempat H{a} diikuti H{b}; beri heading itu tingkat H{c} (atau tambahkan tingkat yang hilang).",
+    thin: "Teks hanya {pct}% dari HTML (butuh 5%). Halaman ini kebanyakan markup, skrip, dan data di sekitar teks, jadi mengubah tingkat heading tidak akan memperbaikinya: markup di sekitar konten yang harus diperkecil, misalnya dengan memindahkan skrip inline dan data JSON keluar dari halaman.",
     org: "Entitas Organization {name}(tipe {type}). Isinya: {present}.",
     org_lacks: " Yang belum ada: {missing}.",
     org_none_types: "Beranda punya JSON-LD bertipe ini, tapi tidak ada Organization: {types}.",
@@ -124,7 +130,15 @@ export function contextLines(checkId: string, details: Dict | undefined, lang: L
   if (checkId === "raw_html_content" && "outline" in d) {
     const outline = (d["outline"] as [number, string][]).map(([lvl, text]) => `H${lvl} "${text}"`).join(", ")
     const ratio = typeof d["ratio"] === "number" ? d["ratio"] : 0
-    return [outline ? fmt(c.outline, { outline }) : c.no_headings, fmt(c.text, { chars: String(d["text_chars"] ?? 0), pct: fixed(ratio * 100, 1) })]
+    const lines = [outline ? fmt(c.outline, { outline }) : c.no_headings, fmt(c.text, { chars: String(d["text_chars"] ?? 0), pct: fixed(ratio * 100, 1) })]
+    const levels = Array.isArray(d["headings"]) ? (d["headings"] as number[]) : []
+    if (levels[0] === 1) {
+      lines.push(c.first_ok)
+      const i = levels.findIndex((b, k) => k > 0 && b > levels[k - 1]! + 1)
+      if (i > 0) lines.push(fmt(c.jump, { a: levels[i - 1]!, b: levels[i]!, c: levels[i - 1]! + 1 }))
+    }
+    if (ratio < 0.05) lines.push(fmt(c.thin, { pct: fixed(ratio * 100, 1) }))
+    return lines
   }
   if (checkId === "jsonld_organization") {
     if ("org_type" in d) return [factsOrg(c, d, false)]
@@ -170,7 +184,8 @@ export interface GapRow {
 function issueBlock(d: RegistryCheck, row: GapRow, site: string, platform: string, lang: Lang, heading: string): string[] {
   const t = TEXT[lang]
   const en = lang === "en"
-  const hint = d.platform_fix[platform]
+  const levels0 = d.id === "raw_html_content" && Array.isArray(row.details?.["headings"]) ? (row.details!["headings"] as number[])[0] : undefined
+  const hint = levels0 === 1 ? undefined : d.platform_fix[platform]
   const group = REGISTRY.groups[String(d.group)]?.[lang] ?? ""
   const tier = en ? row.tier : (TIER_ID[row.tier] ?? row.tier)
   const lines = [`${heading}: ${en ? d.name : d.name_id} (${tier}, ${group})`, `${t.found}: ${row.evidence}`]
