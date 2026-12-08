@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
 import { useI18n, type T } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { getSite, passwordClear, passwordSet, rescanSite, runAsk, setFix, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyThemes, type ThemesAnswer } from "@/lib/site"
+import { getSite, passwordClear, passwordSet, rescanSite, runAsk, setFix, shopifyApply, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyThemes, type ThemesAnswer } from "@/lib/site"
 import type { BusinessCardPackage, Fix, FixChoice, Guide, SiteView } from "@/lib/types"
 import { FixList, mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
@@ -287,12 +287,32 @@ function StorefrontInline({ view, busy, running, notice, detail, onSet, onClear 
 }
 
 /** Connecting the store, so that the Fixer can later put its files in the theme for the owner. Nothing is changed by connecting. */
-function ThemesPanel({ token }: { token: string }) {
+function ThemesPanel({ token, view }: { token: string; view: SiteView }) {
   const { t } = useI18n()
   const [data, setData] = useState<ThemesAnswer | null>(null)
   const [chosen, setChosen] = useState("")
   const [working, setWorking] = useState("")
   const [error, setError] = useState("")
+  const [signals, setSignals] = useState<Record<string, string>>({ "ai-train": "", search: "", "ai-input": "" })
+  const open = (id: string) => {
+    const p = view.packages?.[id]
+    return Boolean(p && p.ready)
+  }
+  const hasCard = open("organization_completeness") || open("jsonld_organization")
+  const hasSignals = open("content_signals")
+  const answered = Object.values(signals).every((v) => v === "yes" || v === "no")
+  const apply = async (what: "business_card" | "content_signals") => {
+    setWorking(what)
+    setError("")
+    try {
+      const r = await shopifyApply(token, chosen, what, what === "content_signals" ? signals : undefined)
+      setData(r)
+    } catch (err) {
+      const code = err instanceof ScanFailure ? err.code : ""
+      setError(code === "reconnect" ? t("themes.reconnect") : code === "live_theme" ? t("themes.apply.live") : code === "no_head" ? t("themes.apply.nohead") : code === "robots_custom" ? t("themes.apply.custom") : code === "nothing_to_apply" ? t("themes.apply.nothing") : t("themes.apply.failed"))
+    }
+    setWorking("")
+  }
   const run = async (kind: "list" | "look" | "backup", id = chosen) => {
     setWorking(kind)
     setError("")
@@ -331,7 +351,9 @@ function ThemesPanel({ token }: { token: string }) {
               >
                 {th.name}
               </button>
-              <span className="text-muted-foreground text-xs">{th.role === "MAIN" ? t("themes.live") : t("themes.copy")}</span>
+              <span className="text-muted-foreground text-xs">
+                {th.role === "MAIN" ? t("themes.live") : t("themes.copy")} · {new Date(th.updatedAt).toLocaleDateString()} · #{th.id.split("/").pop()?.slice(-4)}
+              </span>
             </li>
           ))}
         </ul>
@@ -351,6 +373,48 @@ function ThemesPanel({ token }: { token: string }) {
               </Button>
             )}
           </div>
+        </div>
+      ) : null}
+      {i && data?.theme && (data.backup?.length || data.theme.role === "MAIN") ? (
+        <div className="mt-3 space-y-3 text-xs">
+          {data.theme.role === "MAIN" ? (
+            <p className="text-muted-foreground">{t("themes.apply.live")}</p>
+          ) : (
+            <>
+              {hasCard ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" disabled={working !== ""} onClick={() => void apply("business_card")}>
+                    {working === "business_card" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                    {t("themes.apply.card")}
+                  </Button>
+                </div>
+              ) : null}
+              {hasSignals ? (
+                <div className="space-y-2">
+                  {(["ai-train", "search", "ai-input"] as const).map((k) => (
+                    <label key={k} className="flex flex-wrap items-center gap-2">
+                      <span>{t(`themes.signal.${k}`)}</span>
+                      <select className="border-input bg-background h-8 rounded-md border px-2" value={signals[k]} onChange={(e) => setSignals({ ...signals, [k]: e.target.value })}>
+                        <option value="">—</option>
+                        <option value="yes">{t("themes.yes")}</option>
+                        <option value="no">{t("themes.no")}</option>
+                      </select>
+                    </label>
+                  ))}
+                  <Button size="sm" disabled={working !== "" || !answered} onClick={() => void apply("content_signals")}>
+                    {working === "content_signals" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                    {t("themes.apply.signals")}
+                  </Button>
+                </div>
+              ) : null}
+              {!hasCard && !hasSignals ? <p className="text-muted-foreground">{t("themes.apply.none")}</p> : null}
+            </>
+          )}
+          {data.applied ? (
+            <p role="status" className={data.applied.verified ? "text-emerald-700" : "text-destructive"}>
+              {data.applied.verified ? t("themes.apply.ok", { n: String(data.applied.files.length) }) : t("themes.apply.unverified")}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {error ? (
@@ -403,7 +467,7 @@ function ShopifyCard({ view, token, busy, onDisconnect, onClose }: { view: SiteV
               </Button>
             </span>
           </div>
-          <ThemesPanel token={token} />
+          <ThemesPanel token={token} view={view} />
           </>
         ) : (
           <>

@@ -5,11 +5,12 @@
  * interface with a key only the server has; in tests it is memory. The link is the only key to the page, so only a
  * hash of it is stored: someone who reads the database cannot open anyone's page.
  */
-import { packagesFor } from "./package"
+import { packagesFor, type BusinessCardPackage } from "./package"
 import { shopifyDomainOf } from "./platform"
 import { decryptToken, encryptToken, type FetchJson } from "./shopify-oauth"
 import { AdminError } from "./shopify-admin"
-import { inspectFiles, listThemes, readFiles, WATCHED } from "./shopify-themes"
+import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./shopify-themes"
+import { applyPlan, planApply } from "./shopify-apply"
 import { accessTokenFor, connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
 import { fail, MemoryLimiter, parseAddress, PLATFORMS, scanAddress, type ApiResponse, type Deps, type Limiter } from "./api"
@@ -418,6 +419,8 @@ export interface SiteRequest {
   i?: unknown
   shop?: unknown
   theme_id?: unknown
+  what?: unknown
+  answers?: unknown
   password?: unknown
   client: string
 }
@@ -467,6 +470,20 @@ function scoreAt(scans: ScanSummary[], time: string): number | null {
   const at = new Date(time).getTime()
   const before = scans.filter((s) => new Date(s.scanned_at).getTime() <= at)
   return (before.at(-1) ?? scans[0])?.score ?? null
+}
+
+/** Copies the files before anything is changed; a file already copied keeps its first copy. Returns a failure when a file cannot be copied safely. */
+async function backUp(store: SiteStore, siteId: string, themeId: string, files: ThemeFile[]): Promise<ApiResponse | null> {
+  const taken = new Date().toISOString()
+  const have = new Set((await store.getBackups(siteId, themeId)).map((b) => b.filename))
+  const rows: ThemeBackup[] = WATCHED.filter((n) => !have.has(n)).map((n) => {
+    const f = files.find((x) => x.filename === n)
+    return { filename: n, existed: Boolean(f), content: f?.content ?? null, checksum: f?.checksum ?? "", size: f?.size ?? 0, taken_at: taken }
+  })
+  // a file that is not text cannot be copied back exactly: say so instead of keeping half a copy
+  if (rows.some((r) => r.existed && r.content === null)) return fail(422, "not_text", "A file in this theme is not plain text, so it cannot be backed up safely.")
+  await store.saveBackups(siteId, themeId, rows)
+  return null
 }
 
 /** What the page needs. The raw requests made during the scan and the prepared code are left out of `latest`. */
@@ -641,16 +658,42 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         const files = await readFiles(admin, theme.id, WATCHED)
         const inspection = inspectFiles(files)
         if (req.action === "shopify_themes") return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } }
-        const taken = new Date().toISOString()
-        const have = new Set((await store.getBackups(site.id, theme.id)).map((b) => b.filename))
-        const rows: ThemeBackup[] = WATCHED.filter((n) => !have.has(n)).map((n) => {
-          const f = files.find((x) => x.filename === n)
-          return { filename: n, existed: Boolean(f), content: f?.content ?? null, checksum: f?.checksum ?? "", size: f?.size ?? 0, taken_at: taken }
-        })
-        // a file that is not text cannot be copied back exactly: say so instead of keeping half a copy
-        if (rows.some((r) => r.existed && r.content === null)) return fail(422, "not_text", "A file in this theme is not plain text, so it cannot be backed up safely.")
-        await store.saveBackups(site.id, theme.id, rows)
+        const nope = await backUp(store, site.id, theme.id, files)
+        if (nope) return nope
         return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } }
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message)
+        throw err
+      }
+    }
+    if (req.action === "shopify_apply") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.")
+      const admin = { ...access, fetch: deps.shopifyFetch }
+      const what = req.what
+      if (what !== "business_card" && what !== "content_signals") return fail(400, "bad_item", "Unknown item.")
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      const r = scan.result as AuditResult & { fix_drafts?: Record<string, Record<string, unknown>>; llms_draft?: string; platform_guess?: string; platform?: string }
+      const platform = site.platform || r.platform || r.platform_guess || ""
+      const all = packagesFor(platform, r.fix_drafts, r.fixes, r.llms_draft)
+      const made = what === "business_card" ? (all["organization_completeness"] ?? all["jsonld_organization"]) : all["content_signals"]
+      if (!made || !made.ready) return fail(409, "nothing_to_apply", "There is nothing to put into the theme for this item.")
+      try {
+        const themes = await listThemes(admin)
+        const theme = themes.find((t) => t.id === req.theme_id)
+        if (!theme) return fail(404, "no_theme", "That theme is not in the store.")
+        // the live theme is never written to: the owner looks at the copy and publishes it when it looks right
+        if (theme.role === "MAIN") return fail(403, "live_theme", "This is the live theme. Choose a copy that is not live.")
+        const before = await readFiles(admin, theme.id, WATCHED)
+        const plan = planApply(made.package as BusinessCardPackage, before, req.answers)
+        if (!plan.ok) return fail(409, plan.error, plan.message)
+        const nope = await backUp(store, site.id, theme.id, before)
+        if (nope) return nope
+        const applied = await applyPlan(admin, theme.id, plan.steps)
+        const after = await readFiles(admin, theme.id, WATCHED)
+        return { status: 200, body: { themes, theme, inspection: inspectFiles(after), backup: summarize(await store.getBackups(site.id, theme.id)), applied: { what, ...applied } } }
       } catch (err) {
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message)
         throw err

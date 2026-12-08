@@ -25097,6 +25097,53 @@ function inspectFiles(files) {
   };
 }
 
+// src/shopify-apply.ts
+var SNIPPET_FILE = `snippets/${SNIPPET_NAME}.liquid`;
+var LAYOUT_FILE = "layout/theme.liquid";
+var ROBOTS_FILE = "templates/robots.txt.liquid";
+var HEAD_OPEN2 = /<head(?:\s[^>]*)?>/i;
+var RENDER_CARD2 = /\{%-?\s*render\s+['"]airtime-business-card['"]\s*-?%\}/;
+function planApply(pkg, files, answers) {
+  const by = new Map(files.map((f) => [f.filename, f]));
+  const file = pkg.files[0];
+  if (!file) return { ok: false, error: "no_file", message: "There is nothing to write." };
+  if (pkg.id === "business_card") {
+    const snippet = { filename: SNIPPET_FILE, content: file.content };
+    const layout = by.get(LAYOUT_FILE);
+    if (layout?.content == null) return { ok: false, error: "no_head", message: "The theme's main layout file could not be read." };
+    if (RENDER_CARD2.test(layout.content)) return { ok: true, steps: [[snippet]] };
+    const m = HEAD_OPEN2.exec(layout.content);
+    if (!m) return { ok: false, error: "no_head", message: "The theme's main layout has no head section to add the line to." };
+    const at = m.index + m[0].length;
+    return { ok: true, steps: [[snippet], [{ filename: LAYOUT_FILE, content: `${layout.content.slice(0, at)}
+  ${RENDER_LINE}${layout.content.slice(at)}` }]] };
+  }
+  if (pkg.id === "content_signals") {
+    const have = by.get(ROBOTS_FILE);
+    if (have && !(have.content && /Added by Airtime/.test(have.content))) return { ok: false, error: "robots_custom", message: "This theme already has a robots file made by someone else. It is not overwritten." };
+    const a = answers;
+    const keys = (pkg.choices ?? []).map((c) => c.key);
+    if (!a || typeof a !== "object" || !pkg.placeholder || keys.some((k) => a[k] !== "yes" && a[k] !== "no")) return { ok: false, error: "bad_answers", message: "Answer all three questions first." };
+    return { ok: true, steps: [[{ filename: ROBOTS_FILE, content: file.content.split(pkg.placeholder).join(keys.map((k) => `${k}=${String(a[k])}`).join(", ")) }]] };
+  }
+  return { ok: false, error: "no_file", message: "There is nothing to write for this item." };
+}
+async function applyPlan(c, themeId, steps) {
+  for (const group of steps) {
+    const data = await adminQuery({
+      ...c,
+      query: `mutation($id: ID!, $files: [OnlineStoreThemeFilesUpsertFileInput!]!) { themeFilesUpsert(themeId: $id, files: $files) { userErrors { filename message } } }`,
+      variables: { id: themeId, files: group.map((o) => ({ filename: o.filename, body: { type: "TEXT", value: o.content } })) }
+    });
+    const bad = data.themeFilesUpsert.userErrors[0];
+    if (bad) throw new AdminError("refused", `Shopify did not accept ${bad.filename ?? "the file"}: ${bad.message.slice(0, 160)}`);
+  }
+  const ops = steps.flat();
+  const back = await readFiles(c, themeId, ops.map((o) => o.filename));
+  const files = ops.map((o) => ({ filename: o.filename, verified: back.find((f) => f.filename === o.filename)?.content === o.content }));
+  return { files, verified: files.every((f) => f.verified) };
+}
+
 // src/shopify-connect.ts
 function shopifyFromEnv(env = process.env) {
   const clientId = env["SHOPIFY_CLIENT_ID"];
@@ -25671,6 +25718,17 @@ function scoreAt(scans, time) {
   const before = scans.filter((s) => new Date(s.scanned_at).getTime() <= at);
   return (before.at(-1) ?? scans[0])?.score ?? null;
 }
+async function backUp(store, siteId, themeId, files) {
+  const taken = (/* @__PURE__ */ new Date()).toISOString();
+  const have = new Set((await store.getBackups(siteId, themeId)).map((b3) => b3.filename));
+  const rows = WATCHED.filter((n) => !have.has(n)).map((n) => {
+    const f = files.find((x) => x.filename === n);
+    return { filename: n, existed: Boolean(f), content: f?.content ?? null, checksum: f?.checksum ?? "", size: f?.size ?? 0, taken_at: taken };
+  });
+  if (rows.some((r) => r.existed && r.content === null)) return fail(422, "not_text", "A file in this theme is not plain text, so it cannot be backed up safely.");
+  await store.saveBackups(siteId, themeId, rows);
+  return null;
+}
 async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
   const [first, history, states, profile, askerRun, askerHistory, connection, savedPassword] = await Promise.all([
     store.firstScan(site.id),
@@ -25836,15 +25894,41 @@ async function handleSite(req, deps = {}) {
         const files = await readFiles(admin, theme.id, WATCHED);
         const inspection = inspectFiles(files);
         if (req.action === "shopify_themes") return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } };
-        const taken = (/* @__PURE__ */ new Date()).toISOString();
-        const have = new Set((await store.getBackups(site.id, theme.id)).map((b3) => b3.filename));
-        const rows = WATCHED.filter((n) => !have.has(n)).map((n) => {
-          const f = files.find((x) => x.filename === n);
-          return { filename: n, existed: Boolean(f), content: f?.content ?? null, checksum: f?.checksum ?? "", size: f?.size ?? 0, taken_at: taken };
-        });
-        if (rows.some((r) => r.existed && r.content === null)) return fail(422, "not_text", "A file in this theme is not plain text, so it cannot be backed up safely.");
-        await store.saveBackups(site.id, theme.id, rows);
+        const nope = await backUp(store, site.id, theme.id, files);
+        if (nope) return nope;
         return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } };
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message);
+        throw err;
+      }
+    }
+    if (req.action === "shopify_apply") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.");
+      const admin = { ...access, fetch: deps.shopifyFetch };
+      const what = req.what;
+      if (what !== "business_card" && what !== "content_signals") return fail(400, "bad_item", "Unknown item.");
+      const scan = await store.latestScan(site.id);
+      if (!scan) return fail(404, "not_found", "This page does not exist.");
+      const r = scan.result;
+      const platform = site.platform || r.platform || r.platform_guess || "";
+      const all = packagesFor(platform, r.fix_drafts, r.fixes, r.llms_draft);
+      const made = what === "business_card" ? all["organization_completeness"] ?? all["jsonld_organization"] : all["content_signals"];
+      if (!made || !made.ready) return fail(409, "nothing_to_apply", "There is nothing to put into the theme for this item.");
+      try {
+        const themes = await listThemes(admin);
+        const theme = themes.find((t) => t.id === req.theme_id);
+        if (!theme) return fail(404, "no_theme", "That theme is not in the store.");
+        if (theme.role === "MAIN") return fail(403, "live_theme", "This is the live theme. Choose a copy that is not live.");
+        const before = await readFiles(admin, theme.id, WATCHED);
+        const plan = planApply(made.package, before, req.answers);
+        if (!plan.ok) return fail(409, plan.error, plan.message);
+        const nope = await backUp(store, site.id, theme.id, before);
+        if (nope) return nope;
+        const applied = await applyPlan(admin, theme.id, plan.steps);
+        const after = await readFiles(admin, theme.id, WATCHED);
+        return { status: 200, body: { themes, theme, inspection: inspectFiles(after), backup: summarize(await store.getBackups(site.id, theme.id)), applied: { what, ...applied } } };
       } catch (err) {
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message);
         throw err;

@@ -41,11 +41,15 @@ export interface ThemeCheck {
   robots: "default" | "airtime" | "custom"
 }
 export interface BackupFile { filename: string; existed: boolean; size: number; checksum: string; taken_at: string }
-export interface ThemesAnswer { themes: ThemeInfo[]; theme?: ThemeInfo; inspection?: ThemeCheck; backup?: BackupFile[] }
+export interface Applied { what: string; verified: boolean; files: { filename: string; verified: boolean }[] }
+export interface ThemesAnswer { themes: ThemeInfo[]; theme?: ThemeInfo; inspection?: ThemeCheck; backup?: BackupFile[]; applied?: Applied }
 /** Read only: the store's themes, and with a theme, what its files say. */
 export const shopifyThemes = (token: string, theme_id?: string) => call<ThemesAnswer>({ action: "shopify_themes", token, ...(theme_id ? { theme_id } : {}) })
 /** Copies the files the Fixer may change; reads the store, changes nothing in it. */
 export const shopifyBackup = (token: string, theme_id: string) => call<ThemesAnswer>({ action: "shopify_backup", token, theme_id })
+/** Writes one of the Fixer's items into a theme that is not live, after a backup, and reads it back. */
+export const shopifyApply = (token: string, theme_id: string, what: "business_card" | "content_signals", answers?: Record<string, string>) =>
+  call<ThemesAnswer>({ action: "shopify_apply", token, theme_id, what, ...(answers ? { answers } : {}) })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })
 export type { BusinessProfile }

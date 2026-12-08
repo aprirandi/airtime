@@ -19124,6 +19124,9 @@ var SIGNAL_CHOICES = [
   { key: "ai-input", label: b("May an AI use your content to answer a customer's question?", "Bolehkah AI memakai konten Anda untuk menjawab pertanyaan pelanggan?"), options: YES_NO }
 ];
 
+// src/shopify-apply.ts
+var SNIPPET_FILE = `snippets/${SNIPPET_NAME}.liquid`;
+
 // src/util.ts
 var SPACE = "\\t\\n\\v\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
 var STRIP_RE = new RegExp(`^[${SPACE}]+|[${SPACE}]+$`, "g");
