@@ -131,6 +131,19 @@ describe("on the page", () => {
     expect(new URL((await call(deps, { action: "shopify_connect", shop: "other-shop" })).body["url"] as string).host).toBe("other-shop.myshopify.com")
   })
 
+  it("knows the store of an older page from the address it was made from, though its stored check does not say", async () => {
+    const store = memoryStore()
+    const deps: SiteDeps = { store, fetcher: async (url) => new Response(url, { status: 404, finalUrl: url }), createLimiter: new MemoryLimiter(100), rescanLimiter: new MemoryLimiter(100), token: () => TOKEN, shopify: config(answers(grant)) }
+    // a check made before the store's address was kept in it
+    const site = await store.createSite({ token_hash: hashToken(TOKEN), url: "https://old-staging.myshopify.com", host: "old-staging.myshopify.com", platform: "shopify", name: "old-staging.myshopify.com" })
+    await store.addScan(site.id, { scanned_at: "2026-12-08T00:00:00Z", score: 30, label: "not_ready", result: { gaps: [], checks: [], fixes: [], history: [] } as never })
+    const view = await call(deps, { action: "get" })
+    expect((view.body as { shopify: { suggested: string } }).shopify.suggested).toBe("old-staging.myshopify.com")
+    const r = await call(deps, { action: "shopify_connect" })
+    expect(r.status).toBe(200)
+    expect(new URL(r.body["url"] as string).host).toBe("old-staging.myshopify.com")
+  })
+
   it("says an address is needed when the page does not tell which store it is", async () => {
     const { deps } = await setup(config(answers(grant)))
     const r = await call(deps, { action: "shopify_connect" })

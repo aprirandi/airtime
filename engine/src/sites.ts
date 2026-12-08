@@ -6,6 +6,7 @@
  * hash of it is stored: someone who reads the database cannot open anyone's page.
  */
 import { packagesFor } from "./package"
+import { shopifyDomainOf } from "./platform"
 import { decryptToken, encryptToken } from "./shopify-oauth"
 import { connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
@@ -400,6 +401,14 @@ export interface SiteDeps extends Deps {
   passwordLimiter?: Limiter
 }
 
+/**
+ * The page's own Shopify store, when it is known: the address the page was made from if that is a myshopify.com address
+ * (true for every page, old or new), else the one the latest check found in the page.
+ */
+function knownShop(host: string, result: unknown): string {
+  return shopifyDomainOf(host, "") || (result as { shopify_domain?: string } | undefined)?.shopify_domain || ""
+}
+
 const defaultCreate = new MemoryLimiter(5, 60 * 60_000)
 const defaultRescan = new MemoryLimiter(6, 10 * 60_000)
 const defaultPassword = new MemoryLimiter(5, 10 * 60_000)
@@ -455,7 +464,7 @@ async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on:
     guides,
     // the Shopify store connected to this page, if any: never its tokens
     // `suggested` is the store's own address, known from the page that was asked for: connecting needs no typing when it is there
-    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: (scan.result as { shopify_domain?: string }).shopify_domain || "" },
+    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: knownShop(site.host, scan.result) },
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean((scan.result as { password_protected?: boolean }).password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
@@ -571,7 +580,7 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
       // without an address typed, the page's own store is used
       const last = await store.latestScan(site.id)
-      const suggested = (last?.result as { shopify_domain?: string } | undefined)?.shopify_domain || ""
+      const suggested = knownShop(site.host, last?.result)
       const started = connectStart(deps.shopify, site.id, req.shop === undefined || req.shop === "" ? suggested : req.shop)
       if (!started.ok) return fail(400, started.error, started.message)
       return { status: 200, body: { url: started.url } }
