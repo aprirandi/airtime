@@ -50,6 +50,9 @@ export const shopifyBackup = (token: string, theme_id: string) => call<ThemesAns
 /** Writes one of the Fixer's items into a theme that is not live, after a backup, and reads it back. */
 export const shopifyApply = (token: string, theme_id: string, what: "business_card" | "content_signals", answers?: Record<string, string>) =>
   call<ThemesAnswer>({ action: "shopify_apply", token, theme_id, what, ...(answers ? { answers } : {}) })
+export interface Published { published: { verified: boolean; bytes: number }; embed: "active" | "off" | "absent" | "unknown"; activate_url: string }
+/** Saves the business card in the app's own storage in the store; no theme file is written. Safe to repeat: it also re-checks whether the embed is on. */
+export const shopifyPublishCard = (token: string) => call<Published>({ action: "shopify_publish_card", token })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })
 export type { BusinessProfile }

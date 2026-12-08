@@ -25043,7 +25043,8 @@ async function adminQuery(a) {
   } catch {
     throw new AdminError("unreachable", "Could not reach Shopify.");
   }
-  if (res.status === 401 || res.status === 403) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.");
+  if (res.status === 403) throw new AdminError("no_permission", "Shopify did not allow this app to do that (HTTP 403).");
+  if (res.status === 401) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.");
   if (res.status === 429) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
   if (!res.ok) throw new AdminError("unreachable", `Shopify answered HTTP ${res.status}.`);
   const body = await res.json().catch(() => null);
@@ -25051,7 +25052,7 @@ async function adminQuery(a) {
   if (body.errors?.length) {
     const codes = body.errors.map((e) => String(e.extensions?.code ?? ""));
     if (codes.includes("THROTTLED")) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
-    if (codes.includes("ACCESS_DENIED")) throw new AdminError("unauthorized", "Shopify did not allow that. The connection may lack the permission. Connect the store again.");
+    if (codes.includes("ACCESS_DENIED")) throw new AdminError("no_permission", `Shopify did not allow this app to do that: ${String(body.errors[0]?.message ?? "no reason").slice(0, 240)}`);
     throw new AdminError("refused", `Shopify refused the request: ${String(body.errors[0]?.message ?? "no reason").slice(0, 160)}`);
   }
   if (!body.data) throw new AdminError("bad_answer", "Shopify gave an answer without data.");
@@ -25142,6 +25143,47 @@ async function applyPlan(c, themeId, steps) {
   const back = await readFiles(c, themeId, ops.map((o) => o.filename));
   const files = ops.map((o) => ({ filename: o.filename, verified: back.find((f) => f.filename === o.filename)?.content === o.content }));
   return { files, verified: files.every((f) => f.verified) };
+}
+
+// src/shopify-embed.ts
+var NAMESPACE = "airtime";
+var KEY = "business_card";
+var EMBED_HANDLE = "airtime-business-card";
+var SETTINGS_FILE = "config/settings_data.json";
+async function publishCard(c, jsonld) {
+  const value = safeJson(jsonld);
+  const app = await adminQuery({ ...c, query: "query { currentAppInstallation { id } }" });
+  const set = await adminQuery({
+    ...c,
+    query: `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    variables: { m: [{ ownerId: app.currentAppInstallation.id, namespace: NAMESPACE, key: KEY, type: "multi_line_text_field", value }] }
+  });
+  const bad = set.metafieldsSet.userErrors[0];
+  if (bad) throw new AdminError("refused", `Shopify did not accept the card: ${bad.message.slice(0, 160)}`);
+  const back = await adminQuery({
+    ...c,
+    query: `query($ns: String!, $k: String!) { currentAppInstallation { metafield(namespace: $ns, key: $k) { value } } }`,
+    variables: { ns: NAMESPACE, k: KEY }
+  });
+  return { verified: back.currentAppInstallation.metafield?.value === value, bytes: value.length };
+}
+function embedState(settingsText) {
+  if (settingsText == null) return "unknown";
+  try {
+    const json2 = JSON.parse(settingsText.replace(/^\s*\/\*[\s\S]*?\*\/\s*/, ""));
+    const blocks = Object.values(json2.current?.blocks ?? {}).filter((b3) => typeof b3?.type === "string" && b3.type.includes(`/blocks/${EMBED_HANDLE}/`));
+    if (!blocks.length) return "absent";
+    return blocks.some((b3) => b3.disabled !== true) ? "active" : "off";
+  } catch {
+    return "unknown";
+  }
+}
+async function embedStateOf(c, themeId) {
+  const f = await readFiles(c, themeId, [SETTINGS_FILE]);
+  return embedState(f[0]?.content ?? null);
+}
+function activateUrl(shop, clientId) {
+  return `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${encodeURIComponent(clientId)}/${EMBED_HANDLE}`;
 }
 
 // src/shopify-connect.ts
@@ -25893,12 +25935,12 @@ async function handleSite(req, deps = {}) {
         if (!theme) return fail(404, "no_theme", "That theme is not in the store.");
         const files = await readFiles(admin, theme.id, WATCHED);
         const inspection = inspectFiles(files);
-        if (req.action === "shopify_themes") return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } };
+        if (req.action === "shopify_themes") return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)), embed: await embedStateOf(admin, theme.id).catch(() => "unknown") } };
         const nope = await backUp(store, site.id, theme.id, files);
         if (nope) return nope;
         return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } };
       } catch (err) {
-        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message);
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
         throw err;
       }
     }
@@ -25930,7 +25972,31 @@ async function handleSite(req, deps = {}) {
         const after = await readFiles(admin, theme.id, WATCHED);
         return { status: 200, body: { themes, theme, inspection: inspectFiles(after), backup: summarize(await store.getBackups(site.id, theme.id)), applied: { what, ...applied } } };
       } catch (err) {
-        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message);
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
+        throw err;
+      }
+    }
+    if (req.action === "shopify_publish_card") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.");
+      const admin = { ...access, fetch: deps.shopifyFetch };
+      const scan = await store.latestScan(site.id);
+      if (!scan) return fail(404, "not_found", "This page does not exist.");
+      const r = scan.result;
+      const platform = site.platform || r.platform || r.platform_guess || "";
+      const all = packagesFor(platform, r.fix_drafts, r.fixes, r.llms_draft);
+      const made = all["organization_completeness"] ?? all["jsonld_organization"];
+      const jsonld = made && made.ready ? made.package.jsonld : void 0;
+      if (!jsonld) return fail(409, "nothing_to_apply", "There is nothing to publish for this item.");
+      try {
+        const published = await publishCard(admin, jsonld);
+        const themes = await listThemes(admin);
+        const live = themes.find((t) => t.role === "MAIN");
+        const embed = live ? await embedStateOf(admin, live.id).catch(() => "unknown") : "unknown";
+        return { status: 200, body: { published, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId) } };
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
         throw err;
       }
     }
