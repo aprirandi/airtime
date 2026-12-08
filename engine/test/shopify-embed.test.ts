@@ -43,6 +43,7 @@ function shop(over: { refuse?: boolean; drop?: boolean; embed?: string } = {}) {
       if (over.refuse) json = { data: { metafieldsSet: { userErrors: [{ message: "bad" }] } } }
       else { if (!over.drop) meta[`${m.ownerId}|${m.namespace}|${m.key}`] = m.value; json = { data: { metafieldsSet: { userErrors: [] } } } }
     } else if (/metafield\(namespace/.test(b.query)) json = { data: { currentAppInstallation: { metafield: meta["gid://shopify/AppInstallation/7|airtime|business_card"] ? { value: meta["gid://shopify/AppInstallation/7|airtime|business_card"] } : null } } }
+    else if (/metafieldsDelete/.test(b.query)) { for (const k of Object.keys(meta)) delete meta[k]; json = { data: { metafieldsDelete: { userErrors: [] } } } }
     else if (/themes\(first/.test(b.query)) json = { data: { themes: { nodes: [{ id: LIVE, name: "Horizon", role: "MAIN", updatedAt: "2026-01-01T00:00:00Z" }] } } }
     else json = { data: { theme: { files: { nodes: over.embed === undefined ? [] : [{ filename: "config/settings_data.json", checksumMd5: "m", size: "5", body: { content: over.embed } }] } } } }
     return { ok: true, status: 200, json: async () => json }
@@ -97,5 +98,78 @@ describe("on the page", () => {
     const none = await setup()
     await none.deps.store!.addScan("site-1", { scanned_at: new Date(Date.now() + 5000).toISOString(), score: 90, label: "t", result: { platform: "shopify", checks: [], fixes: [], fix_drafts: {} } })
     expect(await call(none.deps, { action: "shopify_publish_card" })).toMatchObject({ status: 409, body: { error: "nothing_to_apply" } })
+  })
+})
+
+import { validateContact, withContact } from "../src/contact"
+
+describe("the owner's contact details", () => {
+  it("checks what is typed, and says what is missing", () => {
+    expect(validateContact({ phone: "+62 21 555 0123", email: "Hi@Shop.example" })).toMatchObject({ phone: "+62 21 555 0123", email: "hi@shop.example" })
+    expect(() => validateContact({})).toThrow(/phone number, an email/)
+    expect(() => validateContact({ phone: "abc" })).toThrow(/phone/)
+    expect(() => validateContact({ email: "nope" })).toThrow(/email/)
+    expect(() => validateContact({ street: "1 High St" })).toThrow(/street, the city/)
+    expect(validateContact({ street: "1 <b>High</b> St", locality: "Jakarta", country: "ID" }).street).not.toMatch(/[<>]/)
+  })
+  it("puts them in the card in the shape the check reads, replacing what was found", () => {
+    const out = withContact({ name: "Shop", contactPoint: { telephone: "old" } }, validateContact({ phone: "+62 21 555 0123", street: "1 High St", locality: "Jakarta", country: "ID", postcode: "10110" }))
+    expect(out["contactPoint"]).toEqual({ "@type": "ContactPoint", contactType: "customer service", telephone: "+62 21 555 0123" })
+    expect(out["address"]).toMatchObject({ "@type": "PostalAddress", streetAddress: "1 High St", addressLocality: "Jakarta", addressCountry: "ID", postalCode: "10110" })
+    expect(withContact({ name: "Shop" }, null)).toEqual({ name: "Shop" })
+  })
+})
+
+describe("the card job on the page", () => {
+  const TOKEN = "t".repeat(32)
+  const cfg: ShopifyConfig = { clientId: "client-1", clientSecret: "s", redirectUri: "https://x/api/shopify", encryptionKey: key }
+  const fetcher: Fetcher = async (url) => new Response(url, { status: 404, finalUrl: url })
+  const setup = async (s = shop()) => {
+    const ms = memoryStore()
+    const deps: SiteDeps = { store: ms, fetcher, createLimiter: new MemoryLimiter(100), rescanLimiter: new MemoryLimiter(100), token: () => TOKEN, shopify: cfg, shopifyFetch: s.fetch }
+    await handleSite({ client: "1.1.1.1", action: "create", url: "example-shop.com", platform: "shopify" } as never, deps)
+    const far = new Date(Date.now() + 3600_000).toISOString()
+    await ms.setShopify("site-1", { shop: "a.myshopify.com", scopes: ["read_themes"], access_enc: encryptToken(key, "tok"), refresh_enc: encryptToken(key, "r"), expires_at: far, refresh_expires_at: far, connected_at: far })
+    return { deps, s, ms }
+  }
+  const call = (deps: SiteDeps, body: Record<string, unknown>) => handleSite({ client: "1.1.1.1", token: TOKEN, ...body } as never, deps)
+  const scanWith = (ms: ReturnType<typeof memoryStore>, drafts: Record<string, unknown>, fixes: unknown[], at: number) =>
+    ms.addScan("site-1", { scanned_at: new Date(Date.now() + at).toISOString(), score: 40, label: "t", result: { platform: "shopify", checks: [], fixes, fix_drafts: drafts } })
+
+  it("reports the state without changing anything", async () => {
+    const { deps, s } = await setup()
+    const r = await call(deps, { action: "shopify_card" })
+    expect(r.body).toMatchObject({ saved: false, has_contact: false, published: null, removed: null })
+    expect(Object.keys(s.meta)).toEqual([])
+  })
+  it("saves the owner's contact on the page, refuses bad input, and publishes it in the card", async () => {
+    const { deps, ms } = await setup()
+    await scanWith(ms, { organization_completeness: card }, [fx("organization_completeness")], 1000)
+    expect(await call(deps, { action: "contact_set", contact: { phone: "x" } })).toMatchObject({ status: 400, body: { error: "bad_contact" } })
+    const set = await call(deps, { action: "contact_set", contact: { phone: "+62 21 555 0123", street: "1 High St", locality: "Jakarta", country: "ID" } })
+    expect(set.body["contact"]).toMatchObject({ phone: "+62 21 555 0123", locality: "Jakarta" })
+    const r = await call(deps, { action: "shopify_publish_card" })
+    expect(r.body).toMatchObject({ saved: true, has_contact: true, published: { verified: true } })
+  })
+  it("keeps what is already in the store when a later check no longer offers a card, so nothing is lost", async () => {
+    const { deps, ms, s } = await setup()
+    await scanWith(ms, { organization_completeness: card }, [fx("organization_completeness")], 1000)
+    await call(deps, { action: "shopify_publish_card" })
+    await scanWith(ms, {}, [], 5000)
+    await call(deps, { action: "contact_set", contact: { phone: "+62 21 555 0123" } })
+    const r = await call(deps, { action: "shopify_publish_card" })
+    expect(r.status).toBe(200)
+    const kept = JSON.parse(Object.values(s.meta)[0]!)
+    expect(kept.description).toBe("d {{ x }}")
+    expect(kept.contactPoint.telephone).toBe("+62 21 555 0123")
+  })
+  it("undoes: takes the card out of the store", async () => {
+    const { deps, ms, s } = await setup()
+    await scanWith(ms, { organization_completeness: card }, [fx("organization_completeness")], 1000)
+    await call(deps, { action: "shopify_publish_card" })
+    expect(Object.keys(s.meta)).toHaveLength(1)
+    const r = await call(deps, { action: "shopify_unpublish_card" })
+    expect(r.body).toMatchObject({ removed: { removed: true }, saved: false })
+    expect(Object.keys(s.meta)).toEqual([])
   })
 })

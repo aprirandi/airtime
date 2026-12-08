@@ -60,3 +60,33 @@ export async function embedStateOf(c: Admin, themeId: string): Promise<EmbedStat
 export function activateUrl(shop: string, clientId: string): string {
   return `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${encodeURIComponent(clientId)}/${EMBED_HANDLE}`
 }
+
+/** The card now saved in the store, if any (so a republish keeps what is already there). */
+export async function readCard(c: Admin): Promise<Record<string, unknown> | null> {
+  const back = await adminQuery<{ currentAppInstallation: { metafield: { value: string } | null } }>({
+    ...c,
+    query: `query($ns: String!, $k: String!) { currentAppInstallation { metafield(namespace: $ns, key: $k) { value } } }`,
+    variables: { ns: NAMESPACE, k: KEY },
+  })
+  const v = back.currentAppInstallation.metafield?.value
+  if (!v) return null
+  try {
+    const parsed = JSON.parse(v) as unknown
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+/** Takes the card out of the store. The block then prints nothing; the theme is untouched. */
+export async function removeCard(c: Admin): Promise<{ removed: boolean }> {
+  const app = await adminQuery<{ currentAppInstallation: { id: string } }>({ ...c, query: "query { currentAppInstallation { id } }" })
+  const r = await adminQuery<{ metafieldsDelete: { userErrors: { message: string }[] } }>({
+    ...c,
+    query: `mutation($m: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $m) { userErrors { message } } }`,
+    variables: { m: [{ ownerId: app.currentAppInstallation.id, namespace: NAMESPACE, key: KEY }] },
+  })
+  const bad = r.metafieldsDelete.userErrors[0]
+  if (bad) throw new AdminError("refused", `Shopify did not remove the card: ${bad.message.slice(0, 160)}`)
+  return { removed: (await readCard(c)) === null }
+}

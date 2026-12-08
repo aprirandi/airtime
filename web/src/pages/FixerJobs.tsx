@@ -1,0 +1,175 @@
+import { useEffect, useState } from "react"
+import { Bot, Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { useI18n } from "@/lib/i18n"
+import { ScanFailure } from "@/lib/scan"
+import { contactSet, shopifyCard, shopifyPublishCard, shopifyUnpublishCard, type CardState } from "@/lib/site"
+import type { SiteView } from "@/lib/types"
+import { cn } from "@/lib/utils"
+
+type Status = "approve" | "waiting" | "applied" | "done" | "manual" | "connect"
+
+const TONE: Record<Status, string> = {
+  approve: "bg-amber-100 text-amber-900",
+  waiting: "bg-sky-100 text-sky-900",
+  applied: "bg-sky-100 text-sky-900",
+  done: "bg-emerald-100 text-emerald-900",
+  manual: "bg-muted text-foreground",
+  connect: "bg-muted text-foreground",
+}
+
+const CARD_IDS = ["jsonld_organization", "organization_completeness"]
+const SIGNAL_ID = "content_signals"
+
+function Chip({ status }: { status: Status }) {
+  const { t } = useI18n()
+  return <span className={cn("rounded px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase", TONE[status])}>{t(`jobs.status.${status}`)}</span>
+}
+
+/** The Fixer's job list: what it will do for you (you approve), what it did (its status), and what you do yourself. */
+export function FixerJobs({ view, token, onView }: { view: SiteView; token: string; onView: (v: SiteView) => void }) {
+  const { t, pick } = useI18n()
+  const connected = Boolean(view.shopify?.connected)
+  const [card, setCard] = useState<CardState | null>(null)
+  const [working, setWorking] = useState("")
+  const [error, setError] = useState("")
+  const c0 = view.contact
+  const [form, setForm] = useState({ phone: c0?.phone ?? "", email: c0?.email ?? "", street: c0?.street ?? "", locality: c0?.locality ?? "", region: c0?.region ?? "", postcode: c0?.postcode ?? "", country: c0?.country ?? "" })
+
+  useEffect(() => {
+    if (!connected) return
+    let live = true
+    shopifyCard(token).then((r) => live && setCard(r), () => undefined)
+    return () => {
+      live = false
+    }
+  }, [connected, token])
+
+  const result = (id: string) => view.latest.checks.find((c) => c.id === id)?.result
+  const passes = (id: string) => result(id) === "pass"
+  const inList = (id: string) => (view.latest.fixes ?? []).some((f) => f.check_id === id)
+  const cardIds = CARD_IDS.filter(inList)
+  const cardDone = cardIds.length > 0 ? cardIds.every(passes) : card?.saved === true && card.embed === "active"
+
+  const run = async (kind: string, job: () => Promise<void>) => {
+    setWorking(kind)
+    setError("")
+    try {
+      await job()
+    } catch (err) {
+      const code = err instanceof ScanFailure ? err.code : ""
+      setError(code === "bad_contact" && err instanceof ScanFailure ? err.message : code === "reconnect" ? t("themes.reconnect") : code === "no_permission" ? t("themes.apply.nopermission") : t("jobs.failed"))
+    }
+    setWorking("")
+  }
+  const hasForm = Object.values(form).some((v) => v.trim())
+  const approve = () =>
+    run("approve", async () => {
+      if (hasForm) onView(await contactSet(token, form))
+      setCard(await shopifyPublishCard(token))
+    })
+  const undo = () => run("undo", async () => setCard(await shopifyUnpublishCard(token)))
+
+  let cardStatus: Status
+  if (!connected) cardStatus = "connect"
+  else if (cardDone) cardStatus = "done"
+  else if (!card || !card.saved) cardStatus = "approve"
+  else if (card.embed !== "active") cardStatus = "waiting"
+  else cardStatus = "applied"
+
+  const field = (k: keyof typeof form, label: string, placeholder = "") => (
+    <label className="flex flex-col gap-1 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={placeholder} className="border-input bg-background h-8 rounded-md border px-2 text-sm" />
+    </label>
+  )
+
+  const others = (view.latest.fixes ?? []).filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id) && !CARD_IDS.includes(f.check_id) && f.check_id !== SIGNAL_ID)
+  const held = (view.latest.fixes ?? []).filter((f) => f.status === "platform_held").length
+  const signalStatus: Status = !inList(SIGNAL_ID) || passes(SIGNAL_ID) ? "done" : "manual"
+
+  return (
+    <section className="space-y-3" id="fixer-jobs">
+      <div className="flex items-center gap-2">
+        <Bot className="size-5" aria-hidden="true" />
+        <h2 className="text-lg font-semibold">{t("jobs.title")}</h2>
+      </div>
+      <p className="text-muted-foreground text-sm">{t("jobs.sub")}</p>
+      <Card>
+        <CardContent className="divide-y p-0">
+          {(cardIds.length > 0 || card?.saved) && (
+            <div className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-medium">{t("jobs.card.title")}</div>
+                <Chip status={cardStatus} />
+              </div>
+              <p className="text-muted-foreground text-xs">{t(`jobs.card.${cardStatus}`)}</p>
+              {connected && cardStatus !== "done" && (
+                <div className="space-y-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {field("phone", t("jobs.f.phone"), "+62 21 555 0123")}
+                    {field("email", t("jobs.f.email"), "hello@shop.example")}
+                    {field("street", t("jobs.f.street"))}
+                    {field("locality", t("jobs.f.locality"))}
+                    {field("region", t("jobs.f.region"))}
+                    {field("postcode", t("jobs.f.postcode"))}
+                    {field("country", t("jobs.f.country"), "ID")}
+                  </div>
+                  <p className="text-muted-foreground text-xs">{t("jobs.f.note")}</p>
+                </div>
+              )}
+              {connected && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {cardStatus !== "done" && (
+                    <Button size="sm" disabled={working !== ""} onClick={() => void approve()}>
+                      {working === "approve" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                      {card?.saved ? t("jobs.update") : t("jobs.approve")}
+                    </Button>
+                  )}
+                  {card?.saved && (
+                    <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undo()}>
+                      {working === "undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                      {t("jobs.undo")}
+                    </Button>
+                  )}
+                  {card && card.saved && card.embed !== "active" && (
+                    <a className="text-primary text-sm underline" href={card.activate_url} target="_blank" rel="noreferrer">
+                      {t("embed.turnon")}
+                    </a>
+                  )}
+                </div>
+              )}
+              {error ? (
+                <p className="text-destructive text-xs" role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          )}
+          {inList(SIGNAL_ID) && (
+            <div className="space-y-1 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-medium">{t("jobs.signal.title")}</div>
+                <Chip status={signalStatus} />
+              </div>
+              <p className="text-muted-foreground text-xs">{t(`jobs.signal.${signalStatus}`)}</p>
+            </div>
+          )}
+          {others.map((f) => (
+            <div key={f.check_id} className="space-y-1 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-medium">{pick<string>(f, "title")}</div>
+                <Chip status="manual" />
+              </div>
+              <p className="text-muted-foreground text-xs">{t("jobs.other")}</p>
+            </div>
+          ))}
+          {held > 0 && (
+            <div className="text-muted-foreground p-4 text-xs">{t("jobs.held", { n: String(held) })}</div>
+          )}
+        </CardContent>
+      </Card>
+    </section>
+  )
+}

@@ -25098,6 +25098,46 @@ function inspectFiles(files) {
   };
 }
 
+// src/contact.ts
+var ContactError = class extends Error {
+};
+var clean2 = (v, max) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f<>{}%&"\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
+function validateContact(raw) {
+  const r = typeof raw === "object" && raw !== null ? raw : {};
+  const c = {
+    phone: clean2(r["phone"], 24),
+    email: clean2(r["email"], 120).toLowerCase(),
+    street: clean2(r["street"], 120),
+    locality: clean2(r["locality"], 60),
+    region: clean2(r["region"], 60),
+    postcode: clean2(r["postcode"], 16),
+    country: clean2(r["country"], 60)
+  };
+  if (c.phone && (!/^[+\d][\d ().-]*$/.test(c.phone) || c.phone.replace(/\D/g, "").length < 6)) throw new ContactError("Enter a phone number with at least 6 digits, like +62 21 555 0123.");
+  if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.email)) throw new ContactError("Enter a valid email address.");
+  const anyAddress = c.street || c.locality || c.region || c.postcode || c.country;
+  if (anyAddress && !(c.street && c.locality && c.country)) throw new ContactError("For the address, enter the street, the city or town, and the country.");
+  if (!c.phone && !c.email && !anyAddress) throw new ContactError("Enter a phone number, an email address or an address.");
+  return c;
+}
+function withContact(card, c) {
+  if (!c) return card;
+  const out = { ...card };
+  if (c.phone || c.email) {
+    const point = { "@type": "ContactPoint", contactType: "customer service" };
+    if (c.phone) point["telephone"] = c.phone;
+    if (c.email) point["email"] = c.email;
+    out["contactPoint"] = point;
+  }
+  if (c.street) {
+    const a = { "@type": "PostalAddress", streetAddress: c.street, addressLocality: c.locality, addressCountry: c.country };
+    if (c.region) a["addressRegion"] = c.region;
+    if (c.postcode) a["postalCode"] = c.postcode;
+    out["address"] = a;
+  }
+  return out;
+}
+
 // src/shopify-apply.ts
 var SNIPPET_FILE = `snippets/${SNIPPET_NAME}.liquid`;
 var LAYOUT_FILE = "layout/theme.liquid";
@@ -25184,6 +25224,32 @@ async function embedStateOf(c, themeId) {
 }
 function activateUrl(shop, clientId) {
   return `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${encodeURIComponent(clientId)}/${EMBED_HANDLE}`;
+}
+async function readCard(c) {
+  const back = await adminQuery({
+    ...c,
+    query: `query($ns: String!, $k: String!) { currentAppInstallation { metafield(namespace: $ns, key: $k) { value } } }`,
+    variables: { ns: NAMESPACE, k: KEY }
+  });
+  const v = back.currentAppInstallation.metafield?.value;
+  if (!v) return null;
+  try {
+    const parsed = JSON.parse(v);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+async function removeCard(c) {
+  const app = await adminQuery({ ...c, query: "query { currentAppInstallation { id } }" });
+  const r = await adminQuery({
+    ...c,
+    query: `mutation($m: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $m) { userErrors { message } } }`,
+    variables: { m: [{ ownerId: app.currentAppInstallation.id, namespace: NAMESPACE, key: KEY }] }
+  });
+  const bad = r.metafieldsDelete.userErrors[0];
+  if (bad) throw new AdminError("refused", `Shopify did not remove the card: ${bad.message.slice(0, 160)}`);
+  return { removed: await readCard(c) === null };
 }
 
 // src/shopify-connect.ts
@@ -25688,6 +25754,13 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
         prefer: "resolution=ignore-duplicates,return=minimal"
       });
     },
+    async getContact(siteId) {
+      const rows = await call(`business_contacts?site_id=eq.${eq(siteId)}&select=phone,email,street,locality,region,postcode,country&limit=1`);
+      return rows[0] ?? null;
+    },
+    async setContact(siteId, c) {
+      await call("business_contacts?on_conflict=site_id", { method: "POST", body: { site_id: siteId, ...c, saved_at: (/* @__PURE__ */ new Date()).toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" });
+    },
     async getProfile(siteId) {
       const rows = await call(`profiles?site_id=eq.${eq(siteId)}&select=name,aliases,city,country,areas,categories&limit=1`);
       return rows[0] ?? null;
@@ -25772,7 +25845,7 @@ async function backUp(store, siteId, themeId, files) {
   return null;
 }
 async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
-  const [first, history, states, profile, askerRun, askerHistory, connection, savedPassword] = await Promise.all([
+  const [first, history, states, profile, askerRun, askerHistory, connection, savedPassword, contact] = await Promise.all([
     store.firstScan(site.id),
     store.history(site.id),
     store.fixStates(site.id),
@@ -25781,7 +25854,8 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     store.askerHistory(site.id),
     // a page must open even if the table for connections is not there yet
     store.getShopify(site.id).catch(() => null),
-    store.getPassword(site.id).catch(() => null)
+    store.getPassword(site.id).catch(() => null),
+    store.getContact(site.id).catch(() => null)
   ]);
   const { fetches: _fetches, fix_drafts: drafts, profile_hint: hint, site_summary: _summary, llms_draft: llms, platform_guess: guess, ...latest } = scan.result;
   const passing = new Set(latest.checks.filter((c) => c.result === "pass").map((c) => c.id));
@@ -25804,6 +25878,7 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     guides,
     // the Shopify store connected to this page, if any: never its tokens
     // `suggested` is the store's own address, known from the page that was asked for: connecting needs no typing when it is there
+    contact,
     shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: knownShop(site.host, scan.result) },
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean(scan.result.password_protected), saved: Boolean(savedPassword) },
@@ -25976,25 +26051,50 @@ async function handleSite(req, deps = {}) {
         throw err;
       }
     }
-    if (req.action === "shopify_publish_card") {
+    if (req.action === "contact_set") {
+      let contact;
+      try {
+        contact = validateContact(req.contact);
+      } catch (err) {
+        if (err instanceof ContactError) return fail(400, "bad_contact", err.message);
+        throw err;
+      }
+      await store.setContact(site.id, contact);
+      const scan = await store.latestScan(site.id);
+      if (!scan) return fail(404, "not_found", "This page does not exist.");
+      return { status: 200, body: await viewOf(store, site, scan, asking) };
+    }
+    if (req.action === "shopify_card" || req.action === "shopify_publish_card" || req.action === "shopify_unpublish_card") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
       const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
       if (!access) return fail(409, "not_connected", "Connect the Shopify store first.");
       const admin = { ...access, fetch: deps.shopifyFetch };
       const scan = await store.latestScan(site.id);
       if (!scan) return fail(404, "not_found", "This page does not exist.");
-      const r = scan.result;
-      const platform = site.platform || r.platform || r.platform_guess || "";
-      const all = packagesFor(platform, r.fix_drafts, r.fixes, r.llms_draft);
-      const made = all["organization_completeness"] ?? all["jsonld_organization"];
-      const jsonld = made && made.ready ? made.package.jsonld : void 0;
-      if (!jsonld) return fail(409, "nothing_to_apply", "There is nothing to publish for this item.");
       try {
-        const published = await publishCard(admin, jsonld);
+        let jsonld = null;
+        let published = null;
+        let removed = null;
+        if (req.action === "shopify_publish_card") {
+          const r = scan.result;
+          const platform = site.platform || r.platform || r.platform_guess || "";
+          const all = packagesFor(platform, r.fix_drafts, r.fixes, r.llms_draft);
+          const made = all["organization_completeness"] ?? all["jsonld_organization"];
+          const found = made && made.ready ? made.package.jsonld : void 0;
+          const before = await readCard(admin);
+          const base = { ...before ?? {}, ...found ?? {} };
+          const contact = await store.getContact(site.id);
+          if (!found && !before && !contact) return fail(409, "nothing_to_apply", "There is nothing to publish yet. Add your contact details first.");
+          jsonld = withContact(Object.keys(base).length ? base : { "@context": "https://schema.org", "@type": "Organization", name: site.name || site.host, url: site.url }, contact);
+          published = await publishCard(admin, jsonld);
+        } else if (req.action === "shopify_unpublish_card") {
+          removed = await removeCard(admin);
+        }
+        const card = await readCard(admin);
         const themes = await listThemes(admin);
         const live = themes.find((t) => t.role === "MAIN");
         const embed = live ? await embedStateOf(admin, live.id).catch(() => "unknown") : "unknown";
-        return { status: 200, body: { published, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId) } };
+        return { status: 200, body: { saved: card !== null, has_contact: Boolean(card && (card["contactPoint"] || card["address"])), published, removed, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId) } };
       } catch (err) {
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
         throw err;
