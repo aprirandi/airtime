@@ -38,12 +38,12 @@ export async function publishCard(c: Admin, jsonld: Record<string, unknown>): Pr
 }
 
 /** Whether the "Business card" app embed is switched on in this theme, read from its settings file. */
-export function embedState(settingsText: string | null): EmbedState {
+export function embedState(settingsText: string | null, handle: string = EMBED_HANDLE): EmbedState {
   if (settingsText == null) return "unknown"
   try {
     // Shopify puts a comment block before the JSON
     const json = JSON.parse(settingsText.replace(/^\s*\/\*[\s\S]*?\*\/\s*/, "")) as { current?: { blocks?: Record<string, { type?: string; disabled?: boolean }> } }
-    const blocks = Object.values(json.current?.blocks ?? {}).filter((b) => typeof b?.type === "string" && b.type.includes(`/blocks/${EMBED_HANDLE}/`))
+    const blocks = Object.values(json.current?.blocks ?? {}).filter((b) => typeof b?.type === "string" && b.type.includes(`/blocks/${handle}/`))
     if (!blocks.length) return "absent"
     return blocks.some((b) => b.disabled !== true) ? "active" : "off"
   } catch {
@@ -51,14 +51,14 @@ export function embedState(settingsText: string | null): EmbedState {
   }
 }
 
-export async function embedStateOf(c: Admin, themeId: string): Promise<EmbedState> {
+export async function embedStateOf(c: Admin, themeId: string, handle: string = EMBED_HANDLE): Promise<EmbedState> {
   const f = await readFiles(c, themeId, [SETTINGS_FILE])
-  return embedState(f[0]?.content ?? null)
+  return embedState(f[0]?.content ?? null, handle)
 }
 
 /** The link that opens the theme editor with the embed switched on, for the owner to confirm and save. */
-export function activateUrl(shop: string, clientId: string): string {
-  return `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${encodeURIComponent(clientId)}/${EMBED_HANDLE}`
+export function activateUrl(shop: string, clientId: string, handle: string = EMBED_HANDLE): string {
+  return `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${encodeURIComponent(clientId)}/${handle}`
 }
 
 /** The card now saved in the store, if any (so a republish keeps what is already there). */

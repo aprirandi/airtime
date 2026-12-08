@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { contactSet, shopifyCard, shopifyPublishCard, shopifyUnpublishCard, type CardState } from "@/lib/site"
+import { contactSet, shopifyCard, shopifyPublishCard, shopifyPublishTags, shopifyTags, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type TagsState } from "@/lib/site"
 import type { SiteView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -21,6 +21,7 @@ const TONE: Record<Status, string> = {
 
 const CARD_IDS = ["jsonld_organization", "organization_completeness"]
 const SIGNAL_ID = "content_signals"
+const TAG_IDS = ["metadata_complete", "pricing_structured"]
 
 function Chip({ status }: { status: Status }) {
   const { t } = useI18n()
@@ -32,6 +33,7 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
   const { t, pick } = useI18n()
   const connected = Boolean(view.shopify?.connected)
   const [card, setCard] = useState<CardState | null>(null)
+  const [tags, setTags] = useState<TagsState | null>(null)
   const [working, setWorking] = useState("")
   const [error, setError] = useState("")
   const c0 = view.contact
@@ -41,6 +43,7 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
     if (!connected) return
     let live = true
     shopifyCard(token).then((r) => live && setCard(r), () => undefined)
+    shopifyTags(token).then((r) => live && setTags(r), () => undefined)
     return () => {
       live = false
     }
@@ -69,6 +72,8 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
       if (hasForm) onView(await contactSet(token, form))
       setCard(await shopifyPublishCard(token))
     })
+  const approveTags = () => run("tags", async () => setTags(await shopifyPublishTags(token)))
+  const undoTags = () => run("tags-undo", async () => setTags(await shopifyUnpublishTags(token)))
   const undo = () => run("undo", async () => setCard(await shopifyUnpublishCard(token)))
 
   let cardStatus: Status
@@ -85,7 +90,16 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
     </label>
   )
 
-  const others = (view.latest.fixes ?? []).filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id) && !CARD_IDS.includes(f.check_id) && f.check_id !== SIGNAL_ID)
+  const tagIds = TAG_IDS.filter(inList)
+  const tagsDone = tagIds.length > 0 && tagIds.every(passes)
+  const wanted = Object.entries(tags?.want ?? {}).filter(([, on]) => on).map(([k]) => k)
+  const showTags = connected && (tagIds.length > 0 || tags?.saved === true) && (wanted.length > 0 || tags?.saved === true)
+  let tagsStatus: Status
+  if (tagsDone) tagsStatus = "done"
+  else if (!tags || !tags.saved) tagsStatus = "approve"
+  else if (tags.embed !== "active") tagsStatus = "waiting"
+  else tagsStatus = "applied"
+  const others = (view.latest.fixes ?? []).filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id) && !CARD_IDS.includes(f.check_id) && f.check_id !== SIGNAL_ID && !(showTags && TAG_IDS.includes(f.check_id)))
   const held = (view.latest.fixes ?? []).filter((f) => f.status === "platform_held").length
   const signalStatus: Status = !inList(SIGNAL_ID) || passes(SIGNAL_ID) ? "done" : "manual"
 
@@ -145,6 +159,41 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
                   {error}
                 </p>
               ) : null}
+            </div>
+          )}
+          {showTags && (
+            <div className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-medium">{t("jobs.tags.title")}</div>
+                <Chip status={tagsStatus} />
+              </div>
+              <p className="text-muted-foreground text-xs">{t(`jobs.tags.${tagsStatus}`)}</p>
+              {tagsStatus !== "done" && wanted.length > 0 && (
+                <ul className="text-muted-foreground list-disc pl-5 text-xs">
+                  {wanted.map((k) => (
+                    <li key={k}>{t(`jobs.tags.k.${k}`)}</li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {tagsStatus !== "done" && (
+                  <Button size="sm" disabled={working !== ""} onClick={() => void approveTags()}>
+                    {working === "tags" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                    {tags?.saved ? t("jobs.update") : t("jobs.approve")}
+                  </Button>
+                )}
+                {tags?.saved && (
+                  <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undoTags()}>
+                    {working === "tags-undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                    {t("jobs.undo")}
+                  </Button>
+                )}
+                {tags?.saved && tags.embed !== "active" && (
+                  <a className="text-primary text-sm underline" href={tags.activate_url} target="_blank" rel="noreferrer">
+                    {t("embed.turnon")}
+                  </a>
+                )}
+              </div>
             </div>
           )}
           {inList(SIGNAL_ID) && (

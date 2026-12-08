@@ -58,6 +58,11 @@ export interface CardState { saved: boolean; has_contact: boolean; published: { 
 export const shopifyCard = (token: string) => call<CardState>({ action: "shopify_card", token })
 /** Takes the card out of the store; the theme is not touched. */
 export const shopifyUnpublishCard = (token: string) => call<CardState>({ action: "shopify_unpublish_card", token })
+export interface TagsState { saved: boolean; tags: Record<string, boolean> | null; want: Record<string, boolean>; verified: boolean | null; removed: boolean | null; embed: "active" | "off" | "absent" | "unknown"; activate_url: string }
+/** Page tags and product prices: read, switch on what is missing, or take them out again. The theme is not touched. */
+export const shopifyTags = (token: string) => call<TagsState>({ action: "shopify_tags", token })
+export const shopifyPublishTags = (token: string) => call<TagsState>({ action: "shopify_publish_tags", token })
+export const shopifyUnpublishTags = (token: string) => call<TagsState>({ action: "shopify_unpublish_tags", token })
 export const contactSet = (token: string, contact: Record<string, string>) => call({ action: "contact_set", token, contact })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })

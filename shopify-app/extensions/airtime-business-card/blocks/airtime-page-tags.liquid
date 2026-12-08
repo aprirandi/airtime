@@ -1,0 +1,29 @@
+{%- comment -%}
+  Airtime page details: prints only the standard tags the store is missing (canonical link, og:type, og:image, and Product
+  data with the price on product pages). Which ones is decided by Airtime and saved in this app's own metafield.
+  Nothing is shown to shoppers. Turn it off in Theme settings > App embeds.
+{%- endcomment -%}
+{%- assign airtime_tags = app.metafields.airtime.page_tags.value -%}
+{%- if airtime_tags.canonical -%}
+<link rel="canonical" href="{{ canonical_url }}">
+{%- endif -%}
+{%- if airtime_tags.og_type -%}
+<meta property="og:type" content="{% if request.page_type == 'product' %}product{% else %}website{% endif %}">
+{%- endif -%}
+{%- if airtime_tags.og_image -%}
+  {%- assign airtime_image = page_image | default: settings.share_image | default: shop.brand.logo -%}
+  {%- if airtime_image -%}
+<meta property="og:image" content="{{ airtime_image | image_url: width: 1200 }}">
+  {%- endif -%}
+{%- endif -%}
+{%- if airtime_tags.product_data and request.page_type == 'product' -%}
+<script type="application/ld+json">{{ product | structured_data }}</script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Page details",
+  "target": "head",
+  "settings": []
+}
+{% endschema %}

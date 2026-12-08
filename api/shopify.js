@@ -19127,6 +19127,10 @@ var SIGNAL_CHOICES = [
 // src/shopify-apply.ts
 var SNIPPET_FILE = `snippets/${SNIPPET_NAME}.liquid`;
 
+// src/shopify-tags.ts
+var NO_TAGS = { canonical: false, og_image: false, og_type: false, product_data: false };
+var TAG_NAMES = Object.keys(NO_TAGS);
+
 // src/util.ts
 var SPACE = "\\t\\n\\v\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
 var STRIP_RE = new RegExp(`^[${SPACE}]+|[${SPACE}]+$`, "g");
