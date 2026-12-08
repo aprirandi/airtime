@@ -12,6 +12,7 @@ import { Response, type Fetcher } from "../src/http"
 import { makeHandler } from "../src/node"
 import { makeSiteHandler } from "../src/node-site"
 import { memoryStore } from "../src/sites"
+import { MockWorld } from "../src/fixer-ports"
 import { handleShopifyCallback, type ShopifyConfig } from "../src/shopify-connect"
 import { randomBytes } from "node:crypto"
 
@@ -107,7 +108,9 @@ const shopifyAdmin = async (_url: string, init?: { body?: unknown }) => {
   }
   return { ok: true, status: 200, json: async () => json }
 }
-const siteApi = makeSiteHandler({ store: sharedStore, shopifyFetch: shopifyAdmin as never, shopify: shopifyConfig, secretKey: randomBytes(32).toString("base64"), asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
+const mockWorld = new MockWorld()
+// FIXER_MODE=mock: the Fixer runs against the pretend store above and a recording dispatcher, never GitHub or a real shop
+const siteApi = makeSiteHandler({ fixer: { world: mockWorld }, store: sharedStore, shopifyFetch: shopifyAdmin as never, shopify: shopifyConfig, secretKey: randomBytes(32).toString("base64"), asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
 const root = join(import.meta.dirname, "..", "..", "web", "dist")
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" }
 

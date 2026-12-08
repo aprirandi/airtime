@@ -19127,15 +19127,6 @@ var SIGNAL_CHOICES = [
 // src/shopify-apply.ts
 var SNIPPET_FILE = `snippets/${SNIPPET_NAME}.liquid`;
 
-// src/shopify-tags.ts
-var NO_TAGS = { canonical: false, og_image: false, og_type: false, product_data: false };
-var TAG_NAMES = Object.keys(NO_TAGS);
-
-// src/util.ts
-var SPACE = "\\t\\n\\v\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-var STRIP_RE = new RegExp(`^[${SPACE}]+|[${SPACE}]+$`, "g");
-var SPACES_RE = new RegExp(`[${SPACE}]+`, "g");
-
 // src/registry.generated.json
 var registry_generated_default = {
   groups: {
@@ -20080,6 +20071,15 @@ var registry_generated_default = {
 var REGISTRY = registry_generated_default;
 var BY_ID = Object.fromEntries(REGISTRY.checks.map((c) => [c.id, c]));
 
+// src/util.ts
+var SPACE = "\\t\\n\\v\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+var STRIP_RE = new RegExp(`^[${SPACE}]+|[${SPACE}]+$`, "g");
+var SPACES_RE = new RegExp(`[${SPACE}]+`, "g");
+
+// src/shopify-tags.ts
+var NO_TAGS = { canonical: false, og_image: false, og_type: false, product_data: false };
+var TAG_NAMES = Object.keys(NO_TAGS);
+
 // src/fixer.generated.json
 var fixer_generated_default = {
   client: {
@@ -20787,6 +20787,29 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
         body: rows.map((r) => ({ site_id: siteId, theme_id: themeId, ...r })),
         prefer: "resolution=ignore-duplicates,return=minimal"
       });
+    },
+    async createJob(siteId, checkId, prompt, extra = {}) {
+      const rows = await call("agent_jobs", { method: "POST", body: { site_id: siteId, check_id: checkId, prompt, status: "job_created", ...extra }, prefer: "return=representation" });
+      return rows[0];
+    },
+    async claimJob(id, from, to, fields = {}) {
+      const rows = await call(`agent_jobs?id=eq.${eq(id)}&status=in.(${from.map((x) => eq(x)).join(",")})`, { method: "PATCH", body: { ...fields, status: to, updated_at: (/* @__PURE__ */ new Date()).toISOString() }, prefer: "return=representation" });
+      return rows[0] ?? null;
+    },
+    async getJob(id) {
+      const rows = await call(`agent_jobs?id=eq.${eq(id)}&select=*&limit=1`);
+      return rows[0] ?? null;
+    },
+    async updateJob(id, fields) {
+      await call(`agent_jobs?id=eq.${eq(id)}`, { method: "PATCH", body: fields, prefer: "return=minimal" });
+    },
+    async latestJob(siteId, checkId) {
+      const rows = await call(`agent_jobs?site_id=eq.${eq(siteId)}&check_id=eq.${eq(checkId)}&select=*&order=created_at.desc&limit=1`);
+      return rows[0] ?? null;
+    },
+    async jobsSince(siteId, sinceIso) {
+      const rows = await call(`agent_jobs?site_id=eq.${eq(siteId)}&created_at=gte.${eq(sinceIso)}&select=id`);
+      return rows.length;
     },
     async getContact(siteId) {
       const rows = await call(`business_contacts?site_id=eq.${eq(siteId)}&select=phone,email,street,locality,region,postcode,country&limit=1`);

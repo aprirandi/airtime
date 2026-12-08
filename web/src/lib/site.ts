@@ -72,6 +72,34 @@ export const shopifyUndoPages = (token: string) => call<PagesState>({ action: "s
 export interface Probe { theme: string; allowed: boolean; step: string; code?: string; message?: string }
 /** Writes and deletes one harmless file on a theme that is not live, to see whether Shopify lets Airtime edit theme code. */
 export const shopifyProbe = (token: string) => call<Probe>({ action: "shopify_probe", token })
+export type FixerState = "job_created" | "agent_started" | "analyzing" | "preparing_fix" | "validating" | "awaiting_approval" | "ready_to_apply" | "applying" | "verifying" | "completed" | "failed"
+export type FixerMode = "mock" | "production"
+export interface FixerCheck { id: string; ok: boolean; severity: "error" | "warn"; message: string }
+export interface AgentJob {
+  id: string
+  status: FixerState
+  mode: FixerMode
+  attempt: number
+  summary: string
+  patch: string
+  error: string
+  error_code: string
+  created_at: string
+  updated_at: string
+  approved_at: string | null
+  proposal: { summary: string; hash: string; patch: string; stats: { files: number; added: number; removed: number }; files: string[] } | null
+  validation: { ok: boolean; checks: FixerCheck[] } | null
+  logs: { at: string; state: string; level: "info" | "error"; msg: string }[]
+  result: { outcome: "applied_to_theme_copy" | "manual_patch"; theme: string; files: string[]; verified: boolean; live_theme_touched: false; note: string } | null
+}
+export interface AgentReply { mode: FixerMode; job: AgentJob | null; reused?: boolean; already?: boolean }
+/** Failures the mock can simulate; the server reads this only in mock mode. */
+export const MOCK_SCENARIOS = ["success", "no_change", "bad_output", "agent_crash", "read_fail", "dispatch_fail", "write_denied", "write_corrupt", "verify_fail"] as const
+/** The Fixer agent: writes a fix, checks it, and waits. Nothing reaches the store until the owner approves the exact change. */
+export const agentStart = (token: string, checkId: string, scenario?: string) => call<AgentReply>({ action: "agent_start", token, check_id: checkId, consent: true, scenario })
+export const agentRetry = (token: string, checkId: string, scenario?: string) => call<AgentReply>({ action: "agent_retry", token, check_id: checkId, consent: true, scenario })
+export const agentStatus = (token: string, checkId: string) => call<AgentReply>({ action: "agent_status", token, check_id: checkId })
+export const agentApprove = (token: string, checkId: string, proposalHash: string, scenario?: string) => call<AgentReply>({ action: "agent_approve", token, check_id: checkId, approve: true, proposal_hash: proposalHash, scenario })
 export const contactSet = (token: string, contact: Record<string, string>) => call({ action: "contact_set", token, contact })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })

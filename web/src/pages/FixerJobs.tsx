@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
+import { FixerJobPanel } from "@/pages/FixerJobPanel"
 import { contactSet, shopifyCard, shopifyPublishCard, shopifyPages, shopifyProbe, shopifyPublishPages, shopifyPublishTags, shopifyTags, shopifyUndoPages, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type PagesState, type Probe, type TagsState } from "@/lib/site"
 import type { SiteView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type Status = "approve" | "waiting" | "applied" | "done" | "manual" | "connect"
+type Status = "approve" | "waiting" | "applied" | "done" | "manual" | "connect" | "permission"
 
 const TONE: Record<Status, string> = {
   approve: "bg-amber-100 text-amber-900",
@@ -17,12 +18,15 @@ const TONE: Record<Status, string> = {
   done: "bg-emerald-100 text-emerald-900",
   manual: "bg-muted text-foreground",
   connect: "bg-muted text-foreground",
+  permission: "bg-violet-100 text-violet-900",
 }
 
 const CARD_IDS = ["jsonld_organization", "organization_completeness"]
 const SIGNAL_ID = "content_signals"
 const TAG_IDS = ["metadata_complete", "pricing_structured"]
 const PAGE_ID = "trust_pages"
+/** Fixes that live only in theme code: Shopify lets an app write theme files only after an exemption. */
+const THEME_IDS = ["raw_html_content"]
 const MIN_CHARS = 500
 const plain = (x: string) => x.replace(/\s+/g, " ").trim().length
 
@@ -131,7 +135,7 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
   const readyPages = (["about", "contact"] as const).filter((k) => plain(texts[k]) >= MIN_CHARS)
   const others = (view.latest.fixes ?? []).filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id) && !CARD_IDS.includes(f.check_id) && f.check_id !== SIGNAL_ID && !(showTags && TAG_IDS.includes(f.check_id)) && !(showPages && f.check_id === PAGE_ID))
   const held = (view.latest.fixes ?? []).filter((f) => f.status === "platform_held").length
-  const signalStatus: Status = !inList(SIGNAL_ID) || passes(SIGNAL_ID) ? "done" : "manual"
+  const signalStatus: Status = !inList(SIGNAL_ID) || passes(SIGNAL_ID) ? "done" : "permission"
 
   return (
     <section className="space-y-3" id="fixer-jobs">
@@ -280,9 +284,10 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
             <div key={f.check_id} className="space-y-1 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-medium">{pick<string>(f, "title")}</div>
-                <Chip status="manual" />
+                <Chip status={THEME_IDS.includes(f.check_id) ? "permission" : "manual"} />
               </div>
-              <p className="text-muted-foreground text-xs">{t("jobs.other")}</p>
+              <p className="text-muted-foreground text-xs">{THEME_IDS.includes(f.check_id) ? t("jobs.theme") : t("jobs.other")}</p>
+              {THEME_IDS.includes(f.check_id) && connected && <FixerJobPanel token={token} checkId={f.check_id} />}
             </div>
           ))}
           {connected && (

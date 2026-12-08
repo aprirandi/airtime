@@ -126,6 +126,41 @@ create table if not exists business_contacts (
   saved_at  timestamptz not null default now()
 );
 
+-- A run of the Fixer agent (a GitHub Actions job) that writes a fix to the owner's theme code as a patch.
+create table if not exists agent_jobs (
+  id          uuid primary key default gen_random_uuid(),
+  site_id     uuid not null references sites(id) on delete cascade,
+  check_id    text not null,
+  status      text not null default 'job_created',
+  prompt      text not null default '',
+  patch       text not null default '',
+  summary     text not null default '',
+  error       text not null default '',
+  created_at  timestamptz not null default now(),
+  finished_at timestamptz
+);
+-- Lifecycle of a job: job_created, agent_started, analyzing, preparing_fix, validating, awaiting_approval, ready_to_apply,
+-- applying, verifying, completed, failed. These columns are added with "if not exists" so this file can be run again.
+alter table agent_jobs add column if not exists error_code  text not null default '';
+alter table agent_jobs add column if not exists updated_at  timestamptz not null default now();
+alter table agent_jobs add column if not exists shop        text not null default '';
+alter table agent_jobs add column if not exists mode        text not null default 'production';
+alter table agent_jobs add column if not exists idem        text not null default '';
+alter table agent_jobs add column if not exists attempt     int  not null default 1;
+alter table agent_jobs add column if not exists proposal    jsonb;
+alter table agent_jobs add column if not exists validation  jsonb;
+alter table agent_jobs add column if not exists logs        jsonb not null default '[]'::jsonb;
+alter table agent_jobs add column if not exists result      jsonb;
+alter table agent_jobs add column if not exists approved_at timestamptz;
+alter table agent_jobs alter column status set default 'job_created';
+update agent_jobs set status = 'job_created' where status = 'queued';
+update agent_jobs set status = 'analyzing' where status = 'running';
+update agent_jobs set status = 'awaiting_approval' where status = 'done';
+create index if not exists agent_jobs_site on agent_jobs (site_id, check_id, created_at desc);
+-- one job per scan and recommendation that is not failed: two clicks at once cannot start two agents
+create unique index if not exists agent_jobs_one_per_scan on agent_jobs (site_id, idem) where idem <> '' and status <> 'failed';
+alter table agent_jobs enable row level security;
+
 alter table business_contacts enable row level security;
 alter table shopify_connections enable row level security;
 alter table shopify_backups enable row level security;

@@ -13,6 +13,10 @@ import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./
 import { ContactError, validateContact, withContact, type Contact } from "./contact"
 import { applyPlan, planApply } from "./shopify-apply"
 import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./shopify-embed"
+import { fixPrompt } from "./prompts"
+import { JOBS_PER_DAY, MAX_ATTEMPTS, dispatchJob, keyOk, type AgentConfig, type AgentJob, type JobStatus } from "./agent"
+import { advance, failJob, finishProposal, jobView, logLine, type ChangedFile, type FixerMode, type JobFields, type Outcome } from "./fixer-jobs"
+import { isScenario, shopifyThemePort, mockAgent, type MockScenario, type MockWorld, type ThemePort } from "./fixer-ports"
 import { probeWrite } from "./shopify-probe"
 import { PAGE_KINDS, PageError, draftPages, plainLength, publishPages, readMemory, readPages, textOf, undoPages, type PageKind } from "./shopify-pages"
 import { TAGS_HANDLE, anyTag, publishTags, readTags, removeTags, wantedTags } from "./shopify-tags"
@@ -97,6 +101,13 @@ export interface SiteStore {
   history(siteId: string): Promise<ScanSummary[]>
   setFixState(siteId: string, checkId: string, state: FixState): Promise<void>
   fixStates(siteId: string): Promise<Record<string, FixState>>
+  createJob(siteId: string, checkId: string, prompt: string, extra?: Partial<Pick<AgentJob, "mode" | "idem" | "attempt" | "shop" | "logs">>): Promise<AgentJob>
+  getJob(id: string): Promise<AgentJob | null>
+  updateJob(id: string, fields: JobFields): Promise<void>
+  /** Moves a job to a new state only if it is in one of `from` right now; null when another request got there first. */
+  claimJob(id: string, from: JobStatus[], to: JobStatus, fields?: JobFields): Promise<AgentJob | null>
+  latestJob(siteId: string, checkId: string): Promise<AgentJob | null>
+  jobsSince(siteId: string, sinceIso: string): Promise<number>
   getContact(siteId: string): Promise<Contact | null>
   setContact(siteId: string, c: Contact): Promise<void>
   getProfile(siteId: string): Promise<Profile | null>
@@ -123,6 +134,7 @@ export const newToken = () => randomBytes(24).toString("base64url")
 
 export function memoryStore(): SiteStore {
   const sites: SiteRow[] = []
+  const jobs = new Map<string, AgentJob>()
   const scans = new Map<string, { scanned_at: string; score: number | null; label: string; result: AuditResult }[]>()
   const states = new Map<string, Record<string, FixState>>()
   const profiles = new Map<string, Profile>()
@@ -190,6 +202,33 @@ export function memoryStore(): SiteStore {
     },
     async fixStates(siteId) {
       return { ...(states.get(siteId) ?? {}) }
+    },
+    async createJob(siteId, checkId, prompt, extra = {}) {
+      // the database has a unique index on (site, idem) for jobs that did not fail; keep the same rule here
+      if (extra.idem && [...jobs.values()].some((j) => j.site_id === siteId && j.idem === extra.idem && j.status !== "failed")) throw new Error("duplicate job")
+      const now = new Date().toISOString()
+      const job: AgentJob = { id: `00000000-0000-4000-8000-${String(jobs.size + 1).padStart(12, "0")}`, site_id: siteId, check_id: checkId, status: "job_created", prompt, patch: "", summary: "", error: "", error_code: "", created_at: now, updated_at: now, finished_at: null, shop: "", mode: "mock", idem: "", attempt: 1, proposal: null, validation: null, logs: [], result: null, approved_at: null, ...extra }
+      jobs.set(job.id, job)
+      return job
+    },
+    async claimJob(id, from, to, fields = {}) {
+      const j = jobs.get(id)
+      if (!j || !from.includes(j.status)) return null
+      Object.assign(j, fields, { status: to, updated_at: new Date().toISOString() })
+      return { ...j }
+    },
+    async getJob(id) {
+      return jobs.get(id) ?? null
+    },
+    async updateJob(id, fields) {
+      const j = jobs.get(id)
+      if (j) Object.assign(j, fields)
+    },
+    async latestJob(siteId, checkId) {
+      return [...jobs.values()].reverse().filter((j) => j.site_id === siteId && j.check_id === checkId).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
+    },
+    async jobsSince(siteId, sinceIso) {
+      return [...jobs.values()].filter((j) => j.site_id === siteId && j.created_at >= sinceIso).length
     },
     async getContact(siteId) {
       return contacts.get(siteId) ?? null
@@ -359,6 +398,29 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
         method: "POST", body: rows.map((r) => ({ site_id: siteId, theme_id: themeId, ...r })), prefer: "resolution=ignore-duplicates,return=minimal",
       })
     },
+    async createJob(siteId, checkId, prompt, extra = {}) {
+      const rows = (await call("agent_jobs", { method: "POST", body: { site_id: siteId, check_id: checkId, prompt, status: "job_created", ...extra }, prefer: "return=representation" })) as AgentJob[]
+      return rows[0] as AgentJob
+    },
+    async claimJob(id, from, to, fields = {}) {
+      const rows = (await call(`agent_jobs?id=eq.${eq(id)}&status=in.(${from.map((x) => eq(x)).join(",")})`, { method: "PATCH", body: { ...fields, status: to, updated_at: new Date().toISOString() }, prefer: "return=representation" })) as AgentJob[]
+      return rows[0] ?? null
+    },
+    async getJob(id) {
+      const rows = (await call(`agent_jobs?id=eq.${eq(id)}&select=*&limit=1`)) as AgentJob[]
+      return rows[0] ?? null
+    },
+    async updateJob(id, fields) {
+      await call(`agent_jobs?id=eq.${eq(id)}`, { method: "PATCH", body: fields, prefer: "return=minimal" })
+    },
+    async latestJob(siteId, checkId) {
+      const rows = (await call(`agent_jobs?site_id=eq.${eq(siteId)}&check_id=eq.${eq(checkId)}&select=*&order=created_at.desc&limit=1`)) as AgentJob[]
+      return rows[0] ?? null
+    },
+    async jobsSince(siteId, sinceIso) {
+      const rows = (await call(`agent_jobs?site_id=eq.${eq(siteId)}&created_at=gte.${eq(sinceIso)}&select=id`)) as unknown[]
+      return rows.length
+    },
     async getContact(siteId) {
       const rows = (await call(`business_contacts?site_id=eq.${eq(siteId)}&select=phone,email,street,locality,region,postcode,country&limit=1`)) as Contact[]
       return rows[0] ?? null
@@ -444,6 +506,16 @@ export interface SiteRequest {
   what?: unknown
   answers?: unknown
   pages?: unknown
+  job_id?: unknown
+  consent?: unknown
+  agent_key?: unknown
+  files?: unknown
+  approve?: unknown
+  proposal_hash?: unknown
+  scenario?: unknown
+  patch?: unknown
+  summary?: unknown
+  error?: unknown
   password?: unknown
   client: string
 }
@@ -459,6 +531,14 @@ export interface SiteDeps extends Deps {
   askerLimits?: { perSiteHours: number; dailyRuns: number }
   /** how long one question, or the reading of the answers, may take before it counts as failed */
   askerStepMs?: number
+  /** the GitHub Actions agent that writes theme fixes as patches; without it the page offers nothing of the kind */
+  agent?: AgentConfig | null
+  /** the mock Fixer (FIXER_MODE=mock): an in-memory store, a recording dispatcher and a fake agent. Never set in production. */
+  fixer?: { world: MockWorld } | null
+  /** why the Fixer is off, shown to the owner of the server and never a secret */
+  fixerReason?: string
+  /** how GitHub is called; tests give their own */
+  agentFetch?: (url: string, init: RequestInit) => Promise<{ status: number }>
   /** connecting a Shopify store; without it the page offers nothing of the kind */
   shopify?: ShopifyConfig | null
   /** how the store's Admin API is called; tests give their own */
@@ -593,6 +673,55 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       if (password && scanned.password === "used" && deps.secretKey) await store.setPassword(site.id, encryptToken(deps.secretKey, password))
       await store.addScan(site.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result })
       return { status: 200, body: { token, ...(await viewOf(store, site, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking)) } }
+    }
+
+    // The GitHub job proves itself with the agent key, not an owner's page token. It may only fetch the files of one job and
+    // write that job's patch back; it can reach nothing else.
+    if (req.action === "agent_pull" || req.action === "agent_push") {
+      if (!deps.agent || !keyOk(req.agent_key, deps.agent.key)) return fail(403, "forbidden", "Not allowed.")
+      const job = typeof req.job_id === "string" && /^[0-9a-f-]{36}$/.test(req.job_id) ? await store.getJob(req.job_id) : null
+      if (!job || job.mode !== "production") return fail(404, "not_found", "No such job.")
+      const access = deps.shopify ? await accessTokenFor(deps.shopify, store, job.site_id).catch(() => null) : null
+      if (req.action === "agent_pull") {
+        // only one pull can win: the job moves agent_started -> analyzing exactly once
+        const j = await store.claimJob(job.id, ["agent_started"], "analyzing", { logs: [...job.logs, logLine("analyzing", "The agent picked up the job and is reading the theme.")] })
+        if (!j) return fail(409, "not_queued", "This job already started.")
+        if (!access) {
+          await failJob(store, j, "not_connected", "The Shopify store is not connected.")
+          return fail(409, "not_connected", "Connect the Shopify store first.")
+        }
+        try {
+          const read = await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive()
+          return { status: 200, body: { prompt: job.prompt, files: read.files } }
+        } catch {
+          await failJob(store, j, "read_failed", "The theme could not be read.")
+          return fail(409, "no_theme", "The live theme could not be read.")
+        }
+      }
+      if (job.status !== "analyzing") return fail(409, "not_running", "This job is not running.")
+      const failedText = typeof req.error === "string" ? req.error.slice(0, 300) : ""
+      if (failedText) {
+        await failJob(store, job, "agent_failed", failedText)
+        return { status: 200, body: { ok: true } }
+      }
+      const sent = Array.isArray(req.files) ? (req.files as { filename?: unknown; content?: unknown }[]).filter((f) => typeof f?.filename === "string" && typeof f?.content === "string").slice(0, 50) : []
+      let changes: ChangedFile[] = []
+      if (sent.length) {
+        if (!access) {
+          await failJob(store, job, "not_connected", "The Shopify store is not connected.")
+          return { status: 200, body: { ok: true } }
+        }
+        try {
+          const before = await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive()
+          const had = new Map(before.files.map((f) => [f.filename, f.content]))
+          changes = sent.map((f) => ({ filename: f.filename as string, before: had.get(f.filename as string) ?? "", after: f.content as string }))
+        } catch {
+          await failJob(store, job, "read_failed", "The theme could not be read to compare the change.")
+          return { status: 200, body: { ok: true } }
+        }
+      }
+      await finishProposal(store, job, changes, typeof req.summary === "string" ? req.summary : "")
+      return { status: 200, body: { ok: true } }
     }
 
     if (typeof req.token !== "string" || req.token.length < 20 || req.token.length > 200) return fail(404, "not_found", "This page does not exist.")
@@ -838,6 +967,106 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
         throw err
       }
+    }
+    if (req.action === "agent_start" || req.action === "agent_status" || req.action === "agent_retry" || req.action === "agent_approve") {
+      const mode: FixerMode = deps.agent ? "production" : deps.fixer ? "mock" : "off"
+      if (mode === "off") return fail(503, "agent_off", deps.fixerReason || "The Fixer agent is not switched on yet.")
+      const checkId = typeof req.check_id === "string" ? req.check_id : ""
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      // a failure to simulate is only ever read in mock mode
+      const scenario: MockScenario = mode === "mock" && isScenario(req.scenario) ? req.scenario : "success"
+      const tag = mode === "mock" ? "mock: " : ""
+      const ports = async (): Promise<ThemePort | null> => {
+        if (mode === "mock") return deps.fixer!.world.shopify.port(scenario)
+        const access = deps.shopify ? await accessTokenFor(deps.shopify, store, site.id).catch(() => null) : null
+        return access ? shopifyThemePort({ ...access, fetch: deps.shopifyFetch }) : null
+      }
+      const reply = (j: AgentJob | null, extra: Record<string, unknown> = {}) => ({ status: 200, body: { mode, job: jobView(j), ...extra } })
+      if (req.action === "agent_status") return reply(await store.latestJob(site.id, checkId))
+
+      if (req.action === "agent_approve") {
+        const job = await store.latestJob(site.id, checkId)
+        if (!job || !job.proposal) return fail(404, "no_proposal", "There is no proposed change to approve.")
+        if (req.approve !== true) return fail(400, "approve", "Approve the change explicitly first.")
+        if (typeof req.proposal_hash !== "string" || req.proposal_hash !== job.proposal.hash) return fail(409, "stale_proposal", "The proposal changed. Review it again before approving.")
+        if (job.status === "completed") return reply(job, { already: true })
+        if (job.status !== "awaiting_approval" && job.status !== "ready_to_apply") return fail(409, "not_approvable", `A job that is ${job.status} cannot be approved.`)
+        if (!job.validation?.ok) return fail(409, "not_valid", "This change did not pass its checks.")
+        // the second click of a double click finds the job already applying and is refused here
+        const now = new Date().toISOString()
+        const claimed = await store.claimJob(job.id, ["awaiting_approval", "ready_to_apply"], "applying", { approved_at: now, error: "", error_code: "", logs: [...job.logs, logLine("applying", `${tag}Approved. Writing the change to a theme copy; the live theme is not touched.`)] })
+        if (!claimed) return fail(409, "busy", "This change is already being applied.")
+        const theme = await ports()
+        if (!theme) return reply(await failJob(store, claimed, "not_connected", "The Shopify store is not connected."))
+        const p = claimed.proposal as NonNullable<typeof claimed.proposal>
+        const names = p.files.map((f) => f.filename)
+        const manual = (note: string): Outcome => ({ outcome: "manual_patch", theme: "", files: names, verified: false, live_theme_touched: false, mode, note })
+        const target = await theme.spare().catch(() => null)
+        if (!target) return reply(await advance(store, claimed, "ready_to_apply", `${tag}There is no theme besides the live one to write to. Apply the patch by hand.`, { error_code: "no_spare_theme", result: manual("No unpublished theme to write to. Duplicate your theme in Shopify, or apply the patch by hand.") }))
+        const w = await theme.write(target, p.files.map((f) => ({ filename: f.filename, content: f.after }))).catch((): { ok: false; code: "write_failed"; message: string } => ({ ok: false, code: "write_failed", message: "The store could not be reached." }))
+        if (!w.ok) {
+          if (w.code === "no_permission" || w.code === "refused") return reply(await advance(store, claimed, "ready_to_apply", `${tag}Shopify did not allow the write. The patch is ready to apply by hand.`, { error: w.message.slice(0, 300), error_code: w.code, result: manual("Shopify refused the write. Apply the patch by hand, or ask Shopify for the theme-write exemption.") }))
+          return reply(await failJob(store, claimed, "write_failed", w.message))
+        }
+        const verifying = await advance(store, claimed, "verifying", `${tag}Written to "${target.name}". Reading the files back.`)
+        const back = await theme.read(target, names).catch((): { filename: string; content: string }[] => [])
+        const norm = (t: string | undefined) => (t ?? "").replace(/\r\n/g, "\n")
+        const same = p.files.every((f) => norm(back.find((b) => b.filename === f.filename)?.content) === norm(f.after))
+        if (!same) return reply(await failJob(store, verifying, "verify_mismatch", "The theme copy does not match the approved change after writing it."))
+        return reply(await advance(store, verifying, "completed", `${tag}Verified: the copy "${target.name}" holds exactly the approved change. Publish it from Shopify when you are ready.`, { result: { outcome: "applied_to_theme_copy", theme: target.name, files: names, verified: true, live_theme_touched: false, mode, note: "The change is on an unpublished copy of your theme. Preview it, then publish that copy in Shopify." } }))
+      }
+
+      // agent_start and agent_retry: the same launch. A scan has at most one job that is not failed; asking again returns it.
+      if (req.consent !== true) return fail(400, "consent", mode === "mock" ? "Confirm to start the mock run." : "Confirm that your theme code may be sent to the AI model first.")
+      const r = scan.result as AuditResult & { platform?: string; platform_guess?: string }
+      const fix = r.fixes.find((f) => f.check_id === checkId && f.status !== "platform_held")
+      const row = r.checks.find((c) => c.id === checkId) as { id: string; evidence?: string; details?: Record<string, unknown> } | undefined
+      if (!fix || !row) return fail(409, "nothing_to_fix", "There is nothing open to fix for this item.")
+      const idem = `${site.id}|${checkId}|${scan.scanned_at}`
+      const latest = await store.latestJob(site.id, checkId)
+      const same = latest && latest.idem === idem ? latest : null
+      if (req.action === "agent_retry" && same?.status !== "failed") return fail(409, "not_failed", "Only a failed job can be retried.")
+      if (same && same.status !== "failed") return reply(same, { reused: true })
+      const attempt = same ? same.attempt + 1 : 1
+      if (attempt > MAX_ATTEMPTS) return fail(409, "too_many_attempts", `This has failed ${MAX_ATTEMPTS} times. Check the reason first, or run a new check.`)
+      if ((await store.jobsSince(site.id, new Date(Date.now() - 86_400_000).toISOString())) >= JOBS_PER_DAY) return fail(429, "too_many", `The agent can run ${JOBS_PER_DAY} times a day for one page. Try again tomorrow.`)
+      const shop = (await store.getShopify(site.id))?.shop ?? (mode === "mock" ? "mock-store.myshopify.com" : "")
+      if (!shop) return fail(409, "not_connected", "Connect the Shopify store first.")
+      const platform = site.platform || r.platform || r.platform_guess || "shopify"
+      const prompt = fixPrompt(checkId, { check_id: checkId, tier: fix.tier, evidence: row.evidence ?? "", details: row.details }, site.url, platform, "en")
+      let job: AgentJob
+      try {
+        job = await store.createJob(site.id, checkId, prompt, { mode, idem, attempt, shop, logs: [logLine("recommendation_selected", `${tag}Recommendation "${checkId}" selected.`), logLine("job_created", `${tag}Job created (attempt ${attempt}) for ${shop}.`)] })
+      } catch (err) {
+        // two clicks at once: the unique idem index let one create and refused the other, which now gets the first one
+        const again = await store.latestJob(site.id, checkId)
+        if (again && again.idem === idem && again.status !== "failed") return reply(again, { reused: true })
+        throw err
+      }
+      const sent = mode === "mock" ? await deps.fixer!.world.dispatcher.dispatch(job.id, scenario) : await dispatchJob(deps.agent as AgentConfig, job.id, deps.agentFetch as never).catch(() => ({ ok: false, status: 0 }))
+      if (!sent.ok) {
+        await failJob(store, job, "dispatch_failed", "The agent could not be started.")
+        return fail(502, "dispatch_failed", "The agent could not be started. Try again in a minute.")
+      }
+      job = await advance(store, job, "agent_started", mode === "mock" ? "mock: the dispatch was recorded; no GitHub workflow was started." : "The agent job was started on GitHub Actions.")
+      if (mode === "production") return reply(job)
+      // mock: the agent's work happens right here, step by step, on the mock store
+      let j = await advance(store, job, "analyzing", "mock: the agent is reading the theme.")
+      const theme = deps.fixer!.world.shopify.port(scenario)
+      let files
+      try {
+        files = (await theme.readLive()).files
+      } catch (err) {
+        return reply(await failJob(store, j, "read_failed", err instanceof Error ? err.message : "The theme could not be read."))
+      }
+      let changes: ChangedFile[]
+      try {
+        changes = mockAgent(files, scenario)
+      } catch (err) {
+        return reply(await failJob(store, j, "agent_failed", err instanceof Error ? err.message : "The agent stopped before it finished."))
+      }
+      return reply(await finishProposal(store, j, changes, `mock agent: closed heading-level gaps in ${changes.length} file(s)`))
     }
     if (req.action === "shopify_probe") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
