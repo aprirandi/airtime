@@ -50,10 +50,11 @@ describe("the Admin client", () => {
   it("turns each way of failing into an error that says what to do, without the token", async () => {
     const code = async (o: Parameters<typeof shopify>[0]) => adminQuery({ ...base, query: "query { themes(first: 1) { nodes { id } } }", fetch: shopify(o).fetch }).catch((e: AdminError) => e)
     expect(await code({ status: 401 })).toMatchObject({ code: "unauthorized" })
+    expect(await code({ status: 403 })).toMatchObject({ code: "no_permission" })
     expect(await code({ status: 429 })).toMatchObject({ code: "throttled" })
     expect(await code({ status: 500 })).toMatchObject({ code: "unreachable" })
     expect(await code({ errors: [{ message: "x", extensions: { code: "THROTTLED" } }] })).toMatchObject({ code: "throttled" })
-    expect(await code({ errors: [{ message: "x", extensions: { code: "ACCESS_DENIED" } }] })).toMatchObject({ code: "unauthorized" })
+    expect(await code({ errors: [{ message: "x", extensions: { code: "ACCESS_DENIED" } }] })).toMatchObject({ code: "no_permission", message: expect.stringContaining("x") })
     const refused = await code({ errors: [{ message: "bad field" }] })
     expect(refused).toMatchObject({ code: "refused" })
     expect(String((refused as Error).message)).not.toContain("shpat")

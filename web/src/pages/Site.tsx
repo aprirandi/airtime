@@ -309,6 +309,11 @@ function ThemesPanel({ token, view }: { token: string; view: SiteView }) {
       setData(r)
     } catch (err) {
       const code = err instanceof ScanFailure ? err.code : ""
+      if (code === "no_permission") {
+        setError(`${t("themes.apply.nopermission")} ${err instanceof ScanFailure ? err.message : ""}`.trim())
+        setWorking("")
+        return
+      }
       setError(code === "reconnect" ? t("themes.reconnect") : code === "live_theme" ? t("themes.apply.live") : code === "no_head" ? t("themes.apply.nohead") : code === "robots_custom" ? t("themes.apply.custom") : code === "nothing_to_apply" ? t("themes.apply.nothing") : t("themes.apply.failed"))
     }
     setWorking("")
@@ -342,7 +347,7 @@ function ThemesPanel({ token, view }: { token: string; view: SiteView }) {
             <li key={th.id} className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className={`rounded border px-2 py-1 text-left text-xs ${chosen === th.id ? "border-primary bg-primary/5" : ""}`}
+                className={`rounded border px-2 py-1 text-left text-xs ${chosen === th.id ? "border-primary bg-primary/5" : ""} ${th.role === "MAIN" ? "border-dashed" : ""}`}
                 disabled={working !== ""}
                 onClick={() => {
                   setChosen(th.id)

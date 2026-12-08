@@ -25043,7 +25043,8 @@ async function adminQuery(a) {
   } catch {
     throw new AdminError("unreachable", "Could not reach Shopify.");
   }
-  if (res.status === 401 || res.status === 403) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.");
+  if (res.status === 403) throw new AdminError("no_permission", "Shopify did not allow this app to do that (HTTP 403).");
+  if (res.status === 401) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.");
   if (res.status === 429) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
   if (!res.ok) throw new AdminError("unreachable", `Shopify answered HTTP ${res.status}.`);
   const body = await res.json().catch(() => null);
@@ -25051,7 +25052,7 @@ async function adminQuery(a) {
   if (body.errors?.length) {
     const codes = body.errors.map((e) => String(e.extensions?.code ?? ""));
     if (codes.includes("THROTTLED")) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
-    if (codes.includes("ACCESS_DENIED")) throw new AdminError("unauthorized", "Shopify did not allow that. The connection may lack the permission. Connect the store again.");
+    if (codes.includes("ACCESS_DENIED")) throw new AdminError("no_permission", `Shopify did not allow this app to do that: ${String(body.errors[0]?.message ?? "no reason").slice(0, 240)}`);
     throw new AdminError("refused", `Shopify refused the request: ${String(body.errors[0]?.message ?? "no reason").slice(0, 160)}`);
   }
   if (!body.data) throw new AdminError("bad_answer", "Shopify gave an answer without data.");
@@ -25898,7 +25899,7 @@ async function handleSite(req, deps = {}) {
         if (nope) return nope;
         return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } };
       } catch (err) {
-        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message);
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
         throw err;
       }
     }
@@ -25930,7 +25931,7 @@ async function handleSite(req, deps = {}) {
         const after = await readFiles(admin, theme.id, WATCHED);
         return { status: 200, body: { themes, theme, inspection: inspectFiles(after), backup: summarize(await store.getBackups(site.id, theme.id)), applied: { what, ...applied } } };
       } catch (err) {
-        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message);
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
         throw err;
       }
     }

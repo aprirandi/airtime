@@ -123,6 +123,19 @@ describe("on the page", () => {
     expect(await call(refused.deps, { action: "shopify_apply", theme_id: COPY, what: "business_card" })).toMatchObject({ status: 502, body: { error: "shopify_error" } })
     expect(refused.s.files[COPY]![LAYOUT_FILE]).toBe(LAYOUT)
   })
+  it("says the app lacks permission, not that the connection is broken, when Shopify refuses the write", async () => {
+    const deny: FetchJson = async (_u, init) => {
+      const b = JSON.parse(String(init?.body))
+      const json = /themeFilesUpsert/.test(b.query)
+        ? { errors: [{ message: "Access denied for themeFilesUpsert field. Required access: write_themes and an exemption.", extensions: { code: "ACCESS_DENIED" } }] }
+        : await (await store().fetch(_u, init)).json()
+      return { ok: true, status: 200, json: async () => json }
+    }
+    const { deps } = await setup({ ...store(), fetch: deny })
+    const r = await call(deps, { action: "shopify_apply", theme_id: COPY, what: "business_card" })
+    expect(r).toMatchObject({ status: 403, body: { error: "no_permission" } })
+    expect(String(r.body["message"])).toContain("exemption")
+  })
   it("refuses an unknown item and an item with nothing to put in", async () => {
     const { deps } = await setup()
     expect(await call(deps, { action: "shopify_apply", theme_id: COPY, what: "llms_txt" })).toMatchObject({ status: 400 })

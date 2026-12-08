@@ -7,7 +7,7 @@ import { normalizeShop, type FetchJson } from "./shopify-oauth"
 
 export const ADMIN_VERSION = "2026-10"
 
-export type AdminErrorCode = "unauthorized" | "throttled" | "unreachable" | "refused" | "bad_answer"
+export type AdminErrorCode = "unauthorized" | "no_permission" | "throttled" | "unreachable" | "refused" | "bad_answer"
 
 export class AdminError extends Error {
   constructor(readonly code: AdminErrorCode, message: string) {
@@ -31,7 +31,8 @@ export async function adminQuery<T>(a: { shop: string; token: string; query: str
   } catch {
     throw new AdminError("unreachable", "Could not reach Shopify.")
   }
-  if (res.status === 401 || res.status === 403) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.")
+  if (res.status === 403) throw new AdminError("no_permission", "Shopify did not allow this app to do that (HTTP 403).")
+  if (res.status === 401) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.")
   if (res.status === 429) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.")
   if (!res.ok) throw new AdminError("unreachable", `Shopify answered HTTP ${res.status}.`)
   const body = (await res.json().catch(() => null)) as { data?: T; errors?: { message?: unknown; extensions?: { code?: unknown } }[] } | null
@@ -39,7 +40,8 @@ export async function adminQuery<T>(a: { shop: string; token: string; query: str
   if (body.errors?.length) {
     const codes = body.errors.map((e) => String(e.extensions?.code ?? ""))
     if (codes.includes("THROTTLED")) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.")
-    if (codes.includes("ACCESS_DENIED")) throw new AdminError("unauthorized", "Shopify did not allow that. The connection may lack the permission. Connect the store again.")
+    // the store answered and refused this one request: the connection itself works, the app lacks the right to do it (writing theme files needs an exemption from Shopify)
+    if (codes.includes("ACCESS_DENIED")) throw new AdminError("no_permission", `Shopify did not allow this app to do that: ${String(body.errors[0]?.message ?? "no reason").slice(0, 240)}`)
     throw new AdminError("refused", `Shopify refused the request: ${String(body.errors[0]?.message ?? "no reason").slice(0, 160)}`)
   }
   if (!body.data) throw new AdminError("bad_answer", "Shopify gave an answer without data.")
