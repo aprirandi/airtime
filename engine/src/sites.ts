@@ -13,6 +13,7 @@ import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./
 import { ContactError, validateContact, withContact, type Contact } from "./contact"
 import { applyPlan, planApply } from "./shopify-apply"
 import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./shopify-embed"
+import { TAGS_HANDLE, anyTag, publishTags, readTags, removeTags, wantedTags } from "./shopify-tags"
 import { accessTokenFor, connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
 import { fail, MemoryLimiter, parseAddress, PLATFORMS, scanAddress, type ApiResponse, type Deps, type Limiter } from "./api"
@@ -765,6 +766,34 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         const live = themes.find((t) => t.role === "MAIN")
         const embed = live ? await embedStateOf(admin, live.id).catch(() => "unknown" as const) : "unknown"
         return { status: 200, body: { saved: card !== null, has_contact: Boolean(card && (card["contactPoint"] || card["address"])), published, removed, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId) } }
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
+        throw err
+      }
+    }
+    if (req.action === "shopify_tags" || req.action === "shopify_publish_tags" || req.action === "shopify_unpublish_tags") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.")
+      const admin = { ...access, fetch: deps.shopifyFetch }
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      try {
+        const want = wantedTags((scan.result as AuditResult).checks as { id: string; result?: string; evidence?: string }[])
+        let verified: boolean | null = null
+        let removed: boolean | null = null
+        if (req.action === "shopify_publish_tags") {
+          const saved = await readTags(admin)
+          if (!anyTag(want) && !saved) return fail(409, "nothing_to_apply", "Nothing is missing, so there is nothing to add.")
+          verified = (await publishTags(admin, want)).verified
+        } else if (req.action === "shopify_unpublish_tags") {
+          removed = (await removeTags(admin)).removed
+        }
+        const tags = await readTags(admin)
+        const themes = await listThemes(admin)
+        const live = themes.find((t) => t.role === "MAIN")
+        const embed = live ? await embedStateOf(admin, live.id, TAGS_HANDLE).catch(() => "unknown" as const) : "unknown"
+        return { status: 200, body: { saved: tags !== null, tags, want, verified, removed, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId, TAGS_HANDLE) } }
       } catch (err) {
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
         throw err

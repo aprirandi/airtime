@@ -25207,23 +25207,23 @@ async function publishCard(c, jsonld) {
   });
   return { verified: back.currentAppInstallation.metafield?.value === value, bytes: value.length };
 }
-function embedState(settingsText) {
+function embedState(settingsText, handle = EMBED_HANDLE) {
   if (settingsText == null) return "unknown";
   try {
     const json2 = JSON.parse(settingsText.replace(/^\s*\/\*[\s\S]*?\*\/\s*/, ""));
-    const blocks = Object.values(json2.current?.blocks ?? {}).filter((b3) => typeof b3?.type === "string" && b3.type.includes(`/blocks/${EMBED_HANDLE}/`));
+    const blocks = Object.values(json2.current?.blocks ?? {}).filter((b3) => typeof b3?.type === "string" && b3.type.includes(`/blocks/${handle}/`));
     if (!blocks.length) return "absent";
     return blocks.some((b3) => b3.disabled !== true) ? "active" : "off";
   } catch {
     return "unknown";
   }
 }
-async function embedStateOf(c, themeId) {
+async function embedStateOf(c, themeId, handle = EMBED_HANDLE) {
   const f = await readFiles(c, themeId, [SETTINGS_FILE]);
-  return embedState(f[0]?.content ?? null);
+  return embedState(f[0]?.content ?? null, handle);
 }
-function activateUrl(shop, clientId) {
-  return `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${encodeURIComponent(clientId)}/${EMBED_HANDLE}`;
+function activateUrl(shop, clientId, handle = EMBED_HANDLE) {
+  return `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${encodeURIComponent(clientId)}/${handle}`;
 }
 async function readCard(c) {
   const back = await adminQuery({
@@ -25250,6 +25250,67 @@ async function removeCard(c) {
   const bad = r.metafieldsDelete.userErrors[0];
   if (bad) throw new AdminError("refused", `Shopify did not remove the card: ${bad.message.slice(0, 160)}`);
   return { removed: await readCard(c) === null };
+}
+
+// src/shopify-tags.ts
+var TAGS_KEY = "page_tags";
+var TAGS_HANDLE = "airtime-page-tags";
+var NO_TAGS = { canonical: false, og_image: false, og_type: false, product_data: false };
+var TAG_NAMES = Object.keys(NO_TAGS);
+function wantedTags(checks) {
+  const t = { ...NO_TAGS };
+  const meta = checks.find((c) => c.id === "metadata_complete");
+  if (meta && meta.result !== "pass" && meta.result !== "na") {
+    const e = meta.evidence ?? "";
+    t.canonical = /canonical/i.test(e);
+    t.og_image = /og:image/i.test(e);
+    t.og_type = /og:type/i.test(e);
+  }
+  const price = checks.find((c) => c.id === "pricing_structured");
+  if (price && (price.result === "fail" || price.result === "partial")) t.product_data = true;
+  return t;
+}
+var anyTag = (t) => TAG_NAMES.some((k) => t[k]);
+async function readTags(c) {
+  const back = await adminQuery({
+    ...c,
+    query: `query($ns: String!, $k: String!) { currentAppInstallation { metafield(namespace: $ns, key: $k) { value } } }`,
+    variables: { ns: NAMESPACE, k: TAGS_KEY }
+  });
+  const v = back.currentAppInstallation.metafield?.value;
+  if (!v) return null;
+  try {
+    const o = JSON.parse(v);
+    return { canonical: o["canonical"] === true, og_image: o["og_image"] === true, og_type: o["og_type"] === true, product_data: o["product_data"] === true };
+  } catch {
+    return null;
+  }
+}
+async function publishTags(c, want) {
+  const before = await readTags(c) ?? NO_TAGS;
+  const tags = Object.fromEntries(TAG_NAMES.map((k) => [k, before[k] || want[k]]));
+  const value = JSON.stringify(tags);
+  const app = await adminQuery({ ...c, query: "query { currentAppInstallation { id } }" });
+  const set = await adminQuery({
+    ...c,
+    query: `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    variables: { m: [{ ownerId: app.currentAppInstallation.id, namespace: NAMESPACE, key: TAGS_KEY, type: "json", value }] }
+  });
+  const bad = set.metafieldsSet.userErrors[0];
+  if (bad) throw new AdminError("refused", `Shopify did not accept the page tags: ${bad.message.slice(0, 160)}`);
+  const back = await readTags(c);
+  return { tags, verified: back !== null && TAG_NAMES.every((k) => back[k] === tags[k]) };
+}
+async function removeTags(c) {
+  const app = await adminQuery({ ...c, query: "query { currentAppInstallation { id } }" });
+  const r = await adminQuery({
+    ...c,
+    query: `mutation($m: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $m) { userErrors { message } } }`,
+    variables: { m: [{ ownerId: app.currentAppInstallation.id, namespace: NAMESPACE, key: TAGS_KEY }] }
+  });
+  const bad = r.metafieldsDelete.userErrors[0];
+  if (bad) throw new AdminError("refused", `Shopify did not remove the page tags: ${bad.message.slice(0, 160)}`);
+  return { removed: await readTags(c) === null };
 }
 
 // src/shopify-connect.ts
@@ -26095,6 +26156,34 @@ async function handleSite(req, deps = {}) {
         const live = themes.find((t) => t.role === "MAIN");
         const embed = live ? await embedStateOf(admin, live.id).catch(() => "unknown") : "unknown";
         return { status: 200, body: { saved: card !== null, has_contact: Boolean(card && (card["contactPoint"] || card["address"])), published, removed, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId) } };
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
+        throw err;
+      }
+    }
+    if (req.action === "shopify_tags" || req.action === "shopify_publish_tags" || req.action === "shopify_unpublish_tags") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.");
+      const admin = { ...access, fetch: deps.shopifyFetch };
+      const scan = await store.latestScan(site.id);
+      if (!scan) return fail(404, "not_found", "This page does not exist.");
+      try {
+        const want = wantedTags(scan.result.checks);
+        let verified = null;
+        let removed = null;
+        if (req.action === "shopify_publish_tags") {
+          const saved = await readTags(admin);
+          if (!anyTag(want) && !saved) return fail(409, "nothing_to_apply", "Nothing is missing, so there is nothing to add.");
+          verified = (await publishTags(admin, want)).verified;
+        } else if (req.action === "shopify_unpublish_tags") {
+          removed = (await removeTags(admin)).removed;
+        }
+        const tags = await readTags(admin);
+        const themes = await listThemes(admin);
+        const live = themes.find((t) => t.role === "MAIN");
+        const embed = live ? await embedStateOf(admin, live.id, TAGS_HANDLE).catch(() => "unknown") : "unknown";
+        return { status: 200, body: { saved: tags !== null, tags, want, verified, removed, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId, TAGS_HANDLE) } };
       } catch (err) {
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
         throw err;
