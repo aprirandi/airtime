@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { contactSet, shopifyCard, shopifyPublishCard, shopifyPublishTags, shopifyTags, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type TagsState } from "@/lib/site"
+import { contactSet, shopifyCard, shopifyPublishCard, shopifyPages, shopifyPublishPages, shopifyPublishTags, shopifyTags, shopifyUndoPages, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type PagesState, type TagsState } from "@/lib/site"
 import type { SiteView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -22,6 +22,9 @@ const TONE: Record<Status, string> = {
 const CARD_IDS = ["jsonld_organization", "organization_completeness"]
 const SIGNAL_ID = "content_signals"
 const TAG_IDS = ["metadata_complete", "pricing_structured"]
+const PAGE_ID = "trust_pages"
+const MIN_CHARS = 500
+const plain = (x: string) => x.replace(/\s+/g, " ").trim().length
 
 function Chip({ status }: { status: Status }) {
   const { t } = useI18n()
@@ -34,6 +37,9 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
   const connected = Boolean(view.shopify?.connected)
   const [card, setCard] = useState<CardState | null>(null)
   const [tags, setTags] = useState<TagsState | null>(null)
+  const [pg, setPg] = useState<PagesState | null>(null)
+  const [pgNeeds, setPgNeeds] = useState(false)
+  const [texts, setTexts] = useState<{ about: string; contact: string }>({ about: "", contact: "" })
   const [working, setWorking] = useState("")
   const [error, setError] = useState("")
   const c0 = view.contact
@@ -44,6 +50,14 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
     let live = true
     shopifyCard(token).then((r) => live && setCard(r), () => undefined)
     shopifyTags(token).then((r) => live && setTags(r), () => undefined)
+    shopifyPages(token).then(
+      (r) => {
+        if (!live) return
+        setPg(r)
+        setTexts({ about: r.pages.about.text || r.drafts.about, contact: r.pages.contact.text || r.drafts.contact })
+      },
+      (e) => live && e instanceof ScanFailure && e.code === "no_permission" && setPgNeeds(true)
+    )
     return () => {
       live = false
     }
@@ -74,6 +88,16 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
     })
   const approveTags = () => run("tags", async () => setTags(await shopifyPublishTags(token)))
   const undoTags = () => run("tags-undo", async () => setTags(await shopifyUnpublishTags(token)))
+  const approvePages = () =>
+    run("pages", async () => {
+      const r = await shopifyPublishPages(token, { about: plain(texts.about) >= MIN_CHARS ? texts.about : "", contact: plain(texts.contact) >= MIN_CHARS ? texts.contact : "" })
+      setPg(r)
+    })
+  const undoPages = () => run("pages-undo", async () => {
+    const r = await shopifyUndoPages(token)
+    setPg(r)
+    setTexts({ about: r.pages.about.text || r.drafts.about, contact: r.pages.contact.text || r.drafts.contact })
+  })
   const undo = () => run("undo", async () => setCard(await shopifyUnpublishCard(token)))
 
   let cardStatus: Status
@@ -99,7 +123,11 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
   else if (!tags || !tags.saved) tagsStatus = "approve"
   else if (tags.embed !== "active") tagsStatus = "waiting"
   else tagsStatus = "applied"
-  const others = (view.latest.fixes ?? []).filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id) && !CARD_IDS.includes(f.check_id) && f.check_id !== SIGNAL_ID && !(showTags && TAG_IDS.includes(f.check_id)))
+  const showPages = connected && (inList(PAGE_ID) || pg?.pages.about.made_by_airtime === true || pg?.pages.contact.made_by_airtime === true)
+  const madeAny = pg?.pages.about.made_by_airtime === true || pg?.pages.contact.made_by_airtime === true
+  const pagesStatus: Status = passes(PAGE_ID) ? "done" : pgNeeds ? "connect" : madeAny ? "applied" : "approve"
+  const readyPages = (["about", "contact"] as const).filter((k) => plain(texts[k]) >= MIN_CHARS)
+  const others = (view.latest.fixes ?? []).filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id) && !CARD_IDS.includes(f.check_id) && f.check_id !== SIGNAL_ID && !(showTags && TAG_IDS.includes(f.check_id)) && !(showPages && f.check_id === PAGE_ID))
   const held = (view.latest.fixes ?? []).filter((f) => f.status === "platform_held").length
   const signalStatus: Status = !inList(SIGNAL_ID) || passes(SIGNAL_ID) ? "done" : "manual"
 
@@ -194,6 +222,47 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
                   </a>
                 )}
               </div>
+            </div>
+          )}
+          {showPages && (
+            <div className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-medium">{t("jobs.pages.title")}</div>
+                <Chip status={pagesStatus} />
+              </div>
+              <p className="text-muted-foreground text-xs">{t(`jobs.pages.${pagesStatus}`)}</p>
+              {pgNeeds ? (
+                <p className="text-muted-foreground text-xs">{t("jobs.pages.scope")}</p>
+              ) : (
+                <div className="space-y-3">
+                  {(["about", "contact"] as const).map((k) => (
+                    <label key={k} className="flex flex-col gap-1 text-xs">
+                      <span className="text-muted-foreground">
+                        {t(`jobs.pages.${k}`)} ({plain(texts[k])}/{MIN_CHARS})
+                      </span>
+                      <textarea value={texts[k]} onChange={(e) => setTexts({ ...texts, [k]: e.target.value })} rows={6} className="border-input bg-background rounded-md border p-2 text-sm" />
+                    </label>
+                  ))}
+                  <p className="text-muted-foreground text-xs">{t("jobs.pages.note")}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" disabled={working !== "" || readyPages.length === 0} onClick={() => void approvePages()}>
+                      {working === "pages" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                      {madeAny ? t("jobs.update") : t("jobs.approve")}
+                    </Button>
+                    {madeAny && (
+                      <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undoPages()}>
+                        {working === "pages-undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                        {t("jobs.undo")}
+                      </Button>
+                    )}
+                    {pg ? (
+                      <a className="text-primary text-sm underline" href={`https://${pg.shop}/admin/settings/policies`} target="_blank" rel="noreferrer">
+                        {t("jobs.pages.privacy")}
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {inList(SIGNAL_ID) && (

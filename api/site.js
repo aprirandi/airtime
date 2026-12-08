@@ -24939,6 +24939,7 @@ function signalsPackage(platform, fixes) {
 // src/shopify-oauth.ts
 var import_node_crypto = require("node:crypto");
 var SCOPES = ["read_themes", "write_themes"];
+var OPTIONAL_SCOPES = ["read_content", "write_content"];
 var SHOP = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
 function normalizeShop(input) {
   if (typeof input !== "string") return null;
@@ -24955,7 +24956,7 @@ function makeState(secret, site, shop, now = Date.now(), ttlMs = 10 * 6e4) {
   return `${body}.${b64url(sign(secret, body))}`;
 }
 function authorizeUrl(a) {
-  const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? SCOPES).join(","), redirect_uri: a.redirectUri, state: a.state });
+  const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? [...SCOPES, ...OPTIONAL_SCOPES]).join(","), redirect_uri: a.redirectUri, state: a.state });
   return `https://${a.shop}/admin/oauth/authorize?${q}`;
 }
 var ShopifyAuthError = class extends Error {
@@ -25250,6 +25251,115 @@ async function removeCard(c) {
   const bad = r.metafieldsDelete.userErrors[0];
   if (bad) throw new AdminError("refused", `Shopify did not remove the card: ${bad.message.slice(0, 160)}`);
   return { removed: await readCard(c) === null };
+}
+
+// src/shopify-pages.ts
+var PAGE_KINDS = ["about", "contact"];
+var MIN_CHARS = 500;
+var PAGES_KEY = "pages";
+var TITLES = { about: "About us", contact: "Contact us" };
+var esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+var plainLength = (text) => text.replace(/\s+/g, " ").trim().length;
+function bodyHtml(text) {
+  return text.replace(/\r/g, "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("\n");
+}
+var textOf = (html) => html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>\s*/gi, "\n\n").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").trim();
+function draftPages(a) {
+  const about = [`About ${a.name}`, a.description ?? ""].filter(Boolean).join("\n\n");
+  const c = a.contact;
+  const lines = [];
+  if (c?.phone) lines.push(`Phone: ${c.phone}`);
+  if (c?.email) lines.push(`Email: ${c.email}`);
+  const addr = c ? [c.street, c.locality, c.region, c.postcode, c.country].filter(Boolean).join(", ") : "";
+  if (addr) lines.push(`Address: ${addr}`);
+  const contact = lines.length ? [`Contact ${a.name}`, lines.join("\n")].join("\n\n") : "";
+  return { about, contact };
+}
+var memoryQuery = `query($ns: String!, $k: String!) { currentAppInstallation { id metafield(namespace: $ns, key: $k) { value } } }`;
+async function readMemory(c) {
+  const r = await adminQuery({ ...c, query: memoryQuery, variables: { ns: NAMESPACE, k: PAGES_KEY } });
+  let memory = {};
+  try {
+    memory = r.currentAppInstallation.metafield?.value ? JSON.parse(r.currentAppInstallation.metafield.value) : {};
+  } catch {
+    memory = {};
+  }
+  return { appId: r.currentAppInstallation.id, memory };
+}
+async function writeMemory(c, appId, memory) {
+  if (!Object.keys(memory).length) {
+    await adminQuery({ ...c, query: `mutation($m: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $m) { userErrors { message } } }`, variables: { m: [{ ownerId: appId, namespace: NAMESPACE, key: PAGES_KEY }] } });
+    return;
+  }
+  const r = await adminQuery({
+    ...c,
+    query: `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    variables: { m: [{ ownerId: appId, namespace: NAMESPACE, key: PAGES_KEY, type: "json", value: JSON.stringify(memory) }] }
+  });
+  if (r.metafieldsSet.userErrors[0]) throw new AdminError("refused", `Shopify did not save the undo note: ${r.metafieldsSet.userErrors[0].message.slice(0, 160)}`);
+}
+async function readPages(c) {
+  const r = await adminQuery({
+    ...c,
+    query: "query { pages(first: 100) { nodes { id handle title body isPublished } } }"
+  });
+  const by = (h) => r.pages.nodes.find((p) => p.handle === h);
+  const pick = (h) => {
+    const p = by(h);
+    return p ? { id: p.id, handle: p.handle, title: p.title, body: p.body, published: p.isPublished } : null;
+  };
+  return { about: pick("about"), contact: pick("contact") };
+}
+async function mutate(c, query, variables, key) {
+  const r = await adminQuery({ ...c, query, variables });
+  const bad = r[key]?.userErrors[0];
+  if (bad) throw new AdminError("refused", `Shopify did not accept the page: ${bad.message.slice(0, 160)}`);
+  return r[key]?.page?.id;
+}
+var PageError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+  code;
+};
+async function publishPages(c, texts) {
+  const wanted = PAGE_KINDS.filter((k) => (texts[k] ?? "").trim() !== "");
+  for (const k of wanted) {
+    const n = plainLength(texts[k]);
+    if (n < MIN_CHARS) throw new PageError("too_short", `The ${k} page has ${n} characters; it needs at least ${MIN_CHARS}.`);
+  }
+  const now = await readPages(c);
+  const { appId, memory } = await readMemory(c);
+  for (const k of wanted) {
+    const existing = now[k];
+    const body = bodyHtml(texts[k]);
+    if (existing) {
+      const before = memory[k]?.before ?? { title: existing.title, body: existing.body, published: existing.published };
+      await mutate(c, `mutation($id: ID!, $p: PageUpdateInput!) { pageUpdate(id: $id, page: $p) { page { id } userErrors { message } } }`, { id: existing.id, p: { title: existing.title, body, isPublished: true } }, "pageUpdate");
+      memory[k] = { id: existing.id, before: memory[k] ? memory[k].before : before };
+    } else {
+      const id = await mutate(c, `mutation($p: PageCreateInput!) { pageCreate(page: $p) { page { id } userErrors { message } } }`, { p: { title: TITLES[k], handle: k, body, isPublished: true } }, "pageCreate");
+      memory[k] = { id: id ?? "", before: null };
+    }
+  }
+  await writeMemory(c, appId, memory);
+  const back = await readPages(c);
+  return { done: [...wanted], verified: wanted.every((k) => back[k]?.published === true && plainLength(textOf(back[k].body)) >= MIN_CHARS) };
+}
+async function undoPages(c) {
+  const { appId, memory } = await readMemory(c);
+  const restored = [];
+  for (const k of PAGE_KINDS) {
+    const m = memory[k];
+    if (!m) continue;
+    if (m.before === null) await mutate(c, `mutation($id: ID!) { pageDelete(id: $id) { deletedPageId userErrors { message } } }`, { id: m.id }, "pageDelete");
+    else await mutate(c, `mutation($id: ID!, $p: PageUpdateInput!) { pageUpdate(id: $id, page: $p) { page { id } userErrors { message } } }`, { id: m.id, p: { title: m.before.title, body: m.before.body, isPublished: m.before.published } }, "pageUpdate");
+    delete memory[k];
+    restored.push(k);
+  }
+  await writeMemory(c, appId, memory);
+  return { restored };
 }
 
 // src/shopify-tags.ts
@@ -26185,6 +26295,43 @@ async function handleSite(req, deps = {}) {
         const embed = live ? await embedStateOf(admin, live.id, TAGS_HANDLE).catch(() => "unknown") : "unknown";
         return { status: 200, body: { saved: tags !== null, tags, want, verified, removed, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId, TAGS_HANDLE) } };
       } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
+        throw err;
+      }
+    }
+    if (req.action === "shopify_pages" || req.action === "shopify_pages_publish" || req.action === "shopify_pages_undo") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.");
+      const admin = { ...access, fetch: deps.shopifyFetch };
+      const scan = await store.latestScan(site.id);
+      if (!scan) return fail(404, "not_found", "This page does not exist.");
+      try {
+        const sent = typeof req.pages === "object" && req.pages !== null ? req.pages : {};
+        let done = [];
+        let verified = null;
+        let restored = [];
+        if (req.action === "shopify_pages_publish") {
+          const texts = {};
+          for (const k of PAGE_KINDS) if (typeof sent[k] === "string") texts[k] = sent[k].slice(0, 2e4);
+          if (!Object.values(texts).some((t) => t && t.trim())) return fail(400, "bad_request", "Write the text of at least one page first.");
+          const r2 = await publishPages(admin, texts);
+          done = r2.done;
+          verified = r2.verified;
+        } else if (req.action === "shopify_pages_undo") {
+          restored = (await undoPages(admin)).restored;
+        }
+        const now2 = await readPages(admin);
+        const { memory } = await readMemory(admin);
+        const r = scan.result;
+        const made = packagesFor(site.platform || r.platform || r.platform_guess || "", r.fix_drafts, r.fixes, r.llms_draft);
+        const pk = made["organization_completeness"] ?? made["jsonld_organization"];
+        const ld = pk && pk.ready ? pk.package.jsonld : void 0;
+        const drafts = draftPages({ name: String(ld?.["name"] ?? site.name ?? site.host), description: typeof ld?.["description"] === "string" ? ld["description"] : void 0, contact: await store.getContact(site.id) });
+        const pages = Object.fromEntries(PAGE_KINDS.map((k) => [k, { exists: now2[k] !== null, published: now2[k]?.published === true, chars: now2[k] ? plainLength(textOf(now2[k].body)) : 0, text: now2[k] ? textOf(now2[k].body) : "", made_by_airtime: memory[k] !== void 0 }]));
+        return { status: 200, body: { pages, drafts, done, verified, restored, shop: access.shop } };
+      } catch (err) {
+        if (err instanceof PageError) return fail(400, err.code, err.message);
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message);
         throw err;
       }

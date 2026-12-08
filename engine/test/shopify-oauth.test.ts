@@ -37,7 +37,7 @@ describe("the address Shopify is sent to", () => {
   it("asks for the theme permissions and names where to come back", () => {
     const u = new URL(authorizeUrl({ shop: "a.myshopify.com", clientId: "id", redirectUri: "https://airtime.example/api/shopify", state: "S" }))
     expect(u.origin + u.pathname).toBe("https://a.myshopify.com/admin/oauth/authorize")
-    expect(u.searchParams.get("scope")).toBe("read_themes,write_themes")
+    expect(u.searchParams.get("scope")).toBe("read_themes,write_themes,read_content,write_content")
     expect(u.searchParams.get("redirect_uri")).toBe("https://airtime.example/api/shopify")
     expect(u.searchParams.get("state")).toBe("S")
     expect(u.searchParams.get("client_id")).toBe("id")
