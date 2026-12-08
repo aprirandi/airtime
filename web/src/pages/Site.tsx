@@ -238,7 +238,7 @@ function SiteFix({ fix, meta, view, busy, onChoose }: { fix: Fix; meta: FixMeta;
 }
 
 /** Under the store's name, when the store is behind its storefront password: the field for it, and where a refusal is said. Nothing when the store is open. */
-function StorefrontInline({ view, busy, notice, onSet, onClear }: { view: SiteView; busy: boolean; notice: string; onSet: (password: string) => void; onClear: () => void }) {
+function StorefrontInline({ view, busy, notice, detail, onSet, onClear }: { view: SiteView; busy: boolean; notice: string; detail: string; onSet: (password: string) => void; onClear: () => void }) {
   const { t } = useI18n()
   const [password, setPassword] = useState("")
   const sf = view.storefront
@@ -281,6 +281,7 @@ function StorefrontInline({ view, busy, notice, onSet, onClear }: { view: SiteVi
         </>
       )}
       {notice && <p className="text-destructive text-xs">{t(`storefront.notice.${notice}`)}</p>}
+      {notice === "password_wrong" && detail && <p className="text-muted-foreground text-xs">{t("storefront.detail", { d: detail })}</p>}
     </div>
   )
 }
@@ -367,6 +368,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const [ask, setAsk] = useState<AskState>({ kind: "idle" })
   const triedAsk = useRef(false)
   const [notice, setNotice] = useState("")
+  const [noticeDetail, setNoticeDetail] = useState("")
   const [shopifyOpen, setShopifyOpen] = useState(false)
   // what Shopify answered when the owner came back from connecting, shown once
   const [flash] = useState(() => {
@@ -397,14 +399,19 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
     async (job: () => Promise<SiteView>): Promise<SiteView | undefined> => {
       setBusy(true)
       setNotice("")
+      setNoticeDetail("")
       try {
         const view = await job()
         setState({ kind: "ready", view })
         return view
       } catch (err) {
         // a password that was refused or has changed is said on the page, which stays where it is
-        if (err instanceof ScanFailure && SOFT.includes(err.code)) setNotice(err.code)
-        else fail(err)
+        if (err instanceof ScanFailure && SOFT.includes(err.code)) {
+          setNotice(err.code)
+          // what the store answered, by status and cookie names only: it helps to see why a password that is right was refused
+          const d = (err.body as { detail?: unknown } | undefined)?.detail
+          setNoticeDetail(typeof d === "string" ? d : "")
+        } else fail(err)
         return undefined
       } finally {
         setBusy(false)
@@ -519,7 +526,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{view.site.host}</h1>
             <p className="text-muted-foreground text-sm">{t("site.checked", { d: fmtDate(audit.scanned_at.slice(0, 10)) })}{view.site.platform_used ? ` · ${PLATFORM_NAME[view.site.platform_used] ?? view.site.platform_used}${view.site.platform ? "" : t("site.detected")}` : ""}</p>
-            <StorefrontInline view={view} busy={busy} notice={notice} onSet={(pw) => void act(() => passwordSet(token, pw))} onClear={() => void act(() => passwordClear(token))} />
+            <StorefrontInline view={view} busy={busy} notice={notice} detail={noticeDetail} onSet={(pw) => void act(() => passwordSet(token, pw))} onClear={() => void act(() => passwordClear(token))} />
             <p className="text-muted-foreground mt-1 text-xs">{t("site.linkShort")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

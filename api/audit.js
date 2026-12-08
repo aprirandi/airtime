@@ -23325,6 +23325,13 @@ var header = (jar) => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
 function withStorefrontCookie(fetch, host, value) {
   return (url, options = {}) => fetch(url, { ...options, cookie: { host, value } });
 }
+var where = (url) => {
+  try {
+    return new URL(url).pathname || "/";
+  } catch {
+    return "?";
+  }
+};
 async function storefrontLogin(fetch, base, password) {
   const host = new URL(base).host;
   const page = await fetch(`${base}/password`);
@@ -23351,11 +23358,11 @@ async function post(fetch, host, base, page, password) {
   });
   if (posted.error || posted.status === 0) return { ok: false, reason: "unreachable" };
   const given = cookiePairs(posted.header("set-cookie"));
-  if (!given.some(([k]) => k === "storefront_digest")) return { ok: false, reason: "wrong" };
   for (const [k, v] of given) jar.set(k, v);
   const cookie = header(jar);
   const check = await withStorefrontCookie(fetch, host, cookie)(`${base}/`);
-  if (check.error || isPasswordPage(check.text)) return { ok: false, reason: "wrong" };
+  const detail = `post ${posted.status}${posted.header("location") ? ` to ${where(posted.header("location"))}` : ""}; cookies set: ${given.map(([k]) => k).join(", ") || "none"}; front door after: ${check.error ? "no answer" : `${check.status} at ${where(check.finalUrl || check.url)}, ${isPasswordPage(check.text) ? "the password page" : "the store"}`}`;
+  if (check.error || isPasswordPage(check.text)) return { ok: false, reason: "wrong", detail };
   return { ok: true, cookie };
 }
 
@@ -24271,6 +24278,11 @@ async function handleAudit(req, deps = {}) {
   return { status: 200, body: { ...result, cached: false } };
 }
 var PasswordWrong = class extends Error {
+  constructor(detail = "") {
+    super("password");
+    this.detail = detail;
+  }
+  detail;
 };
 async function scanAddress(parsed, platform, deps = {}, options = {}) {
   const fetcher = deps.fetcher ?? httpFetcher({ timeoutMs: 1e4 });
@@ -24285,7 +24297,7 @@ async function scanAddress(parsed, platform, deps = {}, options = {}) {
         if (login.ok) {
           use = withStorefrontCookie(fetcher, parsed.host, login.cookie);
           password = "used";
-        } else if (login.reason === "wrong") throw new PasswordWrong();
+        } else if (login.reason === "wrong") throw new PasswordWrong(login.detail);
         else if (login.reason === "not_protected") password = "unused";
         else throw new ScanError(`could not reach ${parsed.host}: no answer`);
       }
@@ -24299,7 +24311,10 @@ async function scanAddress(parsed, platform, deps = {}, options = {}) {
     ]);
     return { ok: true, result, password };
   } catch (err) {
-    if (err instanceof PasswordWrong) return { ok: false, response: fail(400, "password_wrong", "The store did not accept that password.") };
+    if (err instanceof PasswordWrong) {
+      const res = fail(400, "password_wrong", "The store did not accept that password.");
+      return { ok: false, response: { ...res, body: { ...res.body, detail: err.detail } } };
+    }
     if (err instanceof ScanError) return { ok: false, response: fail(422, "unreachable", `We could not open ${parsed.host}: ${err.message.replace(/^could not reach \S+: ?/, "")}`) };
     if (err.message === "deadline") return { ok: false, response: fail(504, "timeout", "The website took too long to answer.") };
     return { ok: false, response: fail(500, "failed", "Something went wrong while checking the website.") };
