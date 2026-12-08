@@ -69,6 +69,9 @@ export interface PagesState { pages: Record<"about" | "contact", PageRow>; draft
 export const shopifyPages = (token: string) => call<PagesState>({ action: "shopify_pages", token })
 export const shopifyPublishPages = (token: string, pages: Record<string, string>) => call<PagesState>({ action: "shopify_pages_publish", token, pages })
 export const shopifyUndoPages = (token: string) => call<PagesState>({ action: "shopify_pages_undo", token })
+export interface Probe { theme: string; allowed: boolean; step: string; code?: string; message?: string }
+/** Writes and deletes one harmless file on a theme that is not live, to see whether Shopify lets Airtime edit theme code. */
+export const shopifyProbe = (token: string) => call<Probe>({ action: "shopify_probe", token })
 export const contactSet = (token: string, contact: Record<string, string>) => call({ action: "contact_set", token, contact })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })

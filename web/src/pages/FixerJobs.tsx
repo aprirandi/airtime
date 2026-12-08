@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { contactSet, shopifyCard, shopifyPublishCard, shopifyPages, shopifyPublishPages, shopifyPublishTags, shopifyTags, shopifyUndoPages, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type PagesState, type TagsState } from "@/lib/site"
+import { contactSet, shopifyCard, shopifyPublishCard, shopifyPages, shopifyProbe, shopifyPublishPages, shopifyPublishTags, shopifyTags, shopifyUndoPages, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type PagesState, type Probe, type TagsState } from "@/lib/site"
 import type { SiteView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -40,6 +40,7 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
   const [pg, setPg] = useState<PagesState | null>(null)
   const [pgNeeds, setPgNeeds] = useState(false)
   const [texts, setTexts] = useState<{ about: string; contact: string }>({ about: "", contact: "" })
+  const [probe, setProbe] = useState<Probe | null>(null)
   const [working, setWorking] = useState("")
   const [error, setError] = useState("")
   const c0 = view.contact
@@ -98,6 +99,7 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
     setPg(r)
     setTexts({ about: r.pages.about.text || r.drafts.about, contact: r.pages.contact.text || r.drafts.contact })
   })
+  const runProbe = () => run("probe", async () => setProbe(await shopifyProbe(token)))
   const undo = () => run("undo", async () => setCard(await shopifyUnpublishCard(token)))
 
   let cardStatus: Status
@@ -283,6 +285,22 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
               <p className="text-muted-foreground text-xs">{t("jobs.other")}</p>
             </div>
           ))}
+          {connected && (
+            <div className="space-y-2 p-4">
+              <div className="font-medium">{t("jobs.probe.title")}</div>
+              <p className="text-muted-foreground text-xs">{t("jobs.probe.sub")}</p>
+              <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void runProbe()}>
+                {working === "probe" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                {t("jobs.probe.run")}
+              </Button>
+              {probe && (
+                <p className="text-xs" role="status">
+                  {probe.allowed ? t("jobs.probe.yes", { theme: probe.theme }) : t("jobs.probe.no", { theme: probe.theme })}
+                  {probe.message ? ` ${probe.message}` : ""}
+                </p>
+              )}
+            </div>
+          )}
           {held > 0 && (
             <div className="text-muted-foreground p-4 text-xs">{t("jobs.held", { n: String(held) })}</div>
           )}
