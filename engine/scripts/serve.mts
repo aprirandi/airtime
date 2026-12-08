@@ -84,13 +84,22 @@ const shopifyConfig: ShopifyConfig = {
   clientId: "local-id", clientSecret: "local-secret", redirectUri: `http://localhost:${port}/api/shopify`, encryptionKey: randomBytes(32).toString("base64"),
   fetch: async () => ({ ok: true, status: 200, json: async () => ({ access_token: "shpat_local", refresh_token: "shprt_local", expires_in: 3600, refresh_token_expires_in: 7776000, scope: "read_themes,write_themes" }) }),
 }
-// the store's Admin API: one live theme and one copy, a plain layout, no robots template
-const layout = "<!doctype html><html><head><title>Shop</title></head><body>{{ content_for_layout }}</body></html>"
+// the store's Admin API: one live theme and one copy, a plain layout, no robots template; written files are kept, so they can be read back
+const themeFiles: Record<string, Record<string, string>> = {
+  "gid://shopify/OnlineStoreTheme/1": { "layout/theme.liquid": "<!doctype html><html><head><title>Shop</title></head><body></body></html>" },
+  "gid://shopify/OnlineStoreTheme/2": { "layout/theme.liquid": "<!doctype html><html><head><title>Shop</title></head><body></body></html>" },
+}
 const shopifyAdmin = async (_url: string, init?: { body?: unknown }) => {
   const b = JSON.parse(String(init?.body))
-  const json = /themes\(first/.test(b.query)
-    ? { data: { themes: { nodes: [{ id: "gid://shopify/OnlineStoreTheme/1", name: "Dawn", role: "MAIN", updatedAt: "2026-01-01T00:00:00Z" }, { id: "gid://shopify/OnlineStoreTheme/2", name: "Dawn copy", role: "UNPUBLISHED", updatedAt: "2026-12-07T00:00:00Z" }] } } }
-    : { data: { theme: { files: { nodes: (b.variables.names as string[]).filter((n) => n === "layout/theme.liquid").map((n) => ({ filename: n, checksumMd5: "abc", size: String(layout.length), body: { content: layout } })) } } } }
+  let json: unknown
+  if (/themes\(first/.test(b.query)) json = { data: { themes: { nodes: [{ id: "gid://shopify/OnlineStoreTheme/1", name: "Dawn", role: "MAIN", updatedAt: "2026-01-01T00:00:00Z" }, { id: "gid://shopify/OnlineStoreTheme/2", name: "Dawn copy", role: "UNPUBLISHED", updatedAt: "2026-12-07T00:00:00Z" }] } } }
+  else if (/themeFilesUpsert/.test(b.query)) {
+    for (const f of b.variables.files) themeFiles[b.variables.id]![f.filename] = f.body.value
+    json = { data: { themeFilesUpsert: { userErrors: [] } } }
+  } else {
+    const t = themeFiles[b.variables.id] ?? {}
+    json = { data: { theme: { files: { nodes: (b.variables.names as string[]).filter((n) => n in t).map((n) => ({ filename: n, checksumMd5: "abc", size: String(t[n]!.length), body: { content: t[n] } })) } } } }
+  }
   return { ok: true, status: 200, json: async () => json }
 }
 const siteApi = makeSiteHandler({ store: sharedStore, shopifyFetch: shopifyAdmin as never, shopify: shopifyConfig, secretKey: randomBytes(32).toString("base64"), asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
