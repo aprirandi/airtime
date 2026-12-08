@@ -289,7 +289,7 @@ function StorefrontInline({ view, busy, running, notice, detail, onSet, onClear 
 /** Connecting the store, so that the Fixer can later put its files in the theme for the owner. Nothing is changed by connecting. */
 function ShopifyCard({ view, token, busy, onDisconnect, onClose }: { view: SiteView; token: string; busy: boolean; onDisconnect: () => void; onClose: () => void }) {
   const { t } = useI18n()
-  const [shop, setShop] = useState("")
+  const [shop, setShop] = useState(view.shopify?.suggested ?? "")
   const [working, setWorking] = useState(false)
   const [error, setError] = useState("")
   const connected = view.shopify?.connected
@@ -372,6 +372,8 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const [notice, setNotice] = useState("")
   const [noticeDetail, setNoticeDetail] = useState("")
   const [shopifyOpen, setShopifyOpen] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const [connectError, setConnectError] = useState("")
   // what Shopify answered when the owner came back from connecting, shown once
   const [flash] = useState(() => {
     try {
@@ -452,6 +454,23 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
     }
   }, [state, startAsk])
 
+  // The store is already known from the address that was typed at the start: one press goes straight to Shopify's approval page.
+  const connectNow = async () => {
+    setConnecting(true)
+    setConnectError("")
+    try {
+      try {
+        sessionStorage.setItem(PENDING_KEY, token)
+      } catch {
+        /* without it the owner opens their page again from their own link */
+      }
+      window.location.assign((await shopifyConnect(token)).url)
+    } catch (err) {
+      setConnecting(false)
+      setConnectError(err instanceof ScanFailure && err.code === "bad_shop" ? "badShop" : "failed")
+      setShopifyOpen(true)
+    }
+  }
   const recheck = async () => {
     const view = await act(() => rescanSite(token), "recheck")
     const a = view?.asker
@@ -530,6 +549,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{view.site.host}</h1>
             <p className="text-muted-foreground text-sm">{t("site.checked", { d: fmtDate(audit.scanned_at.slice(0, 10)) })}{view.site.platform_used ? ` · ${PLATFORM_NAME[view.site.platform_used] ?? view.site.platform_used}${view.site.platform ? "" : t("site.detected")}` : ""}</p>
+            {connectError && !shopifyOpen && <p className="text-destructive mt-1 text-xs">{t(`shopify.${connectError}`)}</p>}
             <StorefrontInline view={view} busy={busy} running={working === "password"} notice={notice} detail={noticeDetail} onSet={(pw) => void act(() => passwordSet(token, pw), "password")} onClear={() => void act(() => passwordClear(token), "password")} />
             <p className="text-muted-foreground mt-1 text-xs">{t("site.linkShort")}</p>
           </div>
@@ -540,8 +560,8 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
                   <Check className="size-4" aria-hidden="true" /> {t("shopify.badge")}
                 </Button>
               ) : (
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setShopifyOpen((o) => !o)}>
-                  <Store className="size-4" aria-hidden="true" /> {t("shopify.connect")}
+                <Button size="sm" variant="outline" className="gap-1.5" disabled={connecting} onClick={() => (view.shopify?.suggested ? void connectNow() : setShopifyOpen((o) => !o))}>
+                  {connecting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Store className="size-4" aria-hidden="true" />} {t("shopify.connect")}
                 </Button>
               ))}
             <Button

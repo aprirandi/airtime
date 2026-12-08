@@ -20720,11 +20720,15 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
       return rows[0] ?? null;
     },
     async firstScan(siteId) {
-      const rows = await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label,gaps:result->gaps&order=scanned_at.asc&limit=1`);
-      return rows[0] ?? null;
+      const pick = "select=scanned_at,score,label,gaps:result->gaps&order=scanned_at.asc&limit=1";
+      const real = await call(`scans?site_id=eq.${eq(siteId)}&or=(result->>password_protected.is.null,result->>password_protected.neq.true)&${pick}`);
+      if (real[0]) return real[0];
+      const any = await call(`scans?site_id=eq.${eq(siteId)}&${pick}`);
+      return any[0] ?? null;
     },
     async history(siteId) {
-      return await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label&order=scanned_at.asc&limit=60`);
+      const rows = await call(`scans?site_id=eq.${eq(siteId)}&select=scanned_at,score,label,protected:result->password_protected&order=scanned_at.asc&limit=60`);
+      return rows.map((r) => ({ ...r, protected: r.protected === true }));
     },
     async setFixState(siteId, checkId, state) {
       await call("fix_states?on_conflict=site_id,check_id", {

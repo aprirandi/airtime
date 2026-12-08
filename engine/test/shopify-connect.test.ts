@@ -102,7 +102,7 @@ describe("on the page", () => {
 
   it("offers the connection only when it is switched on, and gives a link for a valid address", async () => {
     const off = await setup(null)
-    expect((off.made.body as { shopify: unknown }).shopify).toEqual({ enabled: false, connected: null })
+    expect((off.made.body as { shopify: unknown }).shopify).toEqual({ enabled: false, connected: null, suggested: "" })
     expect((await call(off.deps, { action: "shopify_connect", shop: "a" })).status).toBe(503)
     const on = await setup(config(answers(grant)))
     expect((on.made.body as { shopify: { enabled: boolean } }).shopify.enabled).toBe(true)
@@ -110,6 +110,32 @@ describe("on the page", () => {
     expect(r.status).toBe(200)
     expect(new URL(r.body["url"] as string).host).toBe("a.myshopify.com")
     expect((await call(on.deps, { action: "shopify_connect", shop: "nope.com" })).status).toBe(400)
+  })
+
+  it("needs no typing when the page's own store is known: the page that was asked for says which store it is", async () => {
+    const onShopify: Fetcher = async (url) => {
+      const home = new URL(url).pathname === "/"
+      return home
+        ? new Response(url, { status: 200, finalUrl: url, headers: { "content-type": "text/html" }, body: new TextEncoder().encode('<html><head><title>Shop</title><script>var Shopify = Shopify || {}; Shopify.shop = "my-test-shop.myshopify.com";</script></head><body><h1>Shop</h1></body></html>'), chain: [], error: "" })
+        : new Response(url, { status: 404, finalUrl: url })
+    }
+    const store = memoryStore()
+    const deps: SiteDeps = { store, fetcher: onShopify, createLimiter: new MemoryLimiter(100), rescanLimiter: new MemoryLimiter(100), token: () => TOKEN, shopify: config(answers(grant)) }
+    const made = await handleSite({ client: "1.1.1.1", action: "create", url: "shop-on-own-domain.com", platform: "shopify" } as never, deps)
+    expect((made.body as { shopify: { suggested: string } }).shopify.suggested).toBe("my-test-shop.myshopify.com")
+    // no address typed: the link goes to that store
+    const r = await call(deps, { action: "shopify_connect" })
+    expect(r.status).toBe(200)
+    expect(new URL(r.body["url"] as string).host).toBe("my-test-shop.myshopify.com")
+    // an address typed still wins
+    expect(new URL((await call(deps, { action: "shopify_connect", shop: "other-shop" })).body["url"] as string).host).toBe("other-shop.myshopify.com")
+  })
+
+  it("says an address is needed when the page does not tell which store it is", async () => {
+    const { deps } = await setup(config(answers(grant)))
+    const r = await call(deps, { action: "shopify_connect" })
+    expect(r.status).toBe(400)
+    expect(r.body["error"]).toBe("bad_shop")
   })
 
   it("shows the connected store and never its tokens, and forgets it on request", async () => {

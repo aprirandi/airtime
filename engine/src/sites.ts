@@ -454,7 +454,8 @@ async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on:
     done: (first?.gaps ?? []).filter((id) => passing.has(id)),
     guides,
     // the Shopify store connected to this page, if any: never its tokens
-    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection) },
+    // `suggested` is the store's own address, known from the page that was asked for: connecting needs no typing when it is there
+    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: (scan.result as { shopify_domain?: string }).shopify_domain || "" },
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean((scan.result as { password_protected?: boolean }).password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
@@ -568,7 +569,10 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
     }
     if (req.action === "shopify_connect") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
-      const started = connectStart(deps.shopify, site.id, req.shop)
+      // without an address typed, the page's own store is used
+      const last = await store.latestScan(site.id)
+      const suggested = (last?.result as { shopify_domain?: string } | undefined)?.shopify_domain || ""
+      const started = connectStart(deps.shopify, site.id, req.shop === undefined || req.shop === "" ? suggested : req.shop)
       if (!started.ok) return fail(400, started.error, started.message)
       return { status: 200, body: { url: started.url } }
     }
