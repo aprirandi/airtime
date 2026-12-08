@@ -12,6 +12,8 @@ import { Response, type Fetcher } from "../src/http"
 import { makeHandler } from "../src/node"
 import { makeSiteHandler } from "../src/node-site"
 import { memoryStore } from "../src/sites"
+import { handleShopifyCallback, type ShopifyConfig } from "../src/shopify-connect"
+import { randomBytes } from "node:crypto"
 
 const bodies = replay.bodies as Record<string, string>
 const maps = replay.scenarios.map((s) => new Map(s.calls.map((c) => [`${c.url}|${c.accept}|${c.ua}`, c])))
@@ -56,17 +58,29 @@ const assistant = {
     return JSON.stringify({ answers: Array.from({ length: n }, (_, i) => ({ n: i + 1, stores: [{ name: "Kikki K", quote: "pick Kikki K or Milligram" }] })) })
   },
 }
-const siteApi = makeSiteHandler({ store: memoryStore(), asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
+// A stand-in for connecting a Shopify store: Shopify itself is answered by the browser test (it signs the callback), and the token exchange here
+const port = Number(process.argv[2] ?? 8790)
+const sharedStore = memoryStore()
+const shopifyConfig: ShopifyConfig = {
+  clientId: "local-id", clientSecret: "local-secret", redirectUri: `http://localhost:${port}/api/shopify`, encryptionKey: randomBytes(32).toString("base64"),
+  fetch: async () => ({ ok: true, status: 200, json: async () => ({ access_token: "shpat_local", refresh_token: "shprt_local", expires_in: 3600, refresh_token_expires_in: 7776000, scope: "read_themes,write_themes" }) }),
+}
+const siteApi = makeSiteHandler({ store: sharedStore, shopify: shopifyConfig, asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
 const root = join(import.meta.dirname, "..", "..", "web", "dist")
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" }
 
 createServer((req, res) => {
   const path = (req.url ?? "/").split("?")[0] as string
   if (path.startsWith("/api/audit")) return void api(req, res)
+  if (path.startsWith("/api/shopify")) {
+    const q: Record<string, string> = {}
+    for (const [k, v] of new URL(req.url ?? "/", "http://x").searchParams) q[k] = v
+    return void handleShopifyCallback(q, shopifyConfig, sharedStore).then((r) => res.writeHead(302, { location: r.location }).end())
+  }
   if (path.startsWith("/api/site")) return void siteApi(req, res)
   let file = normalize(join(root, path === "/id" ? "/id/index.html" : path))
   if (!file.startsWith(root)) return void res.writeHead(403).end()
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html")
   if (!existsSync(file)) return void res.writeHead(404).end("not found")
   res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file))
-}).listen(Number(process.argv[2] ?? 8790), () => console.log(`http://localhost:${process.argv[2] ?? 8790}`))
+}).listen(port, () => console.log(`http://localhost:${port}`))

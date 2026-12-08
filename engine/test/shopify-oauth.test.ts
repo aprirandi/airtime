@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto"
 import { describe, expect, it } from "vitest"
-import { authorizeUrl, callbackHmacValid, decryptToken, encryptToken, exchangeCode, makeState, normalizeShop, readState, ShopifyAuthError, type FetchJson } from "../src/shopify-oauth"
+import { authorizeUrl, callbackHmacValid, decryptToken, encryptToken, exchangeCode, makeState, normalizeShop, readState, refreshTokens, ShopifyAuthError, type FetchJson } from "../src/shopify-oauth"
 
 describe("the store's address", () => {
   it("accepts a myshopify.com address, however it is typed", () => {
@@ -63,29 +63,49 @@ describe("the callback's signature", () => {
 })
 
 describe("trading the code for a token", () => {
+  const good = { access_token: "tok", refresh_token: "rt", expires_in: 3600, refresh_token_expires_in: 7776000, scope: "read_themes,write_themes" }
   const reply = (body: unknown, ok = true, status = 200): FetchJson => async () => ({ ok, status, json: async () => body })
-  const a = { shop: "a.myshopify.com", clientId: "id", clientSecret: "sec", code: "c" }
-  it("sends the code and the app's credentials to the store's own address", async () => {
-    let seen: { url: string; body: string } | undefined
-    const f: FetchJson = async (url, init) => ((seen = { url, body: init.body }), { ok: true, status: 200, json: async () => ({ access_token: "tok", scope: "read_themes,write_themes" }) })
-    expect(await exchangeCode({ ...a, fetch: f })).toEqual({ token: "tok", scopes: ["read_themes", "write_themes"] })
+  const a = { shop: "a.myshopify.com", clientId: "id", clientSecret: "sec", code: "c", now: Date.UTC(2026, 11, 8) }
+  it("asks for an expiring token, sending the code and the app's credentials to the store's own address", async () => {
+    let seen: { url: string; body: string; type: string } | undefined
+    const f: FetchJson = async (url, init) => ((seen = { url, body: init.body, type: init.headers["content-type"]! }), { ok: true, status: 200, json: async () => good })
+    const set = await exchangeCode({ ...a, fetch: f })
     expect(seen!.url).toBe("https://a.myshopify.com/admin/oauth/access_token")
-    expect(JSON.parse(seen!.body)).toEqual({ client_id: "id", client_secret: "sec", code: "c" })
+    expect(seen!.type).toBe("application/x-www-form-urlencoded")
+    expect(Object.fromEntries(new URLSearchParams(seen!.body))).toEqual({ client_id: "id", client_secret: "sec", code: "c", expiring: "1" })
+    expect(set).toEqual({ token: "tok", refreshToken: "rt", scopes: ["read_themes", "write_themes"], expiresAt: "2026-12-08T01:00:00.000Z", refreshExpiresAt: "2027-03-08T00:00:00.000Z" })
   })
   it("accepts write_themes alone, which includes reading", async () => {
-    expect((await exchangeCode({ ...a, fetch: reply({ access_token: "t", scope: "write_themes" }) })).scopes).toEqual(["write_themes"])
+    expect((await exchangeCode({ ...a, fetch: reply({ ...good, scope: "write_themes" }) })).scopes).toEqual(["write_themes"])
   })
   it("refuses a token without the theme permission, with no token in the error", async () => {
-    const err = await exchangeCode({ ...a, fetch: reply({ access_token: "SECRET-TOKEN", scope: "read_products" }) }).catch((e) => e)
+    const err = await exchangeCode({ ...a, fetch: reply({ ...good, access_token: "SECRET-TOKEN", scope: "read_products" }) }).catch((e) => e)
     expect(err).toBeInstanceOf(ShopifyAuthError)
     expect(err.code).toBe("missing_scope")
     expect(err.message).not.toContain("SECRET-TOKEN")
   })
-  it("says so when Shopify refuses, answers with nothing usable, or cannot be reached", async () => {
+  it("says so when Shopify refuses, answers with nothing usable, gives a token that never expires, or cannot be reached", async () => {
     expect((await exchangeCode({ ...a, fetch: reply({}, false, 400) }).catch((e) => e)).code).toBe("exchange_failed")
     expect((await exchangeCode({ ...a, fetch: reply({ scope: "write_themes" }) }).catch((e) => e)).code).toBe("exchange_failed")
+    expect((await exchangeCode({ ...a, fetch: reply({ access_token: "t", scope: "write_themes" }) }).catch((e) => e)).code).toBe("exchange_failed")
     const down: FetchJson = async () => { throw new TypeError("fetch failed") }
     expect((await exchangeCode({ ...a, fetch: down }).catch((e) => e)).code).toBe("exchange_failed")
+  })
+})
+
+describe("refreshing the token", () => {
+  const a = { shop: "a.myshopify.com", clientId: "id", clientSecret: "sec", refreshToken: "old-rt", now: Date.UTC(2026, 11, 8) }
+  it("sends the refresh token and returns a new pair to store in place of the old", async () => {
+    let body = ""
+    const f: FetchJson = async (_u, init) => ((body = init.body), { ok: true, status: 200, json: async () => ({ access_token: "new", refresh_token: "new-rt", expires_in: 3600, refresh_token_expires_in: 7776000, scope: "write_themes" }) })
+    const set = await refreshTokens({ ...a, fetch: f })
+    expect(Object.fromEntries(new URLSearchParams(body))).toEqual({ client_id: "id", client_secret: "sec", grant_type: "refresh_token", refresh_token: "old-rt" })
+    expect(set.token).toBe("new")
+    expect(set.refreshToken).toBe("new-rt")
+  })
+  it("says so when the refresh token is no longer good", async () => {
+    const err = await refreshTokens({ ...a, fetch: async () => ({ ok: false, status: 400, json: async () => ({}) }) }).catch((e) => e)
+    expect(err.code).toBe("exchange_failed")
   })
 })
 
