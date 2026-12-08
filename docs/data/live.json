@@ -5,7 +5,7 @@
  "run_date": "2026-12-08",
  "run_id": 127,
  "started_at": "2026-12-08T06:45:06+00:00",
- "updated_at": "2026-12-08T06:45:18+00:00",
+ "updated_at": "2026-12-08T06:57:30+00:00",
  "steps": [
   {
    "step": 1,
@@ -72,9 +72,15 @@
   }
  ],
  "current": "ask_questions",
- "progress": null,
- "last_event": "Asking Gemini.",
- "last_event_id": "Bertanya ke Gemini.",
+ "progress": {
+  "done": 1,
+  "total": 12,
+  "unit": "questions asked",
+  "ok": 1,
+  "no_answer": 0
+ },
+ "last_event": "Asked \"Best stationery shops in Melbourne\" (try 1): answered.",
+ "last_event_id": "Bertanya \"Best stationery shops in Melbourne\" (percobaan 1): dijawab.",
  "agents": [
   "asker",
   "analyst"
