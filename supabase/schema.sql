@@ -113,6 +113,20 @@ create table if not exists shopify_backups (
   primary key (site_id, theme_id, filename)
 );
 
+-- Contact details and address the owner gives for the business card (published to AI assistants).
+create table if not exists business_contacts (
+  site_id   uuid primary key references sites(id) on delete cascade,
+  phone     text not null default '',
+  email     text not null default '',
+  street    text not null default '',
+  locality  text not null default '',
+  region    text not null default '',
+  postcode  text not null default '',
+  country   text not null default '',
+  saved_at  timestamptz not null default now()
+);
+
+alter table business_contacts enable row level security;
 alter table shopify_connections enable row level security;
 alter table shopify_backups enable row level security;
 alter table storefront_passwords enable row level security;

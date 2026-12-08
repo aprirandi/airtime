@@ -9,11 +9,12 @@ import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
 import { useI18n, type T } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { getSite, passwordClear, passwordSet, rescanSite, runAsk, setFix, shopifyApply, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyPublishCard, shopifyThemes, type Published, type ThemesAnswer } from "@/lib/site"
+import { getSite, passwordClear, passwordSet, rescanSite, runAsk, setFix, shopifyApply, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyThemes, type ThemesAnswer } from "@/lib/site"
 import type { BusinessCardPackage, Fix, FixChoice, Guide, SiteView } from "@/lib/types"
 import { FixList, mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
 import { FixCard } from "@/pages/Overview"
+import { FixerJobs } from "@/pages/FixerJobs"
 import { FLASH_KEY, PENDING_KEY } from "@/pages/ShopifyReturn"
 
 type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "error"; code: string; message: string }
@@ -287,53 +288,6 @@ function StorefrontInline({ view, busy, running, notice, detail, onSet, onClear 
 }
 
 /** Connecting the store, so that the Fixer can later put its files in the theme for the owner. Nothing is changed by connecting. */
-function CardEmbed({ token, view }: { token: string; view: SiteView }) {
-  const { t } = useI18n()
-  const [pub, setPub] = useState<Published | null>(null)
-  const [working, setWorking] = useState(false)
-  const [error, setError] = useState("")
-  const p = view.packages?.["organization_completeness"] ?? view.packages?.["jsonld_organization"]
-  if (!p || !p.ready) return null
-  const go = async () => {
-    setWorking(true)
-    setError("")
-    try {
-      setPub(await shopifyPublishCard(token))
-    } catch (err) {
-      setError(err instanceof ScanFailure && err.code === "reconnect" ? t("themes.reconnect") : t("embed.failed"))
-    }
-    setWorking(false)
-  }
-  return (
-    <div className="border-t pt-3">
-      <div className="font-medium">{t("embed.title")}</div>
-      <p className="text-muted-foreground mt-1 text-xs">{t("embed.note")}</p>
-      <div className="mt-2">
-        <Button size="sm" disabled={working} onClick={() => void go()}>
-          {working ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-          {pub ? t("embed.again") : t("embed.publish")}
-        </Button>
-      </div>
-      {pub ? (
-        <div className="bg-muted/40 mt-3 space-y-2 rounded-md p-3 text-xs" role="status">
-          <div>{pub.published.verified ? t("embed.saved") : t("embed.unverified")}</div>
-          <div>{t(`embed.state.${pub.embed}`)}</div>
-          {pub.embed !== "active" ? (
-            <a className="text-primary underline" href={pub.activate_url} target="_blank" rel="noreferrer">
-              {t("embed.turnon")}
-            </a>
-          ) : null}
-        </div>
-      ) : null}
-      {error ? (
-        <p className="text-destructive mt-2 text-xs" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
 function ThemesPanel({ token, view }: { token: string; view: SiteView }) {
   const { t } = useI18n()
   const [data, setData] = useState<ThemesAnswer | null>(null)
@@ -519,7 +473,6 @@ function ShopifyCard({ view, token, busy, onDisconnect, onClose }: { view: SiteV
               </Button>
             </span>
           </div>
-          <CardEmbed token={token} view={view} />
           <ThemesPanel token={token} view={view} />
           </>
         ) : (
@@ -885,6 +838,8 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
           {shopifyOpen && view.shopify?.enabled && view.site.platform_used === "shopify" && (
             <ShopifyCard view={view} token={token} busy={busy} onDisconnect={() => void act(() => shopifyDisconnect(token))} onClose={() => setShopifyOpen(false)} />
           )}
+
+          {view.shopify?.enabled && view.site.platform_used === "shopify" && <FixerJobs view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} />}
 
           <section className="space-y-3">
             <div>

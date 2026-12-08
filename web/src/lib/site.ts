@@ -52,7 +52,13 @@ export const shopifyApply = (token: string, theme_id: string, what: "business_ca
   call<ThemesAnswer>({ action: "shopify_apply", token, theme_id, what, ...(answers ? { answers } : {}) })
 export interface Published { published: { verified: boolean; bytes: number }; embed: "active" | "off" | "absent" | "unknown"; activate_url: string }
 /** Saves the business card in the app's own storage in the store; no theme file is written. Safe to repeat: it also re-checks whether the embed is on. */
-export const shopifyPublishCard = (token: string) => call<Published>({ action: "shopify_publish_card", token })
+export const shopifyPublishCard = (token: string) => call<Published & CardState>({ action: "shopify_publish_card", token })
+export interface CardState { saved: boolean; has_contact: boolean; published: { verified: boolean; bytes: number } | null; removed: { removed: boolean } | null; embed: "active" | "off" | "absent" | "unknown"; activate_url: string }
+/** Where the business card stands in the store. Read only. */
+export const shopifyCard = (token: string) => call<CardState>({ action: "shopify_card", token })
+/** Takes the card out of the store; the theme is not touched. */
+export const shopifyUnpublishCard = (token: string) => call<CardState>({ action: "shopify_unpublish_card", token })
+export const contactSet = (token: string, contact: Record<string, string>) => call({ action: "contact_set", token, contact })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })
 export type { BusinessProfile }

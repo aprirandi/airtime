@@ -20784,6 +20784,13 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
         prefer: "resolution=ignore-duplicates,return=minimal"
       });
     },
+    async getContact(siteId) {
+      const rows = await call(`business_contacts?site_id=eq.${eq(siteId)}&select=phone,email,street,locality,region,postcode,country&limit=1`);
+      return rows[0] ?? null;
+    },
+    async setContact(siteId, c) {
+      await call("business_contacts?on_conflict=site_id", { method: "POST", body: { site_id: siteId, ...c, saved_at: (/* @__PURE__ */ new Date()).toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" });
+    },
     async getProfile(siteId) {
       const rows = await call(`profiles?site_id=eq.${eq(siteId)}&select=name,aliases,city,country,areas,categories&limit=1`);
       return rows[0] ?? null;

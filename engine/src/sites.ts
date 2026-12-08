@@ -10,8 +10,9 @@ import { shopifyDomainOf } from "./platform"
 import { decryptToken, encryptToken, type FetchJson } from "./shopify-oauth"
 import { AdminError } from "./shopify-admin"
 import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./shopify-themes"
+import { ContactError, validateContact, withContact, type Contact } from "./contact"
 import { applyPlan, planApply } from "./shopify-apply"
-import { activateUrl, embedStateOf, publishCard } from "./shopify-embed"
+import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./shopify-embed"
 import { accessTokenFor, connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
 import { fail, MemoryLimiter, parseAddress, PLATFORMS, scanAddress, type ApiResponse, type Deps, type Limiter } from "./api"
@@ -93,6 +94,8 @@ export interface SiteStore {
   history(siteId: string): Promise<ScanSummary[]>
   setFixState(siteId: string, checkId: string, state: FixState): Promise<void>
   fixStates(siteId: string): Promise<Record<string, FixState>>
+  getContact(siteId: string): Promise<Contact | null>
+  setContact(siteId: string, c: Contact): Promise<void>
   getProfile(siteId: string): Promise<Profile | null>
   setProfile(siteId: string, profile: Profile): Promise<void>
   /** A run is asked a question at a time, each in its own request: it starts, collects answers, then finishes. */
@@ -120,6 +123,7 @@ export function memoryStore(): SiteStore {
   const scans = new Map<string, { scanned_at: string; score: number | null; label: string; result: AuditResult }[]>()
   const states = new Map<string, Record<string, FixState>>()
   const profiles = new Map<string, Profile>()
+  const contacts = new Map<string, Contact>()
   const runs: { id: string; site: string; ran_at: string; status: "running" | "done" | "failed"; questions: string[]; result: AskerResult | null }[] = []
   const answers = new Map<string, Record<number, Answered>>()
   const shopify = new Map<string, ShopifyConnection>()
@@ -183,6 +187,12 @@ export function memoryStore(): SiteStore {
     },
     async fixStates(siteId) {
       return { ...(states.get(siteId) ?? {}) }
+    },
+    async getContact(siteId) {
+      return contacts.get(siteId) ?? null
+    },
+    async setContact(siteId, c) {
+      contacts.set(siteId, c)
     },
     async getProfile(siteId) {
       return profiles.get(siteId) ?? null
@@ -346,6 +356,13 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
         method: "POST", body: rows.map((r) => ({ site_id: siteId, theme_id: themeId, ...r })), prefer: "resolution=ignore-duplicates,return=minimal",
       })
     },
+    async getContact(siteId) {
+      const rows = (await call(`business_contacts?site_id=eq.${eq(siteId)}&select=phone,email,street,locality,region,postcode,country&limit=1`)) as Contact[]
+      return rows[0] ?? null
+    },
+    async setContact(siteId, c) {
+      await call("business_contacts?on_conflict=site_id", { method: "POST", body: { site_id: siteId, ...c, saved_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal" })
+    },
     async getProfile(siteId) {
       const rows = (await call(`profiles?site_id=eq.${eq(siteId)}&select=name,aliases,city,country,areas,categories&limit=1`)) as Profile[]
       return rows[0] ?? null
@@ -420,6 +437,7 @@ export interface SiteRequest {
   i?: unknown
   shop?: unknown
   theme_id?: unknown
+  contact?: unknown
   what?: unknown
   answers?: unknown
   password?: unknown
@@ -489,12 +507,13 @@ async function backUp(store: SiteStore, siteId: string, themeId: string, files: 
 
 /** What the page needs. The raw requests made during the scan and the prepared code are left out of `latest`. */
 async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on: boolean; hours: number; shopify?: boolean; passwords?: boolean } = { on: false, hours: 12 }) {
-  const [first, history, states, profile, askerRun, askerHistory, connection, savedPassword] = await Promise.all([
+  const [first, history, states, profile, askerRun, askerHistory, connection, savedPassword, contact] = await Promise.all([
     store.firstScan(site.id), store.history(site.id), store.fixStates(site.id),
     store.getProfile(site.id), store.latestAskerRun(site.id), store.askerHistory(site.id),
     // a page must open even if the table for connections is not there yet
     store.getShopify(site.id).catch(() => null),
     store.getPassword(site.id).catch(() => null),
+    store.getContact(site.id).catch(() => null),
   ])
   const { fetches: _fetches, fix_drafts: drafts, profile_hint: hint, site_summary: _summary, llms_draft: llms, platform_guess: guess, ...latest } = scan.result as AuditResult & {
     fix_drafts?: Record<string, Record<string, unknown>>
@@ -524,6 +543,7 @@ async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on:
     guides,
     // the Shopify store connected to this page, if any: never its tokens
     // `suggested` is the store's own address, known from the page that was asked for: connecting needs no typing when it is there
+    contact,
     shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection), suggested: knownShop(site.host, scan.result) },
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean((scan.result as { password_protected?: boolean }).password_protected), saved: Boolean(savedPassword) },
@@ -700,25 +720,51 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         throw err
       }
     }
-    if (req.action === "shopify_publish_card") {
+    if (req.action === "contact_set") {
+      let contact: Contact
+      try {
+        contact = validateContact(req.contact)
+      } catch (err) {
+        if (err instanceof ContactError) return fail(400, "bad_contact", err.message)
+        throw err
+      }
+      await store.setContact(site.id, contact)
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      return { status: 200, body: await viewOf(store, site, scan, asking) }
+    }
+    if (req.action === "shopify_card" || req.action === "shopify_publish_card" || req.action === "shopify_unpublish_card") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
       const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
       if (!access) return fail(409, "not_connected", "Connect the Shopify store first.")
       const admin = { ...access, fetch: deps.shopifyFetch }
       const scan = await store.latestScan(site.id)
       if (!scan) return fail(404, "not_found", "This page does not exist.")
-      const r = scan.result as AuditResult & { fix_drafts?: Record<string, Record<string, unknown>>; llms_draft?: string; platform_guess?: string; platform?: string }
-      const platform = site.platform || r.platform || r.platform_guess || ""
-      const all = packagesFor(platform, r.fix_drafts, r.fixes, r.llms_draft)
-      const made = all["organization_completeness"] ?? all["jsonld_organization"]
-      const jsonld = made && made.ready ? made.package.jsonld : undefined
-      if (!jsonld) return fail(409, "nothing_to_apply", "There is nothing to publish for this item.")
       try {
-        const published = await publishCard(admin, jsonld)
+        let jsonld: Record<string, unknown> | null = null
+        let published: { verified: boolean; bytes: number } | null = null
+        let removed: { removed: boolean } | null = null
+        if (req.action === "shopify_publish_card") {
+          const r = scan.result as AuditResult & { fix_drafts?: Record<string, Record<string, unknown>>; llms_draft?: string; platform_guess?: string; platform?: string }
+          const platform = site.platform || r.platform || r.platform_guess || ""
+          const all = packagesFor(platform, r.fix_drafts, r.fixes, r.llms_draft)
+          const made = all["organization_completeness"] ?? all["jsonld_organization"]
+          const found = made && made.ready ? made.package.jsonld : undefined
+          // keep what is already in the store, add what the Fixer found now, then what the owner typed: the owner's words win
+          const before = await readCard(admin)
+          const base = { ...(before ?? {}), ...(found ?? {}) }
+          const contact = await store.getContact(site.id)
+          if (!found && !before && !contact) return fail(409, "nothing_to_apply", "There is nothing to publish yet. Add your contact details first.")
+          jsonld = withContact(Object.keys(base).length ? base : { "@context": "https://schema.org", "@type": "Organization", name: site.name || site.host, url: site.url }, contact)
+          published = await publishCard(admin, jsonld)
+        } else if (req.action === "shopify_unpublish_card") {
+          removed = await removeCard(admin)
+        }
+        const card = await readCard(admin)
         const themes = await listThemes(admin)
         const live = themes.find((t) => t.role === "MAIN")
         const embed = live ? await embedStateOf(admin, live.id).catch(() => "unknown" as const) : "unknown"
-        return { status: 200, body: { published, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId) } }
+        return { status: 200, body: { saved: card !== null, has_contact: Boolean(card && (card["contactPoint"] || card["address"])), published, removed, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId) } }
       } catch (err) {
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
         throw err
