@@ -124,6 +124,14 @@ describe("on the page", () => {
     expect(await store.getShopify(site.id)).toBeNull()
   })
 
+  it("still opens when the table for connections is not there", async () => {
+    const { store, deps } = await setup(config(answers(grant)))
+    const broken = { ...store, getShopify: async () => { throw new Error("relation does not exist") } }
+    const view = await call({ ...deps, store: broken }, { action: "get" })
+    expect(view.status).toBe(200)
+    expect(view.body["shopify"]).toMatchObject({ enabled: true, connected: null })
+  })
+
   it("needs the page's own link", async () => {
     const { deps } = await setup(config(answers(grant)))
     expect((await handleSite({ client: "1.1.1.1", token: "x".repeat(32), action: "shopify_connect", shop: "a" } as never, deps)).status).toBe(404)

@@ -375,7 +375,9 @@ function scoreAt(scans: ScanSummary[], time: string): number | null {
 async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on: boolean; hours: number; shopify?: boolean } = { on: false, hours: 12 }) {
   const [first, history, states, profile, askerRun, askerHistory, connection] = await Promise.all([
     store.firstScan(site.id), store.history(site.id), store.fixStates(site.id),
-    store.getProfile(site.id), store.latestAskerRun(site.id), store.askerHistory(site.id), store.getShopify(site.id),
+    store.getProfile(site.id), store.latestAskerRun(site.id), store.askerHistory(site.id),
+    // a page must open even if the table for connections is not there yet
+    store.getShopify(site.id).catch(() => null),
   ])
   const { fetches: _fetches, fix_drafts: drafts, profile_hint: hint, site_summary: _summary, llms_draft: llms, platform_guess: guess, ...latest } = scan.result as AuditResult & {
     fix_drafts?: Record<string, Record<string, unknown>>

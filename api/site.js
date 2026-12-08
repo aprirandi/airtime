@@ -25354,7 +25354,8 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     store.getProfile(site.id),
     store.latestAskerRun(site.id),
     store.askerHistory(site.id),
-    store.getShopify(site.id)
+    // a page must open even if the table for connections is not there yet
+    store.getShopify(site.id).catch(() => null)
   ]);
   const { fetches: _fetches, fix_drafts: drafts, profile_hint: hint, site_summary: _summary, llms_draft: llms, platform_guess: guess, ...latest } = scan.result;
   const passing = new Set(latest.checks.filter((c) => c.result === "pass").map((c) => c.id));
