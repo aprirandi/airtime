@@ -6,6 +6,7 @@
  * hash of it is stored: someone who reads the database cannot open anyone's page.
  */
 import { packagesFor } from "./package"
+import { decryptToken, encryptToken } from "./shopify-oauth"
 import { connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
 import { fail, MemoryLimiter, parseAddress, PLATFORMS, scanAddress, type ApiResponse, type Deps, type Limiter } from "./api"
@@ -49,6 +50,10 @@ export interface AskerRunState {
 }
 
 export interface SiteStore {
+  /** the page's storefront password for a store not yet public, encrypted; never returned to a browser */
+  getPassword(siteId: string): Promise<string | null>
+  setPassword(siteId: string, encrypted: string): Promise<void>
+  deletePassword(siteId: string): Promise<void>
   /** the page's Shopify store, with its tokens encrypted */
   getShopify(siteId: string): Promise<ShopifyConnection | null>
   setShopify(siteId: string, c: ShopifyConnection): Promise<void>
@@ -93,7 +98,17 @@ export function memoryStore(): SiteStore {
   const runs: { id: string; site: string; ran_at: string; status: "running" | "done" | "failed"; questions: string[]; result: AskerResult | null }[] = []
   const answers = new Map<string, Record<number, Answered>>()
   const shopify = new Map<string, ShopifyConnection>()
+  const passwords = new Map<string, string>()
   return {
+    async getPassword(siteId) {
+      return passwords.get(siteId) ?? null
+    },
+    async setPassword(siteId, enc) {
+      passwords.set(siteId, enc)
+    },
+    async deletePassword(siteId) {
+      passwords.delete(siteId)
+    },
     async getShopify(siteId) {
       return shopify.get(siteId) ?? null
     },
@@ -255,6 +270,18 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
       const rows = (await call(`fix_states?site_id=eq.${eq(siteId)}&select=check_id,state`)) as { check_id: string; state: FixState }[]
       return Object.fromEntries(rows.map((r) => [r.check_id, r.state]))
     },
+    async getPassword(siteId) {
+      const rows = (await call(`storefront_passwords?site_id=eq.${eq(siteId)}&select=password_enc&limit=1`)) as { password_enc: string }[]
+      return rows[0]?.password_enc ?? null
+    },
+    async setPassword(siteId, enc) {
+      await call("storefront_passwords?on_conflict=site_id", {
+        method: "POST", body: { site_id: siteId, password_enc: enc, saved_at: new Date().toISOString() }, prefer: "resolution=merge-duplicates,return=minimal",
+      })
+    },
+    async deletePassword(siteId) {
+      await call(`storefront_passwords?site_id=eq.${eq(siteId)}`, { method: "DELETE", prefer: "return=minimal" })
+    },
     async getShopify(siteId) {
       const rows = (await call(`shopify_connections?site_id=eq.${eq(siteId)}&select=shop,access_enc,refresh_enc,scopes,expires_at,refresh_expires_at,connected_at&limit=1`)) as (Omit<ShopifyConnection, "scopes"> & { scopes: string })[]
       const r = rows[0]
@@ -341,6 +368,7 @@ export interface SiteRequest {
   run?: unknown
   i?: unknown
   shop?: unknown
+  password?: unknown
   client: string
 }
 
@@ -357,10 +385,20 @@ export interface SiteDeps extends Deps {
   askerStepMs?: number
   /** connecting a Shopify store; without it the page offers nothing of the kind */
   shopify?: ShopifyConfig | null
+  /** 32 random bytes that encrypt what must be kept secret (a storefront password); without it passwords are not accepted */
+  secretKey?: string
+  /** how often a password may be tried, so the service cannot be used to guess a store's password */
+  passwordLimiter?: Limiter
 }
 
 const defaultCreate = new MemoryLimiter(5, 60 * 60_000)
 const defaultRescan = new MemoryLimiter(6, 10 * 60_000)
+const defaultPassword = new MemoryLimiter(5, 10 * 60_000)
+
+/** A password the owner typed: text, not empty, one line. */
+function cleanPassword(v: unknown): string | null {
+  return typeof v === "string" && v.length > 0 && v.length <= 200 && !/[\u0000-\u001f\u007f]/.test(v) ? v : null
+}
 
 type Scan = { scanned_at: string; result: AuditResult }
 
@@ -372,12 +410,13 @@ function scoreAt(scans: ScanSummary[], time: string): number | null {
 }
 
 /** What the page needs. The raw requests made during the scan and the prepared code are left out of `latest`. */
-async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on: boolean; hours: number; shopify?: boolean } = { on: false, hours: 12 }) {
-  const [first, history, states, profile, askerRun, askerHistory, connection] = await Promise.all([
+async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on: boolean; hours: number; shopify?: boolean; passwords?: boolean } = { on: false, hours: 12 }) {
+  const [first, history, states, profile, askerRun, askerHistory, connection, savedPassword] = await Promise.all([
     store.firstScan(site.id), store.history(site.id), store.fixStates(site.id),
     store.getProfile(site.id), store.latestAskerRun(site.id), store.askerHistory(site.id),
     // a page must open even if the table for connections is not there yet
     store.getShopify(site.id).catch(() => null),
+    store.getPassword(site.id).catch(() => null),
   ])
   const { fetches: _fetches, fix_drafts: drafts, profile_hint: hint, site_summary: _summary, llms_draft: llms, platform_guess: guess, ...latest } = scan.result as AuditResult & {
     fix_drafts?: Record<string, Record<string, unknown>>
@@ -406,6 +445,8 @@ async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on:
     guides,
     // the Shopify store connected to this page, if any: never its tokens
     shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection) },
+    // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
+    storefront: { enabled: Boolean(asking.passwords), protected: Boolean((scan.result as { password_protected?: boolean }).password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
     packages: packagesFor(platform, drafts, latest.fixes, llms),
     hint: hint ?? null,
@@ -422,7 +463,7 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
   const store = deps.store
   if (!store) return fail(503, "storage_off", "Saving a page for your website is not switched on yet.")
   const now = deps.now ?? Date.now
-  const asking = { on: Boolean(deps.asker), hours: deps.askerLimits?.perSiteHours ?? 12, shopify: Boolean(deps.shopify) }
+  const asking = { on: Boolean(deps.asker), hours: deps.askerLimits?.perSiteHours ?? 12, shopify: Boolean(deps.shopify), passwords: Boolean(deps.secretKey) }
   try {
     if (req.action === "create") {
       const parsed = parseAddress(req.url)
@@ -432,10 +473,20 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       const platform = platformRaw === "other" ? "" : platformRaw
       const taken = (deps.createLimiter ?? defaultCreate).take(req.client, now())
       if (!taken.ok) return fail(429, "too_many", "Too many pages from your address. Try again later.", { "retry-after": String(taken.retryAfterSeconds) })
-      const scanned = await scanAddress(parsed, platform, deps)
+      let password: string | undefined
+      if (req.password !== undefined && req.password !== "") {
+        if (!deps.secretKey) return fail(503, "password_off", "Reading a store behind a password is not switched on yet.")
+        if (platformRaw && platformRaw !== "shopify") return fail(400, "not_supported", "A store password is only for Shopify stores.")
+        password = cleanPassword(req.password) ?? undefined
+        if (!password) return fail(400, "bad_password", "Enter the store's password.")
+        const tried = (deps.passwordLimiter ?? defaultPassword).take(`pw:${req.client}`, now())
+        if (!tried.ok) return fail(429, "too_many", "Too many password tries. Wait a few minutes.", { "retry-after": String(tried.retryAfterSeconds) })
+      }
+      const scanned = await scanAddress(parsed, platform, deps, { password })
       if (!scanned.ok) return scanned.response
       const token = (deps.token ?? newToken)()
       const site = await store.createSite({ token_hash: hashToken(token), url: parsed.baseUrl, host: parsed.host, platform, name: parsed.host })
+      if (password && scanned.password === "used" && deps.secretKey) await store.setPassword(site.id, encryptToken(deps.secretKey, password))
       await store.addScan(site.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result })
       return { status: 200, body: { token, ...(await viewOf(store, site, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking)) } }
     }
@@ -453,10 +504,49 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
     if (req.action === "rescan") {
       const taken = (deps.rescanLimiter ?? defaultRescan).take(hash, now())
       if (!taken.ok) return fail(429, "too_many", "You checked a moment ago. Try again in a few minutes.", { "retry-after": String(taken.retryAfterSeconds) })
-      const scanned = await scanAddress({ baseUrl: site.url, host: site.host }, site.platform, deps)
-      if (!scanned.ok) return scanned.response
+      // a store behind its password is read with the password the owner saved
+      let saved: string | undefined
+      const sealedPassword = deps.secretKey ? await store.getPassword(site.id).catch(() => null) : null
+      if (sealedPassword && deps.secretKey) {
+        try {
+          saved = decryptToken(deps.secretKey, sealedPassword)
+        } catch {
+          saved = undefined
+        }
+      }
+      const scanned = await scanAddress({ baseUrl: site.url, host: site.host }, site.platform, deps, { password: saved })
+      if (!scanned.ok) {
+        if (scanned.response.body["error"] === "password_wrong") {
+          await store.deletePassword(site.id)
+          return fail(409, "password_changed", "The saved password no longer works. Enter the new one.")
+        }
+        return scanned.response
+      }
       await store.addScan(site.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result })
       return { status: 200, body: await viewOf(store, site, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking) }
+    }
+    if (req.action === "password_set") {
+      if (!deps.secretKey) return fail(503, "password_off", "Reading a store behind a password is not switched on yet.")
+      const password = cleanPassword(req.password)
+      if (!password) return fail(400, "bad_password", "Enter the store's password.")
+      const last = await store.latestScan(site.id)
+      if ((site.platform || (last?.result as { platform?: string } | undefined)?.platform || "") !== "shopify") return fail(400, "not_supported", "A store password is only for Shopify stores.")
+      const limiter = deps.passwordLimiter ?? defaultPassword
+      const tried = limiter.take(`pw:${hash}`, now())
+      if (!tried.ok) return fail(429, "too_many", "Too many password tries. Wait a few minutes.", { "retry-after": String(tried.retryAfterSeconds) })
+      const byClient = limiter.take(`pw:${req.client}`, now())
+      if (!byClient.ok) return fail(429, "too_many", "Too many password tries. Wait a few minutes.", { "retry-after": String(byClient.retryAfterSeconds) })
+      const scanned = await scanAddress({ baseUrl: site.url, host: site.host }, site.platform, deps, { password })
+      if (!scanned.ok) return scanned.response
+      if (scanned.password === "used") await store.setPassword(site.id, encryptToken(deps.secretKey, password))
+      await store.addScan(site.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result })
+      return { status: 200, body: await viewOf(store, site, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking) }
+    }
+    if (req.action === "password_clear") {
+      await store.deletePassword(site.id)
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      return { status: 200, body: await viewOf(store, site, scan, asking) }
     }
     if (req.action === "fix") {
       if (typeof req.check_id !== "string" || !BY_ID[req.check_id]) return fail(400, "bad_check", "Unknown item.")

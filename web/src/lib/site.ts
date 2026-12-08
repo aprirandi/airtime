@@ -33,6 +33,8 @@ export const askStep = (token: string, run: string, i: number) => call<{ done: n
 export const askFinish = (token: string, run: string) => call({ action: "ask_finish", token, run })
 export const shopifyConnect = (token: string, shop: string) => call<{ url: string }>({ action: "shopify_connect", token, shop })
 export const shopifyDisconnect = (token: string) => call({ action: "shopify_disconnect", token })
+export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
+export const passwordClear = (token: string) => call({ action: "password_clear", token })
 export type { BusinessProfile }
 
 export interface AskProgress {

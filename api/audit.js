@@ -23283,6 +23283,37 @@ function detectPlatform(html) {
   return "";
 }
 
+// src/storefront.ts
+function isPasswordPage(html) {
+  return /<form[^>]+action=["']\/password["']/i.test(html) || /name=["']form_type["'][^>]*value=["']storefront_password["']/i.test(html);
+}
+var COOKIE = /(?:^|[,;\s])(storefront_digest=[^;,\s]+)/i;
+function digestCookie(setCookie) {
+  return COOKIE.exec(setCookie)?.[1] ?? "";
+}
+function withStorefrontCookie(fetch, host, value) {
+  return (url, options = {}) => fetch(url, { ...options, cookie: { host, value } });
+}
+async function storefrontLogin(fetch, base, password) {
+  const host = new URL(base).host;
+  const first = await fetch(`${base}/`);
+  if (first.error || first.status === 0) return { ok: false, reason: "unreachable" };
+  if (!isPasswordPage(first.text)) return { ok: false, reason: "not_protected" };
+  const form = new URLSearchParams({ form_type: "storefront_password", utf8: "\u2713", password });
+  const posted = await fetch(`${base}/password`, {
+    method: "POST",
+    body: form.toString(),
+    noRedirect: true,
+    headers: { "content-type": "application/x-www-form-urlencoded" }
+  });
+  if (posted.error || posted.status === 0) return { ok: false, reason: "unreachable" };
+  const cookie = digestCookie(posted.header("set-cookie"));
+  if (!cookie) return { ok: false, reason: "wrong" };
+  const check = await withStorefrontCookie(fetch, host, cookie)(`${base}/`);
+  if (check.error || isPasswordPage(check.text)) return { ok: false, reason: "wrong" };
+  return { ok: true, cookie };
+}
+
 // src/fixer.generated.json
 var fixer_generated_default = {
   client: {
@@ -23935,6 +23966,8 @@ async function runAudit(fetch, options) {
     profile_hint: profileHint(snapshot),
     llms_draft: llmsText(snapshot, siteName(snapshot)),
     platform_guess: platform === options.platform ? "" : platform,
+    // the homepage was Shopify's password page: this score reads that page, not the store
+    password_protected: isPasswordPage(snapshot.homeHtml.text),
     site_summary: siteSummary(snapshot),
     prompt_all: allPrompt(gapRows, target, platform, "en", scanned),
     prompt_all_id: allPrompt(gapRows, target, platform, "id", scanned),
@@ -24029,9 +24062,11 @@ var publicLookup = ((hostname, options, callback) => {
 });
 function httpFetcher({ timeoutMs = 15e3, allowPrivate = false } = {}) {
   const dispatcher = new import_undici.Agent(allowPrivate ? {} : { connect: { lookup: publicLookup } });
-  return async (url, { headers, userAgent } = {}) => {
+  return async (url, { headers, userAgent, method, body: postBody, noRedirect, cookie } = {}) => {
     const chain = [];
     let current = url;
+    let verb = method ?? "GET";
+    let sending = verb === "POST" ? postBody : void 0;
     for (let hop = 0; hop <= MAX_HOPS; hop++) {
       let parsed;
       try {
@@ -24049,8 +24084,9 @@ function httpFetcher({ timeoutMs = 15e3, allowPrivate = false } = {}) {
       let res;
       try {
         res = await (0, import_undici.request)(current, {
-          method: "GET",
-          headers: { "user-agent": userAgent ?? USER_AGENT, accept: "*/*", ...lowercased(headers) },
+          method: verb,
+          body: sending,
+          headers: { "user-agent": userAgent ?? USER_AGENT, accept: "*/*", ...lowercased(headers), ...cookie && parsed.host === cookie.host ? { cookie: cookie.value } : {} },
           signal: AbortSignal.timeout(timeoutMs),
           dispatcher
         });
@@ -24065,10 +24101,14 @@ function httpFetcher({ timeoutMs = 15e3, allowPrivate = false } = {}) {
         if (value !== void 0) out[name.toLowerCase()] = Array.isArray(value) ? value.join(", ") : String(value);
       }
       const location = out["location"];
-      if (REDIRECTS.has(res.statusCode) && location) {
+      if (REDIRECTS.has(res.statusCode) && location && !noRedirect) {
         res.body.destroy();
         chain.push([res.statusCode, current]);
         current = new URL(location, current).href;
+        if (verb === "POST" && [301, 302, 303].includes(res.statusCode)) {
+          verb = "GET";
+          sending = void 0;
+        }
         continue;
       }
       const body = await readCapped(res.body);
@@ -24185,19 +24225,36 @@ async function handleAudit(req, deps = {}) {
   if (cache.size > 200) cache.delete(cache.keys().next().value);
   return { status: 200, body: { ...result, cached: false } };
 }
-async function scanAddress(parsed, platform, deps = {}) {
+var PasswordWrong = class extends Error {
+};
+async function scanAddress(parsed, platform, deps = {}, options = {}) {
   const fetcher = deps.fetcher ?? httpFetcher({ timeoutMs: 1e4 });
   const deadline = deps.deadlineMs ?? 5e4;
   let timer;
   try {
+    let use = fetcher;
+    let password = "none";
+    const run = async () => {
+      if (options.password) {
+        const login = await storefrontLogin(fetcher, parsed.baseUrl, options.password);
+        if (login.ok) {
+          use = withStorefrontCookie(fetcher, parsed.host, login.cookie);
+          password = "used";
+        } else if (login.reason === "wrong") throw new PasswordWrong();
+        else if (login.reason === "not_protected") password = "unused";
+        else throw new ScanError(`could not reach ${parsed.host}: no answer`);
+      }
+      return runAudit(use, { baseUrl: parsed.baseUrl, platform });
+    };
     const result = await Promise.race([
-      runAudit(fetcher, { baseUrl: parsed.baseUrl, platform }),
+      run(),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error("deadline")), deadline);
       })
     ]);
-    return { ok: true, result };
+    return { ok: true, result, password };
   } catch (err) {
+    if (err instanceof PasswordWrong) return { ok: false, response: fail(400, "password_wrong", "The store did not accept that password.") };
     if (err instanceof ScanError) return { ok: false, response: fail(422, "unreachable", `We could not open ${parsed.host}: ${err.message.replace(/^could not reach \S+: ?/, "")}`) };
     if (err.message === "deadline") return { ok: false, response: fail(504, "timeout", "The website took too long to answer.") };
     return { ok: false, response: fail(500, "failed", "Something went wrong while checking the website.") };

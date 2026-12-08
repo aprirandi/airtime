@@ -85,6 +85,14 @@ create table if not exists shopify_connections (
   connected_at       timestamptz not null default now()
 );
 
+-- A page's storefront password, for a Shopify store that is not public yet (a store being built, a dev store). Stored encrypted;
+-- the server uses it only to read that store for that page, and never returns it.
+create table if not exists storefront_passwords (
+  site_id      uuid primary key references sites(id) on delete cascade,
+  password_enc text not null,
+  saved_at     timestamptz not null default now()
+);
+
 alter table sites enable row level security;
 alter table scans enable row level security;
 alter table fix_states enable row level security;
@@ -92,6 +100,7 @@ alter table profiles enable row level security;
 alter table asker_runs enable row level security;
 alter table asker_answers enable row level security;
 alter table shopify_connections enable row level security;
+alter table storefront_passwords enable row level security;
 
 -- Newer Supabase projects do not give the API roles access to new tables by themselves. The server uses the service
 -- role, so that is the only role given access; the public anon and authenticated roles still see nothing.

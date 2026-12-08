@@ -224,6 +224,8 @@ export interface SiteView {
   done: string[]
   guides: Record<string, Guide>
   /** the Shopify store connected to this page; never its tokens */
+  /** a store behind its storefront password: whether the check only saw the password page, and whether a password is saved (never the password) */
+  storefront?: { enabled: boolean; protected: boolean; saved: boolean }
   shopify?: { enabled: boolean; connected: { shop: string; scopes: string[]; connected_at: string } | null }
   /** per open item: the package the Fixer can hand over without access, or why it cannot */
   packages?: Record<string, PackageResult>

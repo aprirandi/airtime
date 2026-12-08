@@ -71,6 +71,8 @@ jobs:
           # forgetting a connection that does not exist touches the table for connections: 200 = the table is there
           status, gone = call({"action": "shopify_disconnect", "token": token})
           print("  connections table:", "there" if status == 200 else f"PROBLEM {status} {gone.get('error')} {gone.get('detail', '')}")
+          status, forgot = call({"action": "password_clear", "token": token})
+          print("  passwords table:", "there" if status == 200 else f"PROBLEM {status} {forgot.get('error')} {forgot.get('detail', '')}")
           status, link = call({"action": "shopify_connect", "token": token, "shop": "not a store"})
           print("  connect with a bad address:", status, link.get("error"))
           status, got = call({"action": "get", "token": token})

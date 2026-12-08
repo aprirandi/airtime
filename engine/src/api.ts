@@ -10,6 +10,7 @@
 import { runAudit, type AuditResult } from "./audit"
 import { httpFetcher, type Fetcher } from "./http"
 import { ScanError } from "./snapshot"
+import { storefrontLogin, withStorefrontCookie } from "./storefront"
 
 export const PLATFORMS = ["shopify", "wordpress", "woocommerce", "wix", "squarespace", "other"] as const
 
@@ -117,21 +118,39 @@ export async function handleAudit(req: ApiRequest, deps: Deps = {}): Promise<Api
 }
 
 /** Run one audit with a deadline, and turn the ways it can fail into the answers the service gives. */
+class PasswordWrong extends Error {}
+
 export async function scanAddress(
-  parsed: { baseUrl: string; host: string }, platform: string, deps: Deps = {}
-): Promise<{ ok: true; result: AuditResult } | { ok: false; response: ApiResponse }> {
+  parsed: { baseUrl: string; host: string }, platform: string, deps: Deps = {}, options: { password?: string } = {}
+): Promise<{ ok: true; result: AuditResult; password: "used" | "unused" | "none" } | { ok: false; response: ApiResponse }> {
   const fetcher = deps.fetcher ?? httpFetcher({ timeoutMs: 10_000 })
   const deadline = deps.deadlineMs ?? 50_000
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
+    let use: Fetcher = fetcher
+    let password: "used" | "unused" | "none" = "none"
+    const run = async () => {
+      if (options.password) {
+        // a store behind its storefront password is read the way a visitor who knows it would read it; the cookie goes to that host only
+        const login = await storefrontLogin(fetcher, parsed.baseUrl, options.password)
+        if (login.ok) {
+          use = withStorefrontCookie(fetcher, parsed.host, login.cookie)
+          password = "used"
+        } else if (login.reason === "wrong") throw new PasswordWrong()
+        else if (login.reason === "not_protected") password = "unused"
+        else throw new ScanError(`could not reach ${parsed.host}: no answer`)
+      }
+      return runAudit(use, { baseUrl: parsed.baseUrl, platform })
+    }
     const result = await Promise.race([
-      runAudit(fetcher, { baseUrl: parsed.baseUrl, platform }),
+      run(),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("deadline")), deadline)
       }),
     ])
-    return { ok: true, result }
+    return { ok: true, result, password }
   } catch (err) {
+    if (err instanceof PasswordWrong) return { ok: false, response: fail(400, "password_wrong", "The store did not accept that password.") }
     if (err instanceof ScanError) return { ok: false, response: fail(422, "unreachable", `We could not open ${parsed.host}: ${err.message.replace(/^could not reach \S+: ?/, "")}`) }
     if ((err as Error).message === "deadline") return { ok: false, response: fail(504, "timeout", "The website took too long to answer.") }
     return { ok: false, response: fail(500, "failed", "Something went wrong while checking the website.") }
