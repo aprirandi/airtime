@@ -4,7 +4,7 @@ import { MemoryLimiter } from "../src/api"
 import { Response, type Fetcher } from "../src/http"
 import { handleSite, hashToken, memoryStore, type SiteDeps } from "../src/sites"
 
-const PASSWORD_PAGE = `<html><head><title>Opening soon</title></head><body><form method="post" action="/password"><input type="hidden" name="form_type" value="storefront_password"><input type="password" name="password"></form></body></html>`
+const PASSWORD_PAGE = `<html><head><title>Opening soon</title></head><body><form method="post" action="/password"><input type="hidden" name="authenticity_token" value="tok"><input type="password" name="password"></form></body></html>`
 const STORE_PAGE = `<html lang="en"><head><title>The Shop</title><script src="https://cdn.shopify.com/s/a.js"></script></head><body><h1>The Shop</h1><p>${"We sell things. ".repeat(40)}</p></body></html>`
 
 /** A store behind its password: the real page only for a visitor with the cookie that the right password gives. */
@@ -15,11 +15,13 @@ function shop(state: { password: string; posts: number }): Fetcher {
     const path = new URL(url).pathname
     if (path === "/password" && o.method === "POST") {
       state.posts++
-      const ok = new URLSearchParams(o.body ?? "").get("password") === state.password
+      const form = new URLSearchParams(o.body ?? "")
+      const ok = form.get("password") === state.password && form.get("authenticity_token") === "tok" && Boolean(o.cookie?.value.includes("_shopify_essential=sess"))
       return ok ? html(url, "", { "set-cookie": "storefront_digest=good; path=/; expires=Wed, 09 Jun 2027 10:18:14 GMT" }, 302) : html(url, PASSWORD_PAGE)
     }
+    if (path === "/password") return html(url, PASSWORD_PAGE, { "set-cookie": "_shopify_essential=sess; path=/" })
     if (path !== "/") return new Response(url, { status: 404, finalUrl: url })
-    return html(url, o.cookie?.value === "storefront_digest=good" ? STORE_PAGE : PASSWORD_PAGE)
+    return html(url, o.cookie?.value.includes("storefront_digest=good") ? STORE_PAGE : PASSWORD_PAGE)
   }
 }
 
