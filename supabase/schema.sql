@@ -126,6 +126,22 @@ create table if not exists business_contacts (
   saved_at  timestamptz not null default now()
 );
 
+-- A run of the Fixer agent (a GitHub Actions job) that writes a fix to the owner's theme code as a patch.
+create table if not exists agent_jobs (
+  id          uuid primary key default gen_random_uuid(),
+  site_id     uuid not null references sites(id) on delete cascade,
+  check_id    text not null,
+  status      text not null default 'queued',
+  prompt      text not null default '',
+  patch       text not null default '',
+  summary     text not null default '',
+  error       text not null default '',
+  created_at  timestamptz not null default now(),
+  finished_at timestamptz
+);
+create index if not exists agent_jobs_site on agent_jobs (site_id, check_id, created_at desc);
+alter table agent_jobs enable row level security;
+
 alter table business_contacts enable row level security;
 alter table shopify_connections enable row level security;
 alter table shopify_backups enable row level security;

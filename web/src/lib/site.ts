@@ -72,6 +72,10 @@ export const shopifyUndoPages = (token: string) => call<PagesState>({ action: "s
 export interface Probe { theme: string; allowed: boolean; step: string; code?: string; message?: string }
 /** Writes and deletes one harmless file on a theme that is not live, to see whether Shopify lets Airtime edit theme code. */
 export const shopifyProbe = (token: string) => call<Probe>({ action: "shopify_probe", token })
+export interface AgentJob { id: string; status: "queued" | "running" | "done" | "failed"; summary: string; patch: string; error: string; created_at: string }
+/** The Fixer agent: writes a theme fix as a patch with a free AI model. Nothing is written to the store. */
+export const agentStart = (token: string, checkId: string) => call<{ job: AgentJob | null }>({ action: "agent_start", token, check_id: checkId, consent: true })
+export const agentStatus = (token: string, checkId: string) => call<{ job: AgentJob | null }>({ action: "agent_status", token, check_id: checkId })
 export const contactSet = (token: string, contact: Record<string, string>) => call({ action: "contact_set", token, contact })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })

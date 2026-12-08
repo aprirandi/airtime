@@ -24624,6 +24624,227 @@ async function inferCategories(summary, name, provider) {
   }
 }
 
+// src/agent.ts
+var import_node_crypto2 = require("node:crypto");
+
+// src/shopify-oauth.ts
+var import_node_crypto = require("node:crypto");
+var SCOPES = ["read_themes", "write_themes"];
+var OPTIONAL_SCOPES = ["read_content", "write_content"];
+var SHOP = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
+function normalizeShop(input) {
+  if (typeof input !== "string") return null;
+  let s = input.trim().toLowerCase();
+  if (!s || s.length > 100) return null;
+  s = s.replace(/^https?:\/\//, "").replace(/[/?#].*$/, "");
+  if (!s.includes(".")) s = `${s}.myshopify.com`;
+  return SHOP.test(s) ? s : null;
+}
+var b64url = (b3) => b3.toString("base64url");
+var sign = (secret, text) => (0, import_node_crypto.createHmac)("sha256", secret).update(text).digest();
+function makeState(secret, site, shop, now = Date.now(), ttlMs = 10 * 6e4) {
+  const body = b64url(Buffer.from(JSON.stringify({ s: site, h: shop, e: now + ttlMs, n: (0, import_node_crypto.randomBytes)(8).toString("hex") })));
+  return `${body}.${b64url(sign(secret, body))}`;
+}
+function authorizeUrl(a) {
+  const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? [...SCOPES, ...OPTIONAL_SCOPES]).join(","), redirect_uri: a.redirectUri, state: a.state });
+  return `https://${a.shop}/admin/oauth/authorize?${q}`;
+}
+var ShopifyAuthError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+  code;
+};
+async function tokenRequest(shop, fields, doFetch, now) {
+  let res;
+  try {
+    res = await doFetch(`https://${shop}/admin/oauth/access_token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: new URLSearchParams(fields).toString()
+    });
+  } catch {
+    throw new ShopifyAuthError("exchange_failed", "Could not reach Shopify.");
+  }
+  if (!res.ok) throw new ShopifyAuthError("exchange_failed", `Shopify answered HTTP ${res.status}.`);
+  const b3 = await res.json().catch(() => null);
+  const text = (v) => typeof v === "string" && v ? v : "";
+  const secs = (v) => typeof v === "number" && v > 0 ? v : 0;
+  if (!b3 || !text(b3.access_token)) throw new ShopifyAuthError("exchange_failed", "Shopify gave no access token.");
+  if (!text(b3.refresh_token) || !secs(b3.expires_in)) throw new ShopifyAuthError("exchange_failed", "Shopify gave a token that does not expire, or no refresh token.");
+  const scopes = typeof b3.scope === "string" ? b3.scope.split(",").map((x) => x.trim()).filter(Boolean) : [];
+  return {
+    token: text(b3.access_token),
+    refreshToken: text(b3.refresh_token),
+    scopes,
+    expiresAt: new Date(now + secs(b3.expires_in) * 1e3).toISOString(),
+    refreshExpiresAt: new Date(now + (secs(b3.refresh_token_expires_in) || 90 * 86400) * 1e3).toISOString()
+  };
+}
+function checkScopes(scopes) {
+  const granted = (need) => scopes.includes(need) || need === "read_themes" && scopes.includes("write_themes");
+  const missing = SCOPES.filter((s) => !granted(s));
+  if (missing.length) throw new ShopifyAuthError("missing_scope", `Shopify did not grant: ${missing.join(", ")}.`);
+}
+async function refreshTokens(a) {
+  const set = await tokenRequest(a.shop, { client_id: a.clientId, client_secret: a.clientSecret, grant_type: "refresh_token", refresh_token: a.refreshToken }, a.fetch ?? fetch, a.now ?? Date.now());
+  checkScopes(set.scopes);
+  return set;
+}
+function keyOf(key) {
+  const k = /^[0-9a-f]{64}$/i.test(key) ? Buffer.from(key, "hex") : Buffer.from(key, "base64");
+  if (k.length !== 32) throw new Error("The encryption key must be 32 bytes.");
+  return k;
+}
+function encryptToken(key, token) {
+  const iv = (0, import_node_crypto.randomBytes)(12);
+  const c = (0, import_node_crypto.createCipheriv)("aes-256-gcm", keyOf(key), iv);
+  const data = Buffer.concat([c.update(token, "utf8"), c.final()]);
+  return ["v1", b64url(iv), b64url(c.getAuthTag()), b64url(data)].join(".");
+}
+function decryptToken(key, sealed2) {
+  const [v, iv, tag, data, extra] = sealed2.split(".");
+  if (v !== "v1" || !iv || !tag || !data || extra !== void 0) throw new Error("Not an encrypted token.");
+  const d = (0, import_node_crypto.createDecipheriv)("aes-256-gcm", keyOf(key), Buffer.from(iv, "base64url"));
+  d.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([d.update(Buffer.from(data, "base64url")), d.final()]).toString("utf8");
+}
+
+// src/shopify-admin.ts
+var ADMIN_VERSION = "2026-10";
+var AdminError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+  code;
+};
+var withTimeout = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15e3) });
+async function adminQuery(a) {
+  const shop = normalizeShop(a.shop);
+  if (!shop || shop !== a.shop) throw new AdminError("refused", "That is not a store address.");
+  let res;
+  try {
+    res = await (a.fetch ?? withTimeout)(`https://${shop}/admin/api/${ADMIN_VERSION}/graphql.json`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json", "x-shopify-access-token": a.token },
+      body: JSON.stringify({ query: a.query, variables: a.variables ?? {} })
+    });
+  } catch {
+    throw new AdminError("unreachable", "Could not reach Shopify.");
+  }
+  if (res.status === 403) throw new AdminError("no_permission", "Shopify did not allow this app to do that (HTTP 403).");
+  if (res.status === 401) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.");
+  if (res.status === 429) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
+  if (!res.ok) throw new AdminError("unreachable", `Shopify answered HTTP ${res.status}.`);
+  const body = await res.json().catch(() => null);
+  if (!body || typeof body !== "object") throw new AdminError("bad_answer", "Shopify gave an answer we could not read.");
+  if (body.errors?.length) {
+    const codes = body.errors.map((e) => String(e.extensions?.code ?? ""));
+    if (codes.includes("THROTTLED")) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
+    if (codes.includes("ACCESS_DENIED")) throw new AdminError("no_permission", `Shopify did not allow this app to do that: ${String(body.errors[0]?.message ?? "no reason").slice(0, 240)}`);
+    throw new AdminError("refused", `Shopify refused the request: ${String(body.errors[0]?.message ?? "no reason").slice(0, 160)}`);
+  }
+  if (!body.data) throw new AdminError("bad_answer", "Shopify gave an answer without data.");
+  return body.data;
+}
+
+// src/shopify-themes.ts
+var THEME_ID = /^gid:\/\/shopify\/OnlineStoreTheme\/\d{1,20}$/;
+var WATCHED = ["layout/theme.liquid", "templates/robots.txt.liquid", "snippets/airtime-business-card.liquid"];
+var ROLES = /* @__PURE__ */ new Set(["MAIN", "UNPUBLISHED", "DEVELOPMENT"]);
+async function listThemes(c) {
+  const data = await adminQuery({
+    ...c,
+    query: "query { themes(first: 50) { nodes { id name role updatedAt } } }"
+  });
+  return data.themes.nodes.filter((t) => ROLES.has(t.role) && THEME_ID.test(t.id)).map((t) => ({ id: t.id, name: String(t.name).slice(0, 120), role: t.role, updatedAt: t.updatedAt })).sort((a, b3) => a.role === "MAIN" ? -1 : b3.role === "MAIN" ? 1 : b3.updatedAt.localeCompare(a.updatedAt));
+}
+async function readFiles(c, themeId, filenames) {
+  if (!THEME_ID.test(themeId)) throw new Error("not a theme id");
+  const data = await adminQuery({
+    ...c,
+    query: `query($id: ID!, $names: [String!]) { theme(id: $id) { files(filenames: $names, first: 50) { nodes { filename checksumMd5 size body { ... on OnlineStoreThemeFileBodyText { content } } } } } }`,
+    variables: { id: themeId, names: [...filenames] }
+  });
+  if (!data.theme) return [];
+  return data.theme.files.nodes.map((f) => ({
+    filename: f.filename,
+    content: typeof f.body?.content === "string" ? f.body.content : null,
+    checksum: f.checksumMd5 ?? "",
+    size: Number(f.size) || 0
+  }));
+}
+var RENDER_CARD = /\{%-?\s*render\s+['"]airtime-business-card['"]\s*-?%\}/;
+var HEAD_OPEN = /<head(?:\s[^>]*)?>/i;
+function inspectFiles(files) {
+  const by = new Map(files.map((f) => [f.filename, f]));
+  const layout = by.get("layout/theme.liquid");
+  const robots = by.get("templates/robots.txt.liquid");
+  return {
+    layout: { exists: Boolean(layout), hasHead: Boolean(layout?.content && HEAD_OPEN.test(layout.content)), rendersCard: Boolean(layout?.content && RENDER_CARD.test(layout.content)), size: layout?.size ?? 0 },
+    cardSnippet: by.has("snippets/airtime-business-card.liquid"),
+    robots: !robots ? "default" : robots.content && /Added by Airtime/.test(robots.content) && /Content-Signal/.test(robots.content) ? "airtime" : "custom"
+  };
+}
+
+// src/agent.ts
+function agentFromEnv(env = process.env) {
+  const key = env["AGENT_KEY"];
+  const githubToken = env["GITHUB_DISPATCH_TOKEN"];
+  if (!key || key.length < 24 || !githubToken) return null;
+  return { key, githubToken, repo: env["AGENT_REPO"] || "aprirandi/airtime", workflow: env["AGENT_WORKFLOW"] || "fixer-agent.yml", ref: env["AGENT_REF"] || "main" };
+}
+var keyOk = (given, expected) => {
+  if (typeof given !== "string") return false;
+  const a = Buffer.from(given);
+  const b3 = Buffer.from(expected);
+  return a.length === b3.length && (0, import_node_crypto2.timingSafeEqual)(a, b3);
+};
+var MAX_PATCH = 2e5;
+var JOBS_PER_DAY = 3;
+var FETCH_JSON = (u, i) => fetch(u, i);
+async function dispatchJob(cfg, jobId, doFetch = FETCH_JSON) {
+  const r = await doFetch(`https://api.github.com/repos/${cfg.repo}/actions/workflows/${encodeURIComponent(cfg.workflow)}/dispatches`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${cfg.githubToken}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "content-type": "application/json", "user-agent": "airtime" },
+    body: JSON.stringify({ ref: cfg.ref, inputs: { job_id: jobId } })
+  });
+  return { ok: r.status === 204, status: r.status };
+}
+var WANTED = /^(layout|sections|snippets|blocks|templates)\/[A-Za-z0-9_.-]+\.liquid$/;
+var MAX_FILES = 200;
+var MAX_FILE = 2e5;
+var MAX_TOTAL = 25e5;
+async function themeSources(c, themeId) {
+  if (!THEME_ID.test(themeId)) throw new Error("not a theme id");
+  const names = [];
+  let after = null;
+  for (let page = 0; page < 6; page++) {
+    const r = await adminQuery({
+      ...c,
+      query: `query($id: ID!, $after: String) { theme(id: $id) { files(first: 250, after: $after) { nodes { filename size } pageInfo { hasNextPage endCursor } } } }`,
+      variables: { id: themeId, after }
+    });
+    for (const f of r.theme?.files.nodes ?? []) if (WANTED.test(f.filename) && Number(f.size) <= MAX_FILE) names.push(f.filename);
+    if (!r.theme?.files.pageInfo.hasNextPage) break;
+    after = r.theme.files.pageInfo.endCursor;
+  }
+  const out = [];
+  let total = 0;
+  const chosen = names.slice(0, MAX_FILES);
+  for (let i = 0; i < chosen.length; i += 25) {
+    for (const f of await readFiles(c, themeId, chosen.slice(i, i + 25))) {
+      if (f.content === null || total + f.content.length > MAX_TOTAL) continue;
+      total += f.content.length;
+      out.push({ filename: f.filename, content: f.content });
+    }
+  }
+  return out;
+}
+
 // src/zip.ts
 var TABLE = (() => {
   const t = new Uint32Array(256);
@@ -24952,169 +25173,6 @@ function signalsPackage(platform, fixes) {
       choices: SIGNAL_CHOICES,
       placeholder: SIGNALS_PLACEHOLDER
     }
-  };
-}
-
-// src/shopify-oauth.ts
-var import_node_crypto = require("node:crypto");
-var SCOPES = ["read_themes", "write_themes"];
-var OPTIONAL_SCOPES = ["read_content", "write_content"];
-var SHOP = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
-function normalizeShop(input) {
-  if (typeof input !== "string") return null;
-  let s = input.trim().toLowerCase();
-  if (!s || s.length > 100) return null;
-  s = s.replace(/^https?:\/\//, "").replace(/[/?#].*$/, "");
-  if (!s.includes(".")) s = `${s}.myshopify.com`;
-  return SHOP.test(s) ? s : null;
-}
-var b64url = (b3) => b3.toString("base64url");
-var sign = (secret, text) => (0, import_node_crypto.createHmac)("sha256", secret).update(text).digest();
-function makeState(secret, site, shop, now = Date.now(), ttlMs = 10 * 6e4) {
-  const body = b64url(Buffer.from(JSON.stringify({ s: site, h: shop, e: now + ttlMs, n: (0, import_node_crypto.randomBytes)(8).toString("hex") })));
-  return `${body}.${b64url(sign(secret, body))}`;
-}
-function authorizeUrl(a) {
-  const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? [...SCOPES, ...OPTIONAL_SCOPES]).join(","), redirect_uri: a.redirectUri, state: a.state });
-  return `https://${a.shop}/admin/oauth/authorize?${q}`;
-}
-var ShopifyAuthError = class extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-  code;
-};
-async function tokenRequest(shop, fields, doFetch, now) {
-  let res;
-  try {
-    res = await doFetch(`https://${shop}/admin/oauth/access_token`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-      body: new URLSearchParams(fields).toString()
-    });
-  } catch {
-    throw new ShopifyAuthError("exchange_failed", "Could not reach Shopify.");
-  }
-  if (!res.ok) throw new ShopifyAuthError("exchange_failed", `Shopify answered HTTP ${res.status}.`);
-  const b3 = await res.json().catch(() => null);
-  const text = (v) => typeof v === "string" && v ? v : "";
-  const secs = (v) => typeof v === "number" && v > 0 ? v : 0;
-  if (!b3 || !text(b3.access_token)) throw new ShopifyAuthError("exchange_failed", "Shopify gave no access token.");
-  if (!text(b3.refresh_token) || !secs(b3.expires_in)) throw new ShopifyAuthError("exchange_failed", "Shopify gave a token that does not expire, or no refresh token.");
-  const scopes = typeof b3.scope === "string" ? b3.scope.split(",").map((x) => x.trim()).filter(Boolean) : [];
-  return {
-    token: text(b3.access_token),
-    refreshToken: text(b3.refresh_token),
-    scopes,
-    expiresAt: new Date(now + secs(b3.expires_in) * 1e3).toISOString(),
-    refreshExpiresAt: new Date(now + (secs(b3.refresh_token_expires_in) || 90 * 86400) * 1e3).toISOString()
-  };
-}
-function checkScopes(scopes) {
-  const granted = (need) => scopes.includes(need) || need === "read_themes" && scopes.includes("write_themes");
-  const missing = SCOPES.filter((s) => !granted(s));
-  if (missing.length) throw new ShopifyAuthError("missing_scope", `Shopify did not grant: ${missing.join(", ")}.`);
-}
-async function refreshTokens(a) {
-  const set = await tokenRequest(a.shop, { client_id: a.clientId, client_secret: a.clientSecret, grant_type: "refresh_token", refresh_token: a.refreshToken }, a.fetch ?? fetch, a.now ?? Date.now());
-  checkScopes(set.scopes);
-  return set;
-}
-function keyOf(key) {
-  const k = /^[0-9a-f]{64}$/i.test(key) ? Buffer.from(key, "hex") : Buffer.from(key, "base64");
-  if (k.length !== 32) throw new Error("The encryption key must be 32 bytes.");
-  return k;
-}
-function encryptToken(key, token) {
-  const iv = (0, import_node_crypto.randomBytes)(12);
-  const c = (0, import_node_crypto.createCipheriv)("aes-256-gcm", keyOf(key), iv);
-  const data = Buffer.concat([c.update(token, "utf8"), c.final()]);
-  return ["v1", b64url(iv), b64url(c.getAuthTag()), b64url(data)].join(".");
-}
-function decryptToken(key, sealed2) {
-  const [v, iv, tag, data, extra] = sealed2.split(".");
-  if (v !== "v1" || !iv || !tag || !data || extra !== void 0) throw new Error("Not an encrypted token.");
-  const d = (0, import_node_crypto.createDecipheriv)("aes-256-gcm", keyOf(key), Buffer.from(iv, "base64url"));
-  d.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([d.update(Buffer.from(data, "base64url")), d.final()]).toString("utf8");
-}
-
-// src/shopify-admin.ts
-var ADMIN_VERSION = "2026-10";
-var AdminError = class extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-  code;
-};
-var withTimeout = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15e3) });
-async function adminQuery(a) {
-  const shop = normalizeShop(a.shop);
-  if (!shop || shop !== a.shop) throw new AdminError("refused", "That is not a store address.");
-  let res;
-  try {
-    res = await (a.fetch ?? withTimeout)(`https://${shop}/admin/api/${ADMIN_VERSION}/graphql.json`, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json", "x-shopify-access-token": a.token },
-      body: JSON.stringify({ query: a.query, variables: a.variables ?? {} })
-    });
-  } catch {
-    throw new AdminError("unreachable", "Could not reach Shopify.");
-  }
-  if (res.status === 403) throw new AdminError("no_permission", "Shopify did not allow this app to do that (HTTP 403).");
-  if (res.status === 401) throw new AdminError("unauthorized", "Shopify no longer accepts the connection. Connect the store again.");
-  if (res.status === 429) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
-  if (!res.ok) throw new AdminError("unreachable", `Shopify answered HTTP ${res.status}.`);
-  const body = await res.json().catch(() => null);
-  if (!body || typeof body !== "object") throw new AdminError("bad_answer", "Shopify gave an answer we could not read.");
-  if (body.errors?.length) {
-    const codes = body.errors.map((e) => String(e.extensions?.code ?? ""));
-    if (codes.includes("THROTTLED")) throw new AdminError("throttled", "Shopify asked us to slow down. Try again in a moment.");
-    if (codes.includes("ACCESS_DENIED")) throw new AdminError("no_permission", `Shopify did not allow this app to do that: ${String(body.errors[0]?.message ?? "no reason").slice(0, 240)}`);
-    throw new AdminError("refused", `Shopify refused the request: ${String(body.errors[0]?.message ?? "no reason").slice(0, 160)}`);
-  }
-  if (!body.data) throw new AdminError("bad_answer", "Shopify gave an answer without data.");
-  return body.data;
-}
-
-// src/shopify-themes.ts
-var THEME_ID = /^gid:\/\/shopify\/OnlineStoreTheme\/\d{1,20}$/;
-var WATCHED = ["layout/theme.liquid", "templates/robots.txt.liquid", "snippets/airtime-business-card.liquid"];
-var ROLES = /* @__PURE__ */ new Set(["MAIN", "UNPUBLISHED", "DEVELOPMENT"]);
-async function listThemes(c) {
-  const data = await adminQuery({
-    ...c,
-    query: "query { themes(first: 50) { nodes { id name role updatedAt } } }"
-  });
-  return data.themes.nodes.filter((t) => ROLES.has(t.role) && THEME_ID.test(t.id)).map((t) => ({ id: t.id, name: String(t.name).slice(0, 120), role: t.role, updatedAt: t.updatedAt })).sort((a, b3) => a.role === "MAIN" ? -1 : b3.role === "MAIN" ? 1 : b3.updatedAt.localeCompare(a.updatedAt));
-}
-async function readFiles(c, themeId, filenames) {
-  if (!THEME_ID.test(themeId)) throw new Error("not a theme id");
-  const data = await adminQuery({
-    ...c,
-    query: `query($id: ID!, $names: [String!]) { theme(id: $id) { files(filenames: $names, first: 50) { nodes { filename checksumMd5 size body { ... on OnlineStoreThemeFileBodyText { content } } } } } }`,
-    variables: { id: themeId, names: [...filenames] }
-  });
-  if (!data.theme) return [];
-  return data.theme.files.nodes.map((f) => ({
-    filename: f.filename,
-    content: typeof f.body?.content === "string" ? f.body.content : null,
-    checksum: f.checksumMd5 ?? "",
-    size: Number(f.size) || 0
-  }));
-}
-var RENDER_CARD = /\{%-?\s*render\s+['"]airtime-business-card['"]\s*-?%\}/;
-var HEAD_OPEN = /<head(?:\s[^>]*)?>/i;
-function inspectFiles(files) {
-  const by = new Map(files.map((f) => [f.filename, f]));
-  const layout = by.get("layout/theme.liquid");
-  const robots = by.get("templates/robots.txt.liquid");
-  return {
-    layout: { exists: Boolean(layout), hasHead: Boolean(layout?.content && HEAD_OPEN.test(layout.content)), rendersCard: Boolean(layout?.content && RENDER_CARD.test(layout.content)), size: layout?.size ?? 0 },
-    cardSnippet: by.has("snippets/airtime-business-card.liquid"),
-    robots: !robots ? "default" : robots.content && /Added by Airtime/.test(robots.content) && /Content-Signal/.test(robots.content) ? "airtime" : "custom"
   };
 }
 
@@ -25515,7 +25573,7 @@ async function accessTokenFor(config, store, siteId, now = Date.now()) {
 }
 
 // src/sites.ts
-var import_node_crypto2 = require("node:crypto");
+var import_node_crypto3 = require("node:crypto");
 
 // src/tutorials.ts
 var b2 = (en, id) => ({ en, id });
@@ -25856,8 +25914,8 @@ var FIX_STATES = ["open", "self", "asked_fixer"];
 function summarize(rows) {
   return rows.map((r) => ({ filename: r.filename, existed: r.existed, size: r.size, checksum: r.checksum, taken_at: r.taken_at }));
 }
-var hashToken = (token) => (0, import_node_crypto2.createHash)("sha256").update(token).digest("hex");
-var newToken = () => (0, import_node_crypto2.randomBytes)(24).toString("base64url");
+var hashToken = (token) => (0, import_node_crypto3.createHash)("sha256").update(token).digest("hex");
+var newToken = () => (0, import_node_crypto3.randomBytes)(24).toString("base64url");
 var StoreError = class extends Error {
   constructor(message, detail = "") {
     super(message);
@@ -25976,6 +26034,25 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
         body: rows.map((r) => ({ site_id: siteId, theme_id: themeId, ...r })),
         prefer: "resolution=ignore-duplicates,return=minimal"
       });
+    },
+    async createJob(siteId, checkId, prompt) {
+      const rows = await call("agent_jobs", { method: "POST", body: { site_id: siteId, check_id: checkId, prompt }, prefer: "return=representation" });
+      return rows[0];
+    },
+    async getJob(id) {
+      const rows = await call(`agent_jobs?id=eq.${eq(id)}&select=*&limit=1`);
+      return rows[0] ?? null;
+    },
+    async updateJob(id, fields) {
+      await call(`agent_jobs?id=eq.${eq(id)}`, { method: "PATCH", body: fields, prefer: "return=minimal" });
+    },
+    async latestJob(siteId, checkId) {
+      const rows = await call(`agent_jobs?site_id=eq.${eq(siteId)}&check_id=eq.${eq(checkId)}&select=*&order=created_at.desc&limit=1`);
+      return rows[0] ?? null;
+    },
+    async jobsSince(siteId, sinceIso) {
+      const rows = await call(`agent_jobs?site_id=eq.${eq(siteId)}&created_at=gte.${eq(sinceIso)}&select=id`);
+      return rows.length;
     },
     async getContact(siteId) {
       const rows = await call(`business_contacts?site_id=eq.${eq(siteId)}&select=phone,email,street,locality,region,postcode,country&limit=1`);
@@ -26148,6 +26225,38 @@ async function handleSite(req, deps = {}) {
       if (password && scanned.password === "used" && deps.secretKey) await store.setPassword(site2.id, encryptToken(deps.secretKey, password));
       await store.addScan(site2.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result });
       return { status: 200, body: { token, ...await viewOf(store, site2, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking) } };
+    }
+    if (req.action === "agent_pull" || req.action === "agent_push") {
+      if (!deps.agent || !keyOk(req.agent_key, deps.agent.key)) return fail(403, "forbidden", "Not allowed.");
+      const job = typeof req.job_id === "string" && /^[0-9a-f-]{36}$/.test(req.job_id) ? await store.getJob(req.job_id) : null;
+      if (!job) return fail(404, "not_found", "No such job.");
+      if (req.action === "agent_pull") {
+        if (job.status !== "queued") return fail(409, "not_queued", "This job already started.");
+        const access = deps.shopify ? await accessTokenFor(deps.shopify, store, job.site_id).catch(() => null) : null;
+        if (!access) {
+          await store.updateJob(job.id, { status: "failed", error: "The Shopify store is not connected.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+          return fail(409, "not_connected", "Connect the Shopify store first.");
+        }
+        const admin = { ...access, fetch: deps.shopifyFetch };
+        const live = (await listThemes(admin)).find((t) => t.role === "MAIN");
+        if (!live) {
+          await store.updateJob(job.id, { status: "failed", error: "There is no live theme to read.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+          return fail(409, "no_theme", "There is no live theme to read.");
+        }
+        const files = await themeSources(admin, live.id);
+        await store.updateJob(job.id, { status: "running" });
+        return { status: 200, body: { prompt: job.prompt, files } };
+      }
+      if (job.status !== "running") return fail(409, "not_running", "This job is not running.");
+      const patch = typeof req.patch === "string" ? req.patch : "";
+      if (patch.length > MAX_PATCH) {
+        await store.updateJob(job.id, { status: "failed", error: "The change was too large to show.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+        return { status: 200, body: { ok: true } };
+      }
+      const failedText = typeof req.error === "string" ? req.error.slice(0, 300) : "";
+      if (failedText || !patch.trim()) await store.updateJob(job.id, { status: "failed", error: failedText || "The agent made no change.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+      else await store.updateJob(job.id, { status: "done", patch, summary: typeof req.summary === "string" ? req.summary.slice(0, 600) : "", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+      return { status: 200, body: { ok: true } };
     }
     if (typeof req.token !== "string" || req.token.length < 20 || req.token.length > 200) return fail(404, "not_found", "This page does not exist.");
     const hash = hashToken(req.token);
@@ -26388,6 +26497,31 @@ async function handleSite(req, deps = {}) {
         throw err;
       }
     }
+    if (req.action === "agent_start" || req.action === "agent_status") {
+      if (!deps.agent) return fail(503, "agent_off", "The Fixer agent is not switched on yet.");
+      const checkId = typeof req.check_id === "string" ? req.check_id : "";
+      const scan = await store.latestScan(site.id);
+      if (!scan) return fail(404, "not_found", "This page does not exist.");
+      const view = (j) => j ? { id: j.id, status: j.status, summary: j.summary, patch: j.patch, error: j.error, created_at: j.created_at } : null;
+      if (req.action === "agent_status") return { status: 200, body: { job: view(await store.latestJob(site.id, checkId)) } };
+      if (req.consent !== true) return fail(400, "consent", "Confirm that your theme code may be sent to the AI model first.");
+      const r = scan.result;
+      const fix = r.fixes.find((f) => f.check_id === checkId && f.status !== "platform_held");
+      const row = r.checks.find((c) => c.id === checkId);
+      if (!fix || !row) return fail(409, "nothing_to_fix", "There is nothing open to fix for this item.");
+      const running = await store.latestJob(site.id, checkId);
+      if (running && (running.status === "queued" || running.status === "running") && Date.now() - Date.parse(running.created_at) < 30 * 6e4) return fail(409, "already_running", "The agent is already working on this.");
+      if (await store.jobsSince(site.id, new Date(Date.now() - 864e5).toISOString()) >= JOBS_PER_DAY) return fail(429, "too_many", `The agent can run ${JOBS_PER_DAY} times a day for one page. Try again tomorrow.`);
+      const platform = site.platform || r.platform || r.platform_guess || "shopify";
+      const prompt = fixPrompt(checkId, { check_id: checkId, tier: fix.tier, evidence: row.evidence ?? "", details: row.details }, site.url, platform, "en");
+      const job = await store.createJob(site.id, checkId, prompt);
+      const sent = await dispatchJob(deps.agent, job.id, deps.agentFetch).catch(() => ({ ok: false, status: 0 }));
+      if (!sent.ok) {
+        await store.updateJob(job.id, { status: "failed", error: "The agent could not be started.", finished_at: (/* @__PURE__ */ new Date()).toISOString() });
+        return fail(502, "dispatch_failed", "The agent could not be started. Try again in a minute.");
+      }
+      return { status: 200, body: { job: view(job) } };
+    }
     if (req.action === "shopify_probe") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
       const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
@@ -26514,7 +26648,7 @@ async function handleSite(req, deps = {}) {
 }
 
 // src/node-site.ts
-var MAX_BODY2 = 8192;
+var MAX_BODY2 = 262144;
 function readBody2(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -26547,6 +26681,7 @@ function depsFromEnv(env = process.env) {
   return {
     store: storeFromEnv(env),
     shopify: shopifyFromEnv(env),
+    agent: agentFromEnv(env),
     secretKey: env["TOKEN_ENCRYPTION_KEY"] || void 0,
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs }

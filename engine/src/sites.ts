@@ -13,6 +13,8 @@ import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./
 import { ContactError, validateContact, withContact, type Contact } from "./contact"
 import { applyPlan, planApply } from "./shopify-apply"
 import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./shopify-embed"
+import { fixPrompt } from "./prompts"
+import { JOBS_PER_DAY, MAX_PATCH, dispatchJob, keyOk, themeSources, type AgentConfig, type AgentJob } from "./agent"
 import { probeWrite } from "./shopify-probe"
 import { PAGE_KINDS, PageError, draftPages, plainLength, publishPages, readMemory, readPages, textOf, undoPages, type PageKind } from "./shopify-pages"
 import { TAGS_HANDLE, anyTag, publishTags, readTags, removeTags, wantedTags } from "./shopify-tags"
@@ -97,6 +99,11 @@ export interface SiteStore {
   history(siteId: string): Promise<ScanSummary[]>
   setFixState(siteId: string, checkId: string, state: FixState): Promise<void>
   fixStates(siteId: string): Promise<Record<string, FixState>>
+  createJob(siteId: string, checkId: string, prompt: string): Promise<AgentJob>
+  getJob(id: string): Promise<AgentJob | null>
+  updateJob(id: string, fields: Partial<Pick<AgentJob, "status" | "patch" | "summary" | "error" | "finished_at">>): Promise<void>
+  latestJob(siteId: string, checkId: string): Promise<AgentJob | null>
+  jobsSince(siteId: string, sinceIso: string): Promise<number>
   getContact(siteId: string): Promise<Contact | null>
   setContact(siteId: string, c: Contact): Promise<void>
   getProfile(siteId: string): Promise<Profile | null>
@@ -123,6 +130,7 @@ export const newToken = () => randomBytes(24).toString("base64url")
 
 export function memoryStore(): SiteStore {
   const sites: SiteRow[] = []
+  const jobs = new Map<string, AgentJob>()
   const scans = new Map<string, { scanned_at: string; score: number | null; label: string; result: AuditResult }[]>()
   const states = new Map<string, Record<string, FixState>>()
   const profiles = new Map<string, Profile>()
@@ -190,6 +198,24 @@ export function memoryStore(): SiteStore {
     },
     async fixStates(siteId) {
       return { ...(states.get(siteId) ?? {}) }
+    },
+    async createJob(siteId, checkId, prompt) {
+      const job: AgentJob = { id: `00000000-0000-4000-8000-${String(jobs.size + 1).padStart(12, "0")}`, site_id: siteId, check_id: checkId, status: "queued", prompt, patch: "", summary: "", error: "", created_at: new Date().toISOString(), finished_at: null }
+      jobs.set(job.id, job)
+      return job
+    },
+    async getJob(id) {
+      return jobs.get(id) ?? null
+    },
+    async updateJob(id, fields) {
+      const j = jobs.get(id)
+      if (j) Object.assign(j, fields)
+    },
+    async latestJob(siteId, checkId) {
+      return [...jobs.values()].filter((j) => j.site_id === siteId && j.check_id === checkId).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
+    },
+    async jobsSince(siteId, sinceIso) {
+      return [...jobs.values()].filter((j) => j.site_id === siteId && j.created_at >= sinceIso).length
     },
     async getContact(siteId) {
       return contacts.get(siteId) ?? null
@@ -359,6 +385,25 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
         method: "POST", body: rows.map((r) => ({ site_id: siteId, theme_id: themeId, ...r })), prefer: "resolution=ignore-duplicates,return=minimal",
       })
     },
+    async createJob(siteId, checkId, prompt) {
+      const rows = (await call("agent_jobs", { method: "POST", body: { site_id: siteId, check_id: checkId, prompt }, prefer: "return=representation" })) as AgentJob[]
+      return rows[0] as AgentJob
+    },
+    async getJob(id) {
+      const rows = (await call(`agent_jobs?id=eq.${eq(id)}&select=*&limit=1`)) as AgentJob[]
+      return rows[0] ?? null
+    },
+    async updateJob(id, fields) {
+      await call(`agent_jobs?id=eq.${eq(id)}`, { method: "PATCH", body: fields, prefer: "return=minimal" })
+    },
+    async latestJob(siteId, checkId) {
+      const rows = (await call(`agent_jobs?site_id=eq.${eq(siteId)}&check_id=eq.${eq(checkId)}&select=*&order=created_at.desc&limit=1`)) as AgentJob[]
+      return rows[0] ?? null
+    },
+    async jobsSince(siteId, sinceIso) {
+      const rows = (await call(`agent_jobs?site_id=eq.${eq(siteId)}&created_at=gte.${eq(sinceIso)}&select=id`)) as unknown[]
+      return rows.length
+    },
     async getContact(siteId) {
       const rows = (await call(`business_contacts?site_id=eq.${eq(siteId)}&select=phone,email,street,locality,region,postcode,country&limit=1`)) as Contact[]
       return rows[0] ?? null
@@ -444,6 +489,12 @@ export interface SiteRequest {
   what?: unknown
   answers?: unknown
   pages?: unknown
+  job_id?: unknown
+  consent?: unknown
+  agent_key?: unknown
+  patch?: unknown
+  summary?: unknown
+  error?: unknown
   password?: unknown
   client: string
 }
@@ -459,6 +510,10 @@ export interface SiteDeps extends Deps {
   askerLimits?: { perSiteHours: number; dailyRuns: number }
   /** how long one question, or the reading of the answers, may take before it counts as failed */
   askerStepMs?: number
+  /** the GitHub Actions agent that writes theme fixes as patches; without it the page offers nothing of the kind */
+  agent?: AgentConfig | null
+  /** how GitHub is called; tests give their own */
+  agentFetch?: (url: string, init: RequestInit) => Promise<{ status: number }>
   /** connecting a Shopify store; without it the page offers nothing of the kind */
   shopify?: ShopifyConfig | null
   /** how the store's Admin API is called; tests give their own */
@@ -593,6 +648,41 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       if (password && scanned.password === "used" && deps.secretKey) await store.setPassword(site.id, encryptToken(deps.secretKey, password))
       await store.addScan(site.id, { scanned_at: scanned.result.scanned_at, score: scanned.result.score, label: scanned.result.label, result: scanned.result })
       return { status: 200, body: { token, ...(await viewOf(store, site, { scanned_at: scanned.result.scanned_at, result: scanned.result }, asking)) } }
+    }
+
+    // The GitHub job proves itself with the agent key, not an owner's page token. It may only fetch the files of one job and
+    // write that job's patch back; it can reach nothing else.
+    if (req.action === "agent_pull" || req.action === "agent_push") {
+      if (!deps.agent || !keyOk(req.agent_key, deps.agent.key)) return fail(403, "forbidden", "Not allowed.")
+      const job = typeof req.job_id === "string" && /^[0-9a-f-]{36}$/.test(req.job_id) ? await store.getJob(req.job_id) : null
+      if (!job) return fail(404, "not_found", "No such job.")
+      if (req.action === "agent_pull") {
+        if (job.status !== "queued") return fail(409, "not_queued", "This job already started.")
+        const access = deps.shopify ? await accessTokenFor(deps.shopify, store, job.site_id).catch(() => null) : null
+        if (!access) {
+          await store.updateJob(job.id, { status: "failed", error: "The Shopify store is not connected.", finished_at: new Date().toISOString() })
+          return fail(409, "not_connected", "Connect the Shopify store first.")
+        }
+        const admin = { ...access, fetch: deps.shopifyFetch }
+        const live = (await listThemes(admin)).find((t) => t.role === "MAIN")
+        if (!live) {
+          await store.updateJob(job.id, { status: "failed", error: "There is no live theme to read.", finished_at: new Date().toISOString() })
+          return fail(409, "no_theme", "There is no live theme to read.")
+        }
+        const files = await themeSources(admin, live.id)
+        await store.updateJob(job.id, { status: "running" })
+        return { status: 200, body: { prompt: job.prompt, files } }
+      }
+      if (job.status !== "running") return fail(409, "not_running", "This job is not running.")
+      const patch = typeof req.patch === "string" ? req.patch : ""
+      if (patch.length > MAX_PATCH) {
+        await store.updateJob(job.id, { status: "failed", error: "The change was too large to show.", finished_at: new Date().toISOString() })
+        return { status: 200, body: { ok: true } }
+      }
+      const failedText = typeof req.error === "string" ? req.error.slice(0, 300) : ""
+      if (failedText || !patch.trim()) await store.updateJob(job.id, { status: "failed", error: failedText || "The agent made no change.", finished_at: new Date().toISOString() })
+      else await store.updateJob(job.id, { status: "done", patch, summary: typeof req.summary === "string" ? req.summary.slice(0, 600) : "", finished_at: new Date().toISOString() })
+      return { status: 200, body: { ok: true } }
     }
 
     if (typeof req.token !== "string" || req.token.length < 20 || req.token.length > 200) return fail(404, "not_found", "This page does not exist.")
@@ -838,6 +928,31 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
         throw err
       }
+    }
+    if (req.action === "agent_start" || req.action === "agent_status") {
+      if (!deps.agent) return fail(503, "agent_off", "The Fixer agent is not switched on yet.")
+      const checkId = typeof req.check_id === "string" ? req.check_id : ""
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      const view = (j: AgentJob | null) => (j ? { id: j.id, status: j.status, summary: j.summary, patch: j.patch, error: j.error, created_at: j.created_at } : null)
+      if (req.action === "agent_status") return { status: 200, body: { job: view(await store.latestJob(site.id, checkId)) } }
+      if (req.consent !== true) return fail(400, "consent", "Confirm that your theme code may be sent to the AI model first.")
+      const r = scan.result as AuditResult & { platform?: string; platform_guess?: string }
+      const fix = r.fixes.find((f) => f.check_id === checkId && f.status !== "platform_held")
+      const row = r.checks.find((c) => c.id === checkId) as { id: string; evidence?: string; details?: Record<string, unknown> } | undefined
+      if (!fix || !row) return fail(409, "nothing_to_fix", "There is nothing open to fix for this item.")
+      const running = await store.latestJob(site.id, checkId)
+      if (running && (running.status === "queued" || running.status === "running") && Date.now() - Date.parse(running.created_at) < 30 * 60_000) return fail(409, "already_running", "The agent is already working on this.")
+      if ((await store.jobsSince(site.id, new Date(Date.now() - 86_400_000).toISOString())) >= JOBS_PER_DAY) return fail(429, "too_many", `The agent can run ${JOBS_PER_DAY} times a day for one page. Try again tomorrow.`)
+      const platform = site.platform || r.platform || r.platform_guess || "shopify"
+      const prompt = fixPrompt(checkId, { check_id: checkId, tier: fix.tier, evidence: row.evidence ?? "", details: row.details }, site.url, platform, "en")
+      const job = await store.createJob(site.id, checkId, prompt)
+      const sent = await dispatchJob(deps.agent, job.id, deps.agentFetch as never).catch(() => ({ ok: false, status: 0 }))
+      if (!sent.ok) {
+        await store.updateJob(job.id, { status: "failed", error: "The agent could not be started.", finished_at: new Date().toISOString() })
+        return fail(502, "dispatch_failed", "The agent could not be started. Try again in a minute.")
+      }
+      return { status: 200, body: { job: view(job) } }
     }
     if (req.action === "shopify_probe") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")

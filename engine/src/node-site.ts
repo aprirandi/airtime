@@ -2,9 +2,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { clientOf } from "./node"
 import { geminiProvider } from "./asker"
+import { agentFromEnv } from "./agent"
 import { handleSite, shopifyFromEnv, storeFromEnv, type SiteDeps } from "./sites"
 
-const MAX_BODY = 8192
+// the agent job sends back a patch of up to 200 000 characters; every other request is small
+const MAX_BODY = 262144
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -43,6 +45,7 @@ export function depsFromEnv(env: Record<string, string | undefined> = process.en
   return {
     store: storeFromEnv(env),
     shopify: shopifyFromEnv(env),
+    agent: agentFromEnv(env),
     secretKey: env["TOKEN_ENCRYPTION_KEY"] || undefined,
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs },

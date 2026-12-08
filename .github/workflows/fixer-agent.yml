@@ -1,0 +1,39 @@
+name: Fixer agent
+
+# Writes a fix to an owner's theme code as a patch, with a free AI model (OpenCode). Started by Airtime for one job.
+# This repository is public, so the job prints no theme code and uploads no artifact: it fetches the files from Airtime,
+# and sends only the patch back. It writes nothing to any store.
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Airtime job id (not a secret: the job also needs the AGENT_KEY secret)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fixer-agent
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: agent
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install OpenCode
+        run: npm install --no-save --silent opencode-ai
+      - name: Run the agent (prints only a status line)
+        env:
+          AGENT_KEY: ${{ secrets.AGENT_KEY }}
+          AIRTIME_API: ${{ vars.AIRTIME_API }}
+          AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: node agent/run.mjs
