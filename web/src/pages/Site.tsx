@@ -237,52 +237,51 @@ function SiteFix({ fix, meta, view, busy, onChoose }: { fix: Fix; meta: FixMeta;
   )
 }
 
-/** A store still behind its storefront password: the check saw only the password page, so the owner can give the password to read the store itself. */
-function StorefrontCard({ view, busy, notice, onSet, onClear }: { view: SiteView; busy: boolean; notice: string; onSet: (password: string) => void; onClear: () => void }) {
+/** Under the store's name, when the store is behind its storefront password: the field for it, and where a refusal is said. Nothing when the store is open. */
+function StorefrontInline({ view, busy, notice, onSet, onClear }: { view: SiteView; busy: boolean; notice: string; onSet: (password: string) => void; onClear: () => void }) {
   const { t } = useI18n()
   const [password, setPassword] = useState("")
   const sf = view.storefront
   if (!sf?.enabled || view.site.platform_used !== "shopify" || !(sf.protected || sf.saved)) return null
+  const reading = sf.saved && !sf.protected
   return (
-    <Card>
-      <CardContent className="space-y-3 pt-6 text-sm">
-        {sf.saved && !sf.protected ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{t("storefront.saved")}</span>
-            <Button size="sm" variant="outline" disabled={busy} onClick={onClear}>
-              {t("storefront.remove")}
+    <div className="mt-2 space-y-1.5">
+      {reading ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Check className="text-success size-3.5" aria-hidden="true" />
+          <span className="text-muted-foreground">{t("storefront.saved")}</span>
+          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={busy} onClick={onClear}>
+            {t("storefront.remove")}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (password) onSet(password)
+            }}
+          >
+            <input
+              type="password"
+              autoComplete="off"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-label={t("storefront.label")}
+              placeholder={t("storefront.label")}
+              className="border-input bg-background h-8 w-56 rounded-md border px-2.5 text-sm"
+            />
+            <Button type="submit" size="sm" disabled={busy || !password}>
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              {t("storefront.read")}
             </Button>
-          </div>
-        ) : (
-          <>
-            <div className="font-medium">{t("storefront.title")}</div>
-            <p className="text-muted-foreground text-xs">{t("storefront.intro")}</p>
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (password) onSet(password)
-              }}
-            >
-              <input
-                type="password"
-                autoComplete="off"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                aria-label={t("storefront.label")}
-                placeholder={t("storefront.label")}
-                className="border-input bg-background h-9 min-w-64 flex-1 rounded-md border px-3 text-sm"
-              />
-              <Button type="submit" size="sm" disabled={busy || !password}>
-                {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                {t("storefront.read")}
-              </Button>
-            </form>
-          </>
-        )}
-        {notice && <p className="text-destructive text-xs">{t(`storefront.notice.${notice}`)}</p>}
-      </CardContent>
-    </Card>
+          </form>
+          <p className="text-muted-foreground text-xs">{t("storefront.short")}</p>
+        </>
+      )}
+      {notice && <p className="text-destructive text-xs">{t(`storefront.notice.${notice}`)}</p>}
+    </div>
   )
 }
 
@@ -520,6 +519,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{view.site.host}</h1>
             <p className="text-muted-foreground text-sm">{t("site.checked", { d: fmtDate(audit.scanned_at.slice(0, 10)) })}{view.site.platform_used ? ` · ${PLATFORM_NAME[view.site.platform_used] ?? view.site.platform_used}${view.site.platform ? "" : t("site.detected")}` : ""}</p>
+            <StorefrontInline view={view} busy={busy} notice={notice} onSet={(pw) => void act(() => passwordSet(token, pw))} onClear={() => void act(() => passwordClear(token))} />
             <p className="text-muted-foreground mt-1 text-xs">{t("site.linkShort")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -655,7 +655,6 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
           {flash && (
             <p className={cn("rounded-lg border p-3 text-sm", flash === "ok" ? "border-success text-success" : "border-destructive text-destructive")}>{t(`shopify.flash.${flash}`)}</p>
           )}
-          <StorefrontCard view={view} busy={busy} notice={notice} onSet={(pw) => void act(() => passwordSet(token, pw))} onClear={() => void act(() => passwordClear(token))} />
           {notice && !(view.storefront?.protected || view.storefront?.saved) && <p className="text-destructive text-sm">{t(`storefront.notice.${notice}`)}</p>}
           {shopifyOpen && view.shopify?.enabled && view.site.platform_used === "shopify" && (
             <ShopifyCard view={view} token={token} busy={busy} onDisconnect={() => void act(() => shopifyDisconnect(token))} onClose={() => setShopifyOpen(false)} />
