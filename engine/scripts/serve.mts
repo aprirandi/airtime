@@ -26,16 +26,21 @@ const auPages: Record<string, string> = {
 }
 // A made-up Shopify store behind its storefront password ("open sesame"): the real page only for a visitor with the cookie
 const LOCKED = "locked-demo.example.com"
-const passwordPage = `<html><head><title>Opening soon</title></head><body><form method="post" action="/password"><input type="hidden" name="form_type" value="storefront_password"><input type="password" name="password"></form></body></html>`
+const passwordPage = `<html><head><title>Opening soon</title></head><body><form method="post" action="/password"><input type="hidden" name="authenticity_token" value="local-token"><input type="password" name="password"></form></body></html>`
 const lockedStore = `<html lang="en"><head><title>Locked Demo</title><script src="https://cdn.shopify.com/s/a.js"></script><meta name="description" content="Handmade candles and soap, poured in small batches and shipped across Australia."></head><body><h1>Locked Demo</h1><p>${"We make candles and soap by hand. ".repeat(12)}</p></body></html>`
 const html = (url: string, body: string, headers: Record<string, string> = {}, status = 200) =>
   new Response(url, { status, finalUrl: url, headers: { "content-type": "text/html; charset=utf-8", ...headers }, body: new TextEncoder().encode(body), chain: [], error: "" })
 const fake: Fetcher = async (rawUrl, o) => {
   if (rawUrl.includes(LOCKED)) {
     const path = new URL(rawUrl).pathname
-    if (path === "/password" && o?.method === "POST") return new URLSearchParams(o.body ?? "").get("password") === "open sesame" ? html(rawUrl, "", { "set-cookie": "storefront_digest=good; path=/" }, 302) : html(rawUrl, passwordPage)
+    if (path === "/password" && o?.method === "POST") {
+      const f = new URLSearchParams(o.body ?? "")
+      const ok = f.get("password") === "open sesame" && f.get("authenticity_token") === "local-token" && Boolean(o.cookie?.value.includes("_shopify_essential=s1"))
+      return ok ? html(rawUrl, "", { "set-cookie": "storefront_digest=good; path=/" }, 302) : html(rawUrl, passwordPage)
+    }
+    if (path === "/password") return html(rawUrl, passwordPage, { "set-cookie": "_shopify_essential=s1; path=/" })
     if (path !== "/") return new Response(rawUrl, { status: 404, finalUrl: rawUrl })
-    return html(rawUrl, o?.cookie?.value === "storefront_digest=good" ? lockedStore : passwordPage)
+    return html(rawUrl, o?.cookie?.value.includes("storefront_digest=good") ? lockedStore : passwordPage)
   }
   if (rawUrl.includes(AU)) {
     const path = new URL(rawUrl).pathname

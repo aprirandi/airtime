@@ -1544,11 +1544,11 @@ var require_request = __commonJS({
           }
         } else if (headers && typeof headers === "object") {
           if (headers[Symbol.iterator]) {
-            for (const header of headers) {
-              if (!Array.isArray(header) || header.length !== 2) {
+            for (const header2 of headers) {
+              if (!Array.isArray(header2) || header2.length !== 2) {
                 throw new InvalidArgumentError("headers must be in key-value pair format");
               }
-              processHeader(this, header[0], header[1]);
+              processHeader(this, header2[0], header2[1]);
             }
           } else {
             const keys = Object.keys(headers);
@@ -3945,9 +3945,9 @@ var require_util2 = __commonJS({
       return "success";
     }
     function appendFetchMetadata(httpRequest) {
-      let header = null;
-      header = httpRequest.mode;
-      httpRequest.headersList.set("sec-fetch-mode", header, true);
+      let header2 = null;
+      header2 = httpRequest.mode;
+      httpRequest.headersList.set("sec-fetch-mode", header2, true);
     }
     function appendRequestOriginHeader(request2) {
       let serializedOrigin = request2.origin;
@@ -6299,22 +6299,22 @@ var require_client_h1 = __commonJS({
       if (blocking) {
         socket[kBlocking] = true;
       }
-      let header = `${method} ${path} HTTP/1.1\r
+      let header2 = `${method} ${path} HTTP/1.1\r
 `;
       if (typeof host === "string") {
-        header += `host: ${host}\r
+        header2 += `host: ${host}\r
 `;
       } else {
-        header += client[kHostHeader];
+        header2 += client[kHostHeader];
       }
       if (upgrade) {
-        header += `connection: upgrade\r
+        header2 += `connection: upgrade\r
 upgrade: ${upgrade}\r
 `;
       } else if (client[kPipelining] && !socket[kReset]) {
-        header += "connection: keep-alive\r\n";
+        header2 += "connection: keep-alive\r\n";
       } else {
-        header += "connection: close\r\n";
+        header2 += "connection: close\r\n";
       }
       if (Array.isArray(headers)) {
         for (let n = 0; n < headers.length; n += 2) {
@@ -6322,41 +6322,41 @@ upgrade: ${upgrade}\r
           const val = headers[n + 1];
           if (Array.isArray(val)) {
             for (let i = 0; i < val.length; i++) {
-              header += `${key}: ${val[i]}\r
+              header2 += `${key}: ${val[i]}\r
 `;
             }
           } else {
-            header += `${key}: ${val}\r
+            header2 += `${key}: ${val}\r
 `;
           }
         }
       }
       if (channels.sendHeaders.hasSubscribers) {
-        channels.sendHeaders.publish({ request: request2, headers: header, socket });
+        channels.sendHeaders.publish({ request: request2, headers: header2, socket });
       }
       if (!body || bodyLength === 0) {
-        writeBuffer(abort, null, client, request2, socket, contentLength, header, expectsPayload);
+        writeBuffer(abort, null, client, request2, socket, contentLength, header2, expectsPayload);
       } else if (util.isBuffer(body)) {
-        writeBuffer(abort, body, client, request2, socket, contentLength, header, expectsPayload);
+        writeBuffer(abort, body, client, request2, socket, contentLength, header2, expectsPayload);
       } else if (util.isBlobLike(body)) {
         if (typeof body.stream === "function") {
-          writeIterable(abort, body.stream(), client, request2, socket, contentLength, header, expectsPayload);
+          writeIterable(abort, body.stream(), client, request2, socket, contentLength, header2, expectsPayload);
         } else {
-          writeBlob(abort, body, client, request2, socket, contentLength, header, expectsPayload);
+          writeBlob(abort, body, client, request2, socket, contentLength, header2, expectsPayload);
         }
       } else if (util.isStream(body)) {
-        writeStream(abort, body, client, request2, socket, contentLength, header, expectsPayload);
+        writeStream(abort, body, client, request2, socket, contentLength, header2, expectsPayload);
       } else if (util.isIterable(body)) {
-        writeIterable(abort, body, client, request2, socket, contentLength, header, expectsPayload);
+        writeIterable(abort, body, client, request2, socket, contentLength, header2, expectsPayload);
       } else {
         assert(false);
       }
       return true;
     }
-    function writeStream(abort, body, client, request2, socket, contentLength, header, expectsPayload) {
+    function writeStream(abort, body, client, request2, socket, contentLength, header2, expectsPayload) {
       assert(contentLength !== 0 || client[kRunning] === 0, "stream body cannot be pipelined");
       let finished = false;
-      const writer = new AsyncWriter({ abort, socket, request: request2, contentLength, client, expectsPayload, header });
+      const writer = new AsyncWriter({ abort, socket, request: request2, contentLength, client, expectsPayload, header: header2 });
       const onData = function(chunk) {
         if (finished) {
           return;
@@ -6422,22 +6422,22 @@ upgrade: ${upgrade}\r
         setImmediate(onClose);
       }
     }
-    function writeBuffer(abort, body, client, request2, socket, contentLength, header, expectsPayload) {
+    function writeBuffer(abort, body, client, request2, socket, contentLength, header2, expectsPayload) {
       try {
         if (!body) {
           if (contentLength === 0) {
-            socket.write(`${header}content-length: 0\r
+            socket.write(`${header2}content-length: 0\r
 \r
 `, "latin1");
           } else {
             assert(contentLength === null, "no body must not have content length");
-            socket.write(`${header}\r
+            socket.write(`${header2}\r
 `, "latin1");
           }
         } else if (util.isBuffer(body)) {
           assert(contentLength === body.byteLength, "buffer body must have content length");
           socket.cork();
-          socket.write(`${header}content-length: ${contentLength}\r
+          socket.write(`${header2}content-length: ${contentLength}\r
 \r
 `, "latin1");
           socket.write(body);
@@ -6453,7 +6453,7 @@ upgrade: ${upgrade}\r
         abort(err);
       }
     }
-    async function writeBlob(abort, body, client, request2, socket, contentLength, header, expectsPayload) {
+    async function writeBlob(abort, body, client, request2, socket, contentLength, header2, expectsPayload) {
       assert(contentLength === body.size, "blob body must have content length");
       try {
         if (contentLength != null && contentLength !== body.size) {
@@ -6461,7 +6461,7 @@ upgrade: ${upgrade}\r
         }
         const buffer = Buffer.from(await body.arrayBuffer());
         socket.cork();
-        socket.write(`${header}content-length: ${contentLength}\r
+        socket.write(`${header2}content-length: ${contentLength}\r
 \r
 `, "latin1");
         socket.write(buffer);
@@ -6476,7 +6476,7 @@ upgrade: ${upgrade}\r
         abort(err);
       }
     }
-    async function writeIterable(abort, body, client, request2, socket, contentLength, header, expectsPayload) {
+    async function writeIterable(abort, body, client, request2, socket, contentLength, header2, expectsPayload) {
       assert(contentLength !== 0 || client[kRunning] === 0, "iterator body cannot be pipelined");
       let callback = null;
       function onDrain() {
@@ -6495,7 +6495,7 @@ upgrade: ${upgrade}\r
         }
       });
       socket.on("close", onDrain).on("drain", onDrain);
-      const writer = new AsyncWriter({ abort, socket, request: request2, contentLength, client, expectsPayload, header });
+      const writer = new AsyncWriter({ abort, socket, request: request2, contentLength, client, expectsPayload, header: header2 });
       try {
         for await (const chunk of body) {
           if (socket[kError]) {
@@ -6513,19 +6513,19 @@ upgrade: ${upgrade}\r
       }
     }
     var AsyncWriter = class {
-      constructor({ abort, socket, request: request2, contentLength, client, expectsPayload, header }) {
+      constructor({ abort, socket, request: request2, contentLength, client, expectsPayload, header: header2 }) {
         this.socket = socket;
         this.request = request2;
         this.contentLength = contentLength;
         this.client = client;
         this.bytesWritten = 0;
         this.expectsPayload = expectsPayload;
-        this.header = header;
+        this.header = header2;
         this.abort = abort;
         socket[kWriting] = true;
       }
       write(chunk) {
-        const { socket, request: request2, contentLength, client, bytesWritten, expectsPayload, header } = this;
+        const { socket, request: request2, contentLength, client, bytesWritten, expectsPayload, header: header2 } = this;
         if (socket[kError]) {
           throw socket[kError];
         }
@@ -6548,10 +6548,10 @@ upgrade: ${upgrade}\r
             socket[kReset] = true;
           }
           if (contentLength === null) {
-            socket.write(`${header}transfer-encoding: chunked\r
+            socket.write(`${header2}transfer-encoding: chunked\r
 `, "latin1");
           } else {
-            socket.write(`${header}content-length: ${contentLength}\r
+            socket.write(`${header2}content-length: ${contentLength}\r
 \r
 `, "latin1");
           }
@@ -6575,7 +6575,7 @@ ${len.toString(16)}\r
         return ret;
       }
       end() {
-        const { socket, contentLength, client, bytesWritten, expectsPayload, header, request: request2 } = this;
+        const { socket, contentLength, client, bytesWritten, expectsPayload, header: header2, request: request2 } = this;
         request2.onRequestSent();
         socket[kWriting] = false;
         if (socket[kError]) {
@@ -6586,11 +6586,11 @@ ${len.toString(16)}\r
         }
         if (bytesWritten === 0) {
           if (expectsPayload) {
-            socket.write(`${header}content-length: 0\r
+            socket.write(`${header2}content-length: 0\r
 \r
 `, "latin1");
           } else {
-            socket.write(`${header}\r
+            socket.write(`${header2}\r
 `, "latin1");
           }
         } else if (contentLength === null) {
@@ -7320,15 +7320,15 @@ var require_redirect_handler = __commonJS({
         }
       }
     }
-    function shouldRemoveHeader(header, removeContent, unknownOrigin) {
-      if (header.length === 4) {
-        return util.headerNameToString(header) === "host";
+    function shouldRemoveHeader(header2, removeContent, unknownOrigin) {
+      if (header2.length === 4) {
+        return util.headerNameToString(header2) === "host";
       }
-      if (removeContent && util.headerNameToString(header).startsWith("content-")) {
+      if (removeContent && util.headerNameToString(header2).startsWith("content-")) {
         return true;
       }
-      if (unknownOrigin && (header.length === 13 || header.length === 6 || header.length === 19)) {
-        const name = util.headerNameToString(header);
+      if (unknownOrigin && (header2.length === 13 || header2.length === 6 || header2.length === 19)) {
+        const name = util.headerNameToString(header2);
         return name === "authorization" || name === "cookie" || name === "proxy-authorization";
       }
       return false;
@@ -11716,14 +11716,14 @@ var require_headers = __commonJS({
     function fill(headers, object) {
       if (Array.isArray(object)) {
         for (let i = 0; i < object.length; ++i) {
-          const header = object[i];
-          if (header.length !== 2) {
+          const header2 = object[i];
+          if (header2.length !== 2) {
             throw webidl.errors.exception({
               header: "Headers constructor",
-              message: `expected name/value pair to be length 2, found ${header.length}.`
+              message: `expected name/value pair to be length 2, found ${header2.length}.`
             });
           }
-          appendHeader(headers, header[0], header[1]);
+          appendHeader(headers, header2[0], header2[1]);
         }
       } else if (typeof object === "object" && object !== null) {
         const keys = Object.keys(object);
@@ -15167,10 +15167,10 @@ var require_util5 = __commonJS({
       const serializedB = URLSerializer(B, excludeFragment);
       return serializedA === serializedB;
     }
-    function getFieldValues(header) {
-      assert(header !== null);
+    function getFieldValues(header2) {
+      assert(header2 !== null);
       const values = [];
-      for (let value of header.split(",")) {
+      for (let value of header2.split(",")) {
         value = value.trim();
         if (isValidHeaderName(value)) {
           values.push(value);
@@ -16069,20 +16069,20 @@ var require_parse = __commonJS({
     var { isCTLExcludingHtab } = require_util6();
     var { collectASequenceOfCodePointsFast } = require_data_url();
     var assert = require("node:assert");
-    function parseSetCookie(header) {
-      if (isCTLExcludingHtab(header)) {
+    function parseSetCookie(header2) {
+      if (isCTLExcludingHtab(header2)) {
         return null;
       }
       let nameValuePair = "";
       let unparsedAttributes = "";
       let name = "";
       let value = "";
-      if (header.includes(";")) {
+      if (header2.includes(";")) {
         const position = { position: 0 };
-        nameValuePair = collectASequenceOfCodePointsFast(";", header, position);
-        unparsedAttributes = header.slice(position.position);
+        nameValuePair = collectASequenceOfCodePointsFast(";", header2, position);
+        unparsedAttributes = header2.slice(position.position);
       } else {
-        nameValuePair = header;
+        nameValuePair = header2;
       }
       if (!nameValuePair.includes("=")) {
         value = nameValuePair;
@@ -19748,10 +19748,10 @@ var Tokenizer = class {
   decodeEntities;
   recognizeSelfClosing;
   entityDecoder;
-  constructor({ xmlMode = false, decodeEntities = true, recognizeSelfClosing = xmlMode }, cbs) {
+  constructor({ xmlMode = false, decodeEntities: decodeEntities2 = true, recognizeSelfClosing = xmlMode }, cbs) {
     this.cbs = cbs;
     this.xmlMode = xmlMode;
-    this.decodeEntities = decodeEntities;
+    this.decodeEntities = decodeEntities2;
     this.recognizeSelfClosing = recognizeSelfClosing;
     this.entityDecoder = new EntityDecoder(xmlMode ? xmlDecodeTree : htmlDecodeTree, (cp, consumed) => this.emitCodePoint(cp, consumed));
   }
@@ -21780,9 +21780,9 @@ function public_no_login(snap) {
 }
 function not_noindex(snap) {
   const robotsMeta = ["robots", "googlebot", "bingbot"].map((n) => metaContent(snap.homePage, n)).join(" ").toLowerCase();
-  const header = snap.home.header("x-robots-tag").toLowerCase();
-  if (robotsMeta.includes("noindex") || header.includes("noindex")) {
-    const sources2 = [...robotsMeta.includes("noindex") ? ["meta tag"] : [], ...header.includes("noindex") ? ["X-Robots-Tag header"] : []];
+  const header2 = snap.home.header("x-robots-tag").toLowerCase();
+  if (robotsMeta.includes("noindex") || header2.includes("noindex")) {
+    const sources2 = [...robotsMeta.includes("noindex") ? ["meta tag"] : [], ...header2.includes("noindex") ? ["X-Robots-Tag header"] : []];
     return failed("The homepage tells search engines not to index it (noindex).", { sources: sources2 });
   }
   return passed("No noindex in the homepage's meta tags or headers.");
@@ -23287,28 +23287,73 @@ function detectPlatform(html) {
 function isPasswordPage(html) {
   return /<form[^>]+action=["']\/password["']/i.test(html) || /name=["']form_type["'][^>]*value=["']storefront_password["']/i.test(html);
 }
-var COOKIE = /(?:^|[,;\s])(storefront_digest=[^;,\s]+)/i;
-function digestCookie(setCookie) {
-  return COOKIE.exec(setCookie)?.[1] ?? "";
+var decodeEntities = (s) => s.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#43;/g, "+").replace(/&#x2B;/gi, "+").replace(/&amp;/g, "&");
+function parsePasswordForm(html, pageUrl) {
+  const forms = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/gi) ?? [];
+  for (const form of forms) {
+    const open = /<form\b[^>]*>/i.exec(form)[0];
+    const action = decodeEntities(/action=["']([^"']*)["']/i.exec(open)?.[1] ?? "");
+    let target;
+    try {
+      target = new URL(action, pageUrl);
+    } catch {
+      continue;
+    }
+    if (!/^\/password\/?$/.test(target.pathname)) continue;
+    if (target.host !== new URL(pageUrl).host) return null;
+    const fields = {};
+    for (const input of form.match(/<input\b[^>]*>/gi) ?? []) {
+      if (!/type=["']hidden["']/i.test(input)) continue;
+      const name = /name=["']([^"']+)["']/i.exec(input)?.[1];
+      if (!name) continue;
+      fields[decodeEntities(name)] = decodeEntities(/value=["']([^"']*)["']/i.exec(input)?.[1] ?? "");
+    }
+    return { action: target.href, fields };
+  }
+  return null;
 }
+function cookiePairs(setCookie) {
+  const out = [];
+  for (const part of setCookie.split(/,\s*(?=[^=;,\s]+=)/)) {
+    const first = part.split(";")[0] ?? "";
+    const eq = first.indexOf("=");
+    if (eq > 0) out.push([first.slice(0, eq).trim(), first.slice(eq + 1).trim()]);
+  }
+  return out;
+}
+var header = (jar) => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
 function withStorefrontCookie(fetch2, host, value) {
   return (url, options = {}) => fetch2(url, { ...options, cookie: { host, value } });
 }
 async function storefrontLogin(fetch2, base, password) {
   const host = new URL(base).host;
-  const first = await fetch2(`${base}/`);
-  if (first.error || first.status === 0) return { ok: false, reason: "unreachable" };
-  if (!isPasswordPage(first.text)) return { ok: false, reason: "not_protected" };
-  const form = new URLSearchParams({ form_type: "storefront_password", utf8: "\u2713", password });
-  const posted = await fetch2(`${base}/password`, {
+  const page = await fetch2(`${base}/password`);
+  if (page.error || page.status === 0) return { ok: false, reason: "unreachable" };
+  if (!isPasswordPage(page.text)) {
+    const root = await fetch2(`${base}/`);
+    if (root.error || root.status === 0) return { ok: false, reason: "unreachable" };
+    if (!isPasswordPage(root.text)) return { ok: false, reason: "not_protected" };
+    return post(fetch2, host, base, root, password);
+  }
+  return post(fetch2, host, base, page, password);
+}
+async function post(fetch2, host, base, page, password) {
+  const pageUrl = page.finalUrl || page.url;
+  const form = parsePasswordForm(page.text, pageUrl);
+  if (!form) return { ok: false, reason: "unreachable" };
+  const jar = new Map(cookiePairs(page.header("set-cookie")));
+  const body = new URLSearchParams({ ...form.fields, password });
+  const posted = await withStorefrontCookie(fetch2, host, header(jar))(form.action, {
     method: "POST",
-    body: form.toString(),
+    body: body.toString(),
     noRedirect: true,
-    headers: { "content-type": "application/x-www-form-urlencoded" }
+    headers: { "content-type": "application/x-www-form-urlencoded", origin: new URL(base).origin, referer: pageUrl }
   });
   if (posted.error || posted.status === 0) return { ok: false, reason: "unreachable" };
-  const cookie = digestCookie(posted.header("set-cookie"));
-  if (!cookie) return { ok: false, reason: "wrong" };
+  const given = cookiePairs(posted.header("set-cookie"));
+  if (!given.some(([k]) => k === "storefront_digest")) return { ok: false, reason: "wrong" };
+  for (const [k, v] of given) jar.set(k, v);
+  const cookie = header(jar);
   const check = await withStorefrontCookie(fetch2, host, cookie)(`${base}/`);
   if (check.error || isPasswordPage(check.text)) return { ok: false, reason: "wrong" };
   return { ok: true, cookie };
@@ -24380,7 +24425,7 @@ var ProviderError = class extends Error {
 };
 var API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models";
 function geminiProvider(apiKey, models, doFetch = fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
-  const post = async (model, body) => {
+  const post2 = async (model, body) => {
     for (let attempt = 0; ; attempt++) {
       const res = await doFetch(`${API_ROOT}/${model}:generateContent`, {
         method: "POST",
@@ -24412,8 +24457,8 @@ function geminiProvider(apiKey, models, doFetch = fetch, wait = (ms) => new Prom
   };
   return {
     model: models.ask,
-    ask: (question) => post(models.ask, { contents: [{ role: "user", parts: [{ text: question }] }], generationConfig: { thinkingConfig: { thinkingLevel: "low" } } }),
-    complete: (prompt, schema, system) => post(models.work, {
+    ask: (question) => post2(models.ask, { contents: [{ role: "user", parts: [{ text: question }] }], generationConfig: { thinkingConfig: { thinkingLevel: "low" } } }),
+    complete: (prompt, schema, system) => post2(models.work, {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       systemInstruction: { parts: [{ text: system }] },
       generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: schema }
