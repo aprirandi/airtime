@@ -9,6 +9,9 @@
     },
     "api/site.js": {
       "maxDuration": 60
+    },
+    "api/shopify.js": {
+      "maxDuration": 30
     }
   },
   "rewrites": [

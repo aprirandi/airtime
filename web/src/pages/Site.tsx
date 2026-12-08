@@ -9,11 +9,12 @@ import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
 import { useI18n, type T } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { getSite, rescanSite, runAsk, setFix } from "@/lib/site"
+import { getSite, rescanSite, runAsk, setFix, shopifyConnect, shopifyDisconnect } from "@/lib/site"
 import type { BusinessCardPackage, Fix, FixChoice, Guide, SiteView } from "@/lib/types"
 import { FixList, mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
 import { FixCard } from "@/pages/Overview"
+import { FLASH_KEY, PENDING_KEY } from "@/pages/ShopifyReturn"
 
 type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "error"; code: string; message: string }
 
@@ -234,6 +235,72 @@ function SiteFix({ fix, meta, view, busy, onChoose }: { fix: Fix; meta: FixMeta;
   )
 }
 
+/** Connecting the store, so that the Fixer can later put its files in the theme for the owner. Nothing is changed by connecting. */
+function ShopifyCard({ view, token, busy, onDisconnect }: { view: SiteView; token: string; busy: boolean; onDisconnect: () => void }) {
+  const { t } = useI18n()
+  const [shop, setShop] = useState("")
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState("")
+  const connected = view.shopify?.connected
+  const connect = async () => {
+    if (!shop.trim()) return
+    setWorking(true)
+    setError("")
+    try {
+      // the private link stays in this tab, to come back to the page after Shopify
+      try {
+        sessionStorage.setItem(PENDING_KEY, token)
+      } catch {
+        /* without it the owner opens their page again from their own link */
+      }
+      const r = await shopifyConnect(token, shop.trim())
+      window.location.assign(r.url)
+    } catch (err) {
+      setWorking(false)
+      setError(err instanceof ScanFailure && err.code === "bad_shop" ? t("shopify.badShop") : t("shopify.failed"))
+    }
+  }
+  return (
+    <Card>
+      <CardContent className="space-y-3 pt-6 text-sm">
+        <div className="font-medium">{t("shopify.title")}</div>
+        {connected ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{t("shopify.connected", { s: connected.shop })}</span>
+            <Button size="sm" variant="outline" disabled={busy} onClick={onDisconnect}>
+              {t("shopify.disconnect")}
+            </Button>
+          </div>
+        ) : (
+          <>
+            <p className="text-muted-foreground text-xs">{t("shopify.intro")}</p>
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void connect()
+              }}
+            >
+              <input
+                value={shop}
+                onChange={(e) => setShop(e.target.value)}
+                placeholder="my-store.myshopify.com"
+                aria-label={t("shopify.address")}
+                className="border-input bg-background h-9 min-w-64 flex-1 rounded-md border px-3 text-sm"
+              />
+              <Button type="submit" size="sm" disabled={working || !shop.trim()}>
+                {working ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                {t("shopify.connect")}
+              </Button>
+            </form>
+            {error && <p className="text-destructive text-xs">{error}</p>}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "ask"; go: (hash: string) => void }) {
   const { t, pick } = useI18n()
   const [state, setState] = useState<State>({ kind: "loading" })
@@ -241,6 +308,16 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const [copied, setCopied] = useState(false)
   const [ask, setAsk] = useState<AskState>({ kind: "idle" })
   const triedAsk = useRef(false)
+  // what Shopify answered when the owner came back from connecting, shown once
+  const [flash] = useState(() => {
+    try {
+      const f = sessionStorage.getItem(FLASH_KEY) ?? ""
+      sessionStorage.removeItem(FLASH_KEY)
+      return f
+    } catch {
+      return ""
+    }
+  })
 
   const fail = (err: unknown) => {
     const f = err instanceof ScanFailure ? err : new ScanFailure("failed", "failed")
@@ -499,6 +576,13 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
                 </a>
               </CardContent>
             </Card>
+          )}
+
+          {flash && (
+            <p className={cn("rounded-lg border p-3 text-sm", flash === "ok" ? "border-success text-success" : "border-destructive text-destructive")}>{t(`shopify.flash.${flash}`)}</p>
+          )}
+          {view.shopify?.enabled && view.site.platform_used === "shopify" && (
+            <ShopifyCard view={view} token={token} busy={busy} onDisconnect={() => void act(() => shopifyDisconnect(token))} />
           )}
 
           <section className="space-y-3">

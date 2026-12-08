@@ -72,12 +72,26 @@ create table if not exists asker_answers (
   primary key (run_id, idx)
 );
 
+-- A page's connected Shopify store. The tokens are stored encrypted (TOKEN_ENCRYPTION_KEY on Vercel); the server decrypts them
+-- only to call Shopify for that page.
+create table if not exists shopify_connections (
+  site_id            uuid primary key references sites(id) on delete cascade,
+  shop               text not null,           -- my-store.myshopify.com
+  access_enc         text not null,
+  refresh_enc        text not null,
+  scopes             text not null default '',
+  expires_at         timestamptz not null,
+  refresh_expires_at timestamptz not null,
+  connected_at       timestamptz not null default now()
+);
+
 alter table sites enable row level security;
 alter table scans enable row level security;
 alter table fix_states enable row level security;
 alter table profiles enable row level security;
 alter table asker_runs enable row level security;
 alter table asker_answers enable row level security;
+alter table shopify_connections enable row level security;
 
 -- Newer Supabase projects do not give the API roles access to new tables by themselves. The server uses the service
 -- role, so that is the only role given access; the public anon and authenticated roles still see nothing.

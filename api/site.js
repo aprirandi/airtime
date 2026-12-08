@@ -24810,8 +24810,48 @@ function signalsPackage(platform, fixes) {
   };
 }
 
-// src/sites.ts
+// src/shopify-oauth.ts
 var import_node_crypto = require("node:crypto");
+var SCOPES = ["read_themes", "write_themes"];
+var SHOP = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
+function normalizeShop(input) {
+  if (typeof input !== "string") return null;
+  let s = input.trim().toLowerCase();
+  if (!s || s.length > 100) return null;
+  s = s.replace(/^https?:\/\//, "").replace(/[/?#].*$/, "");
+  if (!s.includes(".")) s = `${s}.myshopify.com`;
+  return SHOP.test(s) ? s : null;
+}
+var b64url = (b3) => b3.toString("base64url");
+var sign = (secret, text) => (0, import_node_crypto.createHmac)("sha256", secret).update(text).digest();
+function makeState(secret, site, shop, now = Date.now(), ttlMs = 10 * 6e4) {
+  const body = b64url(Buffer.from(JSON.stringify({ s: site, h: shop, e: now + ttlMs, n: (0, import_node_crypto.randomBytes)(8).toString("hex") })));
+  return `${body}.${b64url(sign(secret, body))}`;
+}
+function authorizeUrl(a) {
+  const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? SCOPES).join(","), redirect_uri: a.redirectUri, state: a.state });
+  return `https://${a.shop}/admin/oauth/authorize?${q}`;
+}
+
+// src/shopify-connect.ts
+function shopifyFromEnv(env = process.env) {
+  const clientId = env["SHOPIFY_CLIENT_ID"];
+  const clientSecret = env["SHOPIFY_CLIENT_SECRET"];
+  const encryptionKey = env["TOKEN_ENCRYPTION_KEY"];
+  if (!clientId || !clientSecret || !encryptionKey) return null;
+  return { clientId, clientSecret, encryptionKey, redirectUri: env["SHOPIFY_REDIRECT_URI"] || "https://airtime-ai.vercel.app/api/shopify" };
+}
+function publicConnection(c) {
+  return c ? { shop: c.shop, scopes: c.scopes, connected_at: c.connected_at } : null;
+}
+function connectStart(config, siteId, shopInput, now = Date.now()) {
+  const shop = normalizeShop(shopInput);
+  if (!shop) return { ok: false, error: "bad_shop", message: "Enter your store's address, like my-store.myshopify.com." };
+  return { ok: true, url: authorizeUrl({ shop, clientId: config.clientId, redirectUri: config.redirectUri, state: makeState(config.clientSecret, siteId, shop, now) }) };
+}
+
+// src/sites.ts
+var import_node_crypto2 = require("node:crypto");
 
 // src/tutorials.ts
 var b2 = (en, id) => ({ en, id });
@@ -25149,8 +25189,8 @@ function buildGuide(checkId, platform, draft) {
 
 // src/sites.ts
 var FIX_STATES = ["open", "self", "asked_fixer"];
-var hashToken = (token) => (0, import_node_crypto.createHash)("sha256").update(token).digest("hex");
-var newToken = () => (0, import_node_crypto.randomBytes)(24).toString("base64url");
+var hashToken = (token) => (0, import_node_crypto2.createHash)("sha256").update(token).digest("hex");
+var newToken = () => (0, import_node_crypto2.randomBytes)(24).toString("base64url");
 var StoreError = class extends Error {
   constructor(message, detail = "") {
     super(message);
@@ -25226,6 +25266,21 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
       const rows = await call(`fix_states?site_id=eq.${eq(siteId)}&select=check_id,state`);
       return Object.fromEntries(rows.map((r) => [r.check_id, r.state]));
     },
+    async getShopify(siteId) {
+      const rows = await call(`shopify_connections?site_id=eq.${eq(siteId)}&select=shop,access_enc,refresh_enc,scopes,expires_at,refresh_expires_at,connected_at&limit=1`);
+      const r = rows[0];
+      return r ? { ...r, scopes: r.scopes ? r.scopes.split(",") : [] } : null;
+    },
+    async setShopify(siteId, c) {
+      await call("shopify_connections?on_conflict=site_id", {
+        method: "POST",
+        body: { site_id: siteId, ...c, scopes: c.scopes.join(",") },
+        prefer: "resolution=merge-duplicates,return=minimal"
+      });
+    },
+    async deleteShopify(siteId) {
+      await call(`shopify_connections?site_id=eq.${eq(siteId)}`, { method: "DELETE", prefer: "return=minimal" });
+    },
     async getProfile(siteId) {
       const rows = await call(`profiles?site_id=eq.${eq(siteId)}&select=name,aliases,city,country,areas,categories&limit=1`);
       return rows[0] ?? null;
@@ -25292,13 +25347,15 @@ function scoreAt(scans, time) {
   return (before.at(-1) ?? scans[0])?.score ?? null;
 }
 async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
-  const [first, history, states, profile, askerRun, askerHistory] = await Promise.all([
+  const [first, history, states, profile, askerRun, askerHistory, connection] = await Promise.all([
     store.firstScan(site.id),
     store.history(site.id),
     store.fixStates(site.id),
     store.getProfile(site.id),
     store.latestAskerRun(site.id),
-    store.askerHistory(site.id)
+    store.askerHistory(site.id),
+    // a page must open even if the table for connections is not there yet
+    store.getShopify(site.id).catch(() => null)
   ]);
   const { fetches: _fetches, fix_drafts: drafts, profile_hint: hint, site_summary: _summary, llms_draft: llms, platform_guess: guess, ...latest } = scan.result;
   const passing = new Set(latest.checks.filter((c) => c.result === "pass").map((c) => c.id));
@@ -25318,6 +25375,8 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     // gaps in the first scan that now pass: found by the check itself, whoever did the work
     done: (first?.gaps ?? []).filter((id) => passing.has(id)),
     guides,
+    // the Shopify store connected to this page, if any: never its tokens
+    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
     packages: packagesFor(platform, drafts, latest.fixes, llms),
     hint: hint ?? null,
@@ -25335,7 +25394,7 @@ async function handleSite(req, deps = {}) {
   const store = deps.store;
   if (!store) return fail(503, "storage_off", "Saving a page for your website is not switched on yet.");
   const now = deps.now ?? Date.now;
-  const asking = { on: Boolean(deps.asker), hours: deps.askerLimits?.perSiteHours ?? 12 };
+  const asking = { on: Boolean(deps.asker), hours: deps.askerLimits?.perSiteHours ?? 12, shopify: Boolean(deps.shopify) };
   try {
     if (req.action === "create") {
       const parsed = parseAddress(req.url);
@@ -25373,6 +25432,18 @@ async function handleSite(req, deps = {}) {
       if (typeof req.check_id !== "string" || !BY_ID[req.check_id]) return fail(400, "bad_check", "Unknown item.");
       if (typeof req.state !== "string" || !FIX_STATES.includes(req.state)) return fail(400, "bad_state", "Unknown choice.");
       await store.setFixState(site.id, req.check_id, req.state);
+      const scan = await store.latestScan(site.id);
+      if (!scan) return fail(404, "not_found", "This page does not exist.");
+      return { status: 200, body: await viewOf(store, site, scan, asking) };
+    }
+    if (req.action === "shopify_connect") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
+      const started = connectStart(deps.shopify, site.id, req.shop);
+      if (!started.ok) return fail(400, started.error, started.message);
+      return { status: 200, body: { url: started.url } };
+    }
+    if (req.action === "shopify_disconnect") {
+      await store.deleteShopify(site.id);
       const scan = await store.latestScan(site.id);
       if (!scan) return fail(404, "not_found", "This page does not exist.");
       return { status: 200, body: await viewOf(store, site, scan, asking) };
@@ -25514,6 +25585,7 @@ function depsFromEnv(env = process.env) {
   const runs = Number.isInteger(daily) && daily >= 0 ? daily : 1;
   return {
     store: storeFromEnv(env),
+    shopify: shopifyFromEnv(env),
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs }
   };

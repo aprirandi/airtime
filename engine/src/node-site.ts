@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { clientOf } from "./node"
 import { geminiProvider } from "./asker"
-import { handleSite, storeFromEnv, type SiteDeps } from "./sites"
+import { handleSite, shopifyFromEnv, storeFromEnv, type SiteDeps } from "./sites"
 
 const MAX_BODY = 8192
 
@@ -42,6 +42,7 @@ export function depsFromEnv(env: Record<string, string | undefined> = process.en
   const runs = Number.isInteger(daily) && daily >= 0 ? daily : 1
   return {
     store: storeFromEnv(env),
+    shopify: shopifyFromEnv(env),
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs },
   }

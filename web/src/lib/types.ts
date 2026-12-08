@@ -223,6 +223,8 @@ export interface SiteView {
   states: Record<string, FixChoice>
   done: string[]
   guides: Record<string, Guide>
+  /** the Shopify store connected to this page; never its tokens */
+  shopify?: { enabled: boolean; connected: { shop: string; scopes: string[]; connected_at: string } | null }
   /** per open item: the package the Fixer can hand over without access, or why it cannot */
   packages?: Record<string, PackageResult>
   /** who and where the pages say the business is, for asking about it without a form */

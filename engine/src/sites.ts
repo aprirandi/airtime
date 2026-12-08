@@ -6,6 +6,7 @@
  * hash of it is stored: someone who reads the database cannot open anyone's page.
  */
 import { packagesFor } from "./package"
+import { connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
 import { fail, MemoryLimiter, parseAddress, PLATFORMS, scanAddress, type ApiResponse, type Deps, type Limiter } from "./api"
 import type { AuditResult } from "./audit"
@@ -48,6 +49,10 @@ export interface AskerRunState {
 }
 
 export interface SiteStore {
+  /** the page's Shopify store, with its tokens encrypted */
+  getShopify(siteId: string): Promise<ShopifyConnection | null>
+  setShopify(siteId: string, c: ShopifyConnection): Promise<void>
+  deleteShopify(siteId: string): Promise<void>
   createSite(site: Omit<SiteRow, "id" | "created_at">): Promise<SiteRow>
   findSite(tokenHash: string): Promise<SiteRow | null>
   addScan(siteId: string, scan: { scanned_at: string; score: number | null; label: string; result: unknown }): Promise<void>
@@ -87,7 +92,17 @@ export function memoryStore(): SiteStore {
   const profiles = new Map<string, Profile>()
   const runs: { id: string; site: string; ran_at: string; status: "running" | "done" | "failed"; questions: string[]; result: AskerResult | null }[] = []
   const answers = new Map<string, Record<number, Answered>>()
+  const shopify = new Map<string, ShopifyConnection>()
   return {
+    async getShopify(siteId) {
+      return shopify.get(siteId) ?? null
+    },
+    async setShopify(siteId, c) {
+      shopify.set(siteId, c)
+    },
+    async deleteShopify(siteId) {
+      shopify.delete(siteId)
+    },
     async createSite(site) {
       const row = { ...site, id: `site-${sites.length + 1}`, created_at: new Date().toISOString() }
       sites.push(row)
@@ -240,6 +255,19 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
       const rows = (await call(`fix_states?site_id=eq.${eq(siteId)}&select=check_id,state`)) as { check_id: string; state: FixState }[]
       return Object.fromEntries(rows.map((r) => [r.check_id, r.state]))
     },
+    async getShopify(siteId) {
+      const rows = (await call(`shopify_connections?site_id=eq.${eq(siteId)}&select=shop,access_enc,refresh_enc,scopes,expires_at,refresh_expires_at,connected_at&limit=1`)) as (Omit<ShopifyConnection, "scopes"> & { scopes: string })[]
+      const r = rows[0]
+      return r ? { ...r, scopes: r.scopes ? r.scopes.split(",") : [] } : null
+    },
+    async setShopify(siteId, c) {
+      await call("shopify_connections?on_conflict=site_id", {
+        method: "POST", body: { site_id: siteId, ...c, scopes: c.scopes.join(",") }, prefer: "resolution=merge-duplicates,return=minimal",
+      })
+    },
+    async deleteShopify(siteId) {
+      await call(`shopify_connections?site_id=eq.${eq(siteId)}`, { method: "DELETE", prefer: "return=minimal" })
+    },
     async getProfile(siteId) {
       const rows = (await call(`profiles?site_id=eq.${eq(siteId)}&select=name,aliases,city,country,areas,categories&limit=1`)) as Profile[]
       return rows[0] ?? null
@@ -298,6 +326,8 @@ export function storeFromEnv(env: Record<string, string | undefined> = process.e
   return url && key ? supabaseStore(url, key) : null
 }
 
+export { shopifyFromEnv }
+
 // ---- the service -----------------------------------------------------------------------------------
 
 export interface SiteRequest {
@@ -310,6 +340,7 @@ export interface SiteRequest {
   profile?: unknown
   run?: unknown
   i?: unknown
+  shop?: unknown
   client: string
 }
 
@@ -324,6 +355,8 @@ export interface SiteDeps extends Deps {
   askerLimits?: { perSiteHours: number; dailyRuns: number }
   /** how long one question, or the reading of the answers, may take before it counts as failed */
   askerStepMs?: number
+  /** connecting a Shopify store; without it the page offers nothing of the kind */
+  shopify?: ShopifyConfig | null
 }
 
 const defaultCreate = new MemoryLimiter(5, 60 * 60_000)
@@ -339,10 +372,12 @@ function scoreAt(scans: ScanSummary[], time: string): number | null {
 }
 
 /** What the page needs. The raw requests made during the scan and the prepared code are left out of `latest`. */
-async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on: boolean; hours: number } = { on: false, hours: 12 }) {
-  const [first, history, states, profile, askerRun, askerHistory] = await Promise.all([
+async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on: boolean; hours: number; shopify?: boolean } = { on: false, hours: 12 }) {
+  const [first, history, states, profile, askerRun, askerHistory, connection] = await Promise.all([
     store.firstScan(site.id), store.history(site.id), store.fixStates(site.id),
     store.getProfile(site.id), store.latestAskerRun(site.id), store.askerHistory(site.id),
+    // a page must open even if the table for connections is not there yet
+    store.getShopify(site.id).catch(() => null),
   ])
   const { fetches: _fetches, fix_drafts: drafts, profile_hint: hint, site_summary: _summary, llms_draft: llms, platform_guess: guess, ...latest } = scan.result as AuditResult & {
     fix_drafts?: Record<string, Record<string, unknown>>
@@ -369,6 +404,8 @@ async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on:
     // gaps in the first scan that now pass: found by the check itself, whoever did the work
     done: (first?.gaps ?? []).filter((id) => passing.has(id)),
     guides,
+    // the Shopify store connected to this page, if any: never its tokens
+    shopify: { enabled: Boolean(asking.shopify), connected: publicConnection(connection) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
     packages: packagesFor(platform, drafts, latest.fixes, llms),
     hint: hint ?? null,
@@ -385,7 +422,7 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
   const store = deps.store
   if (!store) return fail(503, "storage_off", "Saving a page for your website is not switched on yet.")
   const now = deps.now ?? Date.now
-  const asking = { on: Boolean(deps.asker), hours: deps.askerLimits?.perSiteHours ?? 12 }
+  const asking = { on: Boolean(deps.asker), hours: deps.askerLimits?.perSiteHours ?? 12, shopify: Boolean(deps.shopify) }
   try {
     if (req.action === "create") {
       const parsed = parseAddress(req.url)
@@ -425,6 +462,18 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       if (typeof req.check_id !== "string" || !BY_ID[req.check_id]) return fail(400, "bad_check", "Unknown item.")
       if (typeof req.state !== "string" || !(FIX_STATES as readonly string[]).includes(req.state)) return fail(400, "bad_state", "Unknown choice.")
       await store.setFixState(site.id, req.check_id, req.state as FixState)
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      return { status: 200, body: await viewOf(store, site, scan, asking) }
+    }
+    if (req.action === "shopify_connect") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
+      const started = connectStart(deps.shopify, site.id, req.shop)
+      if (!started.ok) return fail(400, started.error, started.message)
+      return { status: 200, body: { url: started.url } }
+    }
+    if (req.action === "shopify_disconnect") {
+      await store.deleteShopify(site.id)
       const scan = await store.latestScan(site.id)
       if (!scan) return fail(404, "not_found", "This page does not exist.")
       return { status: 200, body: await viewOf(store, site, scan, asking) }

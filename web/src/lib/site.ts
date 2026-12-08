@@ -31,6 +31,8 @@ export const saveProfile = (token: string, profile: Record<string, string>) => c
 export const askStart = (token: string) => call<{ run: string; total: number }>({ action: "ask_start", token })
 export const askStep = (token: string, run: string, i: number) => call<{ done: number; total: number; quota: boolean }>({ action: "ask_step", token, run, i })
 export const askFinish = (token: string, run: string) => call({ action: "ask_finish", token, run })
+export const shopifyConnect = (token: string, shop: string) => call<{ url: string }>({ action: "shopify_connect", token, shop })
+export const shopifyDisconnect = (token: string) => call({ action: "shopify_disconnect", token })
 export type { BusinessProfile }
 
 export interface AskProgress {
