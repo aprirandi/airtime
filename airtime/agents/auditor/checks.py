@@ -148,6 +148,14 @@ def sitemap(snap: Snapshot) -> Outcome:
     return passed(f"A valid sitemap with {entries} entries, listed in robots.txt.", entries=entries)
 
 
+def _jump_note(levels: list[int]) -> str:
+    """Where the heading order breaks when the first heading is fine: " (H2 is followed by H4, skipping a level)"."""
+    for i in range(1, len(levels)):
+        if levels[i] > levels[i - 1] + 1:
+            return f" (H{levels[i - 1]} is followed by H{levels[i]}, skipping a level)"
+    return ""
+
+
 def raw_html_content(snap: Snapshot) -> Outcome:
     home, page = snap.home, snap.home_page
     if not home.ok:
@@ -157,7 +165,7 @@ def raw_html_content(snap: Snapshot) -> Outcome:
     rules = {
         f"at least {MIN_TEXT} characters of text ({len(page.text)} found)": len(page.text) >= MIN_TEXT,
         "an H1 heading": 1 in levels,
-        "headings in order starting at H1" + ("" if sequential or not levels else f" (first is H{levels[0]})"):
+        "headings in order starting at H1" + ("" if sequential or not levels else f" (first is H{levels[0]})" if levels[0] != 1 else _jump_note(levels)):
             sequential,
         f"text is at least {MIN_RATIO:.0%} of the HTML ({page.content_ratio:.1%})":
             page.content_ratio >= MIN_RATIO,

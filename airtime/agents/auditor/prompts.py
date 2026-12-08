@@ -73,6 +73,9 @@ CONTEXT = {
         "outline": "Headings, in order: {outline}.",
         "no_headings": "The page has no headings.",
         "text": "Visible text: {chars} characters, {pct}% of the HTML.",
+        "first_ok": "The first heading is already an H1, so changing the first heading will not fix this.",
+        "jump": "The heading order breaks where an H{a} is followed by an H{b}; give that heading the level H{c} (or add the missing level).",
+        "thin": "The text is only {pct}% of the HTML (it needs 5%). The page is mostly markup, scripts and data around the text, so heading levels will not fix this: the markup around the content has to shrink, for example by moving inline scripts and JSON data out of the page.",
         "org": "The Organization entity {name}(type {type}). It has: {present}.",
         "org_lacks": " It lacks: {missing}.",
         "org_none_types": "The homepage has JSON-LD of these types, but no Organization: {types}.",
@@ -92,6 +95,9 @@ CONTEXT = {
         "outline": "Heading, berurutan: {outline}.",
         "no_headings": "Halaman tidak punya heading.",
         "text": "Teks yang terlihat: {chars} karakter, {pct}% dari HTML.",
+        "first_ok": "Heading pertama sudah H1, jadi mengubah heading pertama tidak akan memperbaiki ini.",
+        "jump": "Urutan heading putus di tempat H{a} diikuti H{b}; beri heading itu tingkat H{c} (atau tambahkan tingkat yang hilang).",
+        "thin": "Teks hanya {pct}% dari HTML (butuh 5%). Halaman ini kebanyakan markup, skrip, dan data di sekitar teks, jadi mengubah tingkat heading tidak akan memperbaikinya: markup di sekitar konten yang harus diperkecil, misalnya dengan memindahkan skrip inline dan data JSON keluar dari halaman.",
         "org": "Entitas Organization {name}(tipe {type}). Isinya: {present}.",
         "org_lacks": " Yang belum ada: {missing}.",
         "org_none_types": "Beranda punya JSON-LD bertipe ini, tapi tidak ada Organization: {types}.",
@@ -129,8 +135,18 @@ def context_lines(check_id: str, details: dict, lang: str) -> list[str]:
     if check_id == "raw_html_content" and "outline" in d:
         outline = ", ".join(f'H{lvl} "{text}"' for lvl, text in d["outline"])
         pct = f"{d.get('ratio', 0) * 100:.1f}"
-        return [_fmt(c["outline"], outline=outline) if outline else c["no_headings"],
-                _fmt(c["text"], chars=d.get("text_chars", 0), pct=pct)]
+        lines = [_fmt(c["outline"], outline=outline) if outline else c["no_headings"],
+                 _fmt(c["text"], chars=d.get("text_chars", 0), pct=pct)]
+        levels = d.get("headings") or []
+        if levels and levels[0] == 1:
+            lines.append(c["first_ok"])
+            for i in range(1, len(levels)):
+                if levels[i] > levels[i - 1] + 1:
+                    lines.append(_fmt(c["jump"], a=levels[i - 1], b=levels[i], c=levels[i - 1] + 1))
+                    break
+        if d.get("ratio", 0) < 0.05:
+            lines.append(_fmt(c["thin"], pct=pct))
+        return lines
     if check_id == "jsonld_organization":
         if "org_type" in d:
             return [_facts_org(c, d, False)]
@@ -164,7 +180,8 @@ def _platform_name(platform: str) -> str:
 def _issue_block(d: CheckDef, row: dict, site: str, platform: str, lang: str, heading: str) -> list[str]:
     t = TEXT[lang]
     i = 1 if lang == "id" else 0
-    hint = d.platform_fix.get(platform)
+    first = (row.get("details") or {}).get("headings") if d.id == "raw_html_content" else None
+    hint = None if first and first[0] == 1 else d.platform_fix.get(platform)
     group = GROUPS[d.group][i]
     tier = TIER_ID[row["tier"]] if lang == "id" else row["tier"]
     lines = [f"{heading}: {d.name if lang == 'en' else d.name_id} ({tier}, {group})",
