@@ -89,10 +89,14 @@ const themeFiles: Record<string, Record<string, string>> = {
   "gid://shopify/OnlineStoreTheme/1": { "layout/theme.liquid": "<!doctype html><html><head><title>Shop</title></head><body></body></html>" },
   "gid://shopify/OnlineStoreTheme/2": { "layout/theme.liquid": "<!doctype html><html><head><title>Shop</title></head><body></body></html>" },
 }
+let appMeta = ""
 const shopifyAdmin = async (_url: string, init?: { body?: unknown }) => {
   const b = JSON.parse(String(init?.body))
   let json: unknown
-  if (/themes\(first/.test(b.query)) json = { data: { themes: { nodes: [{ id: "gid://shopify/OnlineStoreTheme/1", name: "Dawn", role: "MAIN", updatedAt: "2026-01-01T00:00:00Z" }, { id: "gid://shopify/OnlineStoreTheme/2", name: "Dawn copy", role: "UNPUBLISHED", updatedAt: "2026-12-07T00:00:00Z" }] } } }
+  if (/currentAppInstallation \{ id \}/.test(b.query)) json = { data: { currentAppInstallation: { id: "gid://shopify/AppInstallation/7" } } }
+  else if (/metafieldsSet/.test(b.query)) { appMeta = b.variables.m[0].value; json = { data: { metafieldsSet: { userErrors: [] } } } }
+  else if (/metafield\(namespace/.test(b.query)) json = { data: { currentAppInstallation: { metafield: appMeta ? { value: appMeta } : null } } }
+  else if (/themes\(first/.test(b.query)) json = { data: { themes: { nodes: [{ id: "gid://shopify/OnlineStoreTheme/1", name: "Dawn", role: "MAIN", updatedAt: "2026-01-01T00:00:00Z" }, { id: "gid://shopify/OnlineStoreTheme/2", name: "Dawn copy", role: "UNPUBLISHED", updatedAt: "2026-12-07T00:00:00Z" }] } } }
   else if (/themeFilesUpsert/.test(b.query)) {
     for (const f of b.variables.files) themeFiles[b.variables.id]![f.filename] = f.body.value
     json = { data: { themeFilesUpsert: { userErrors: [] } } }

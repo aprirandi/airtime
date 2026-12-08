@@ -11,6 +11,7 @@ import { decryptToken, encryptToken, type FetchJson } from "./shopify-oauth"
 import { AdminError } from "./shopify-admin"
 import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./shopify-themes"
 import { applyPlan, planApply } from "./shopify-apply"
+import { activateUrl, embedStateOf, publishCard } from "./shopify-embed"
 import { accessTokenFor, connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
 import { fail, MemoryLimiter, parseAddress, PLATFORMS, scanAddress, type ApiResponse, type Deps, type Limiter } from "./api"
@@ -657,7 +658,7 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         if (!theme) return fail(404, "no_theme", "That theme is not in the store.")
         const files = await readFiles(admin, theme.id, WATCHED)
         const inspection = inspectFiles(files)
-        if (req.action === "shopify_themes") return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } }
+        if (req.action === "shopify_themes") return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)), embed: await embedStateOf(admin, theme.id).catch(() => "unknown" as const) } }
         const nope = await backUp(store, site.id, theme.id, files)
         if (nope) return nope
         return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } }
@@ -694,6 +695,30 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         const applied = await applyPlan(admin, theme.id, plan.steps)
         const after = await readFiles(admin, theme.id, WATCHED)
         return { status: 200, body: { themes, theme, inspection: inspectFiles(after), backup: summarize(await store.getBackups(site.id, theme.id)), applied: { what, ...applied } } }
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
+        throw err
+      }
+    }
+    if (req.action === "shopify_publish_card") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.")
+      const admin = { ...access, fetch: deps.shopifyFetch }
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      const r = scan.result as AuditResult & { fix_drafts?: Record<string, Record<string, unknown>>; llms_draft?: string; platform_guess?: string; platform?: string }
+      const platform = site.platform || r.platform || r.platform_guess || ""
+      const all = packagesFor(platform, r.fix_drafts, r.fixes, r.llms_draft)
+      const made = all["organization_completeness"] ?? all["jsonld_organization"]
+      const jsonld = made && made.ready ? made.package.jsonld : undefined
+      if (!jsonld) return fail(409, "nothing_to_apply", "There is nothing to publish for this item.")
+      try {
+        const published = await publishCard(admin, jsonld)
+        const themes = await listThemes(admin)
+        const live = themes.find((t) => t.role === "MAIN")
+        const embed = live ? await embedStateOf(admin, live.id).catch(() => "unknown" as const) : "unknown"
+        return { status: 200, body: { published, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId) } }
       } catch (err) {
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
         throw err

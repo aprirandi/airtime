@@ -1,0 +1,17 @@
+{%- comment -%}
+  Airtime business card: the data AI assistants read (name, description, contact, address) as JSON-LD in the head.
+  The value is written by Airtime to this app's own metafield, already escaped so it cannot close the script tag.
+  Nothing is shown to shoppers. Turn it off in Theme settings > App embeds.
+{%- endcomment -%}
+{%- assign airtime_card = app.metafields.airtime.business_card.value -%}
+{%- if airtime_card != blank -%}
+<script type="application/ld+json">{{ airtime_card }}</script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Business card",
+  "target": "head",
+  "settings": []
+}
+{% endschema %}
