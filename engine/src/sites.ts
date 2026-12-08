@@ -7,8 +7,10 @@
  */
 import { packagesFor } from "./package"
 import { shopifyDomainOf } from "./platform"
-import { decryptToken, encryptToken } from "./shopify-oauth"
-import { connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
+import { decryptToken, encryptToken, type FetchJson } from "./shopify-oauth"
+import { AdminError } from "./shopify-admin"
+import { inspectFiles, listThemes, readFiles, WATCHED } from "./shopify-themes"
+import { accessTokenFor, connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
 import { fail, MemoryLimiter, parseAddress, PLATFORMS, scanAddress, type ApiResponse, type Deps, type Limiter } from "./api"
 import type { AuditResult } from "./audit"
@@ -52,6 +54,21 @@ export interface AskerRunState {
   answers: Record<number, Answered>
 }
 
+/** What a browser may see of a backup: names, sizes, checksums, never the content. */
+export function summarize(rows: ThemeBackup[]) {
+  return rows.map((r) => ({ filename: r.filename, existed: r.existed, size: r.size, checksum: r.checksum, taken_at: r.taken_at }))
+}
+
+/** One file as it was before any change; `existed` false means the theme had no such file (undo removes it). */
+export interface ThemeBackup {
+  filename: string
+  existed: boolean
+  content: string | null
+  checksum: string
+  size: number
+  taken_at: string
+}
+
 export interface SiteStore {
   /** the page's storefront password for a store not yet public, encrypted; never returned to a browser */
   getPassword(siteId: string): Promise<string | null>
@@ -61,6 +78,9 @@ export interface SiteStore {
   getShopify(siteId: string): Promise<ShopifyConnection | null>
   setShopify(siteId: string, c: ShopifyConnection): Promise<void>
   deleteShopify(siteId: string): Promise<void>
+  /** copies of a theme's files taken before the Fixer changes anything; the first copy of a file is kept, never overwritten */
+  getBackups(siteId: string, themeId: string): Promise<ThemeBackup[]>
+  saveBackups(siteId: string, themeId: string, rows: ThemeBackup[]): Promise<void>
   createSite(site: Omit<SiteRow, "id" | "created_at">): Promise<SiteRow>
   findSite(tokenHash: string): Promise<SiteRow | null>
   addScan(siteId: string, scan: { scanned_at: string; score: number | null; label: string; result: unknown }): Promise<void>
@@ -101,6 +121,7 @@ export function memoryStore(): SiteStore {
   const runs: { id: string; site: string; ran_at: string; status: "running" | "done" | "failed"; questions: string[]; result: AskerResult | null }[] = []
   const answers = new Map<string, Record<number, Answered>>()
   const shopify = new Map<string, ShopifyConnection>()
+  const backups = new Map<string, ThemeBackup[]>()
   const passwords = new Map<string, string>()
   return {
     async getPassword(siteId) {
@@ -120,6 +141,14 @@ export function memoryStore(): SiteStore {
     },
     async deleteShopify(siteId) {
       shopify.delete(siteId)
+    },
+    async getBackups(siteId, themeId) {
+      return backups.get(`${siteId}|${themeId}`) ?? []
+    },
+    async saveBackups(siteId, themeId, rows) {
+      const key = `${siteId}|${themeId}`
+      const have = backups.get(key) ?? []
+      backups.set(key, [...have, ...rows.filter((r) => !have.some((h) => h.filename === r.filename))])
     },
     async createSite(site) {
       const row = { ...site, id: `site-${sites.length + 1}`, created_at: new Date().toISOString() }
@@ -305,6 +334,16 @@ export function supabaseStore(baseUrl: string, key: string, doFetch: FetchLike =
     async deleteShopify(siteId) {
       await call(`shopify_connections?site_id=eq.${eq(siteId)}`, { method: "DELETE", prefer: "return=minimal" })
     },
+    async getBackups(siteId, themeId) {
+      return (await call(`shopify_backups?site_id=eq.${eq(siteId)}&theme_id=eq.${eq(themeId)}&select=filename,existed,content,checksum,size,taken_at&order=filename`)) as ThemeBackup[]
+    },
+    async saveBackups(siteId, themeId, rows) {
+      if (!rows.length) return
+      // a file already saved keeps its first copy: ignore-duplicates, so a later backup never replaces the original
+      await call("shopify_backups?on_conflict=site_id,theme_id,filename", {
+        method: "POST", body: rows.map((r) => ({ site_id: siteId, theme_id: themeId, ...r })), prefer: "resolution=ignore-duplicates,return=minimal",
+      })
+    },
     async getProfile(siteId) {
       const rows = (await call(`profiles?site_id=eq.${eq(siteId)}&select=name,aliases,city,country,areas,categories&limit=1`)) as Profile[]
       return rows[0] ?? null
@@ -378,6 +417,7 @@ export interface SiteRequest {
   run?: unknown
   i?: unknown
   shop?: unknown
+  theme_id?: unknown
   password?: unknown
   client: string
 }
@@ -395,6 +435,8 @@ export interface SiteDeps extends Deps {
   askerStepMs?: number
   /** connecting a Shopify store; without it the page offers nothing of the kind */
   shopify?: ShopifyConfig | null
+  /** how the store's Admin API is called; tests give their own */
+  shopifyFetch?: FetchJson
   /** 32 random bytes that encrypt what must be kept secret (a storefront password); without it passwords are not accepted */
   secretKey?: string
   /** how often a password may be tried, so the service cannot be used to guess a store's password */
@@ -584,6 +626,35 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       const started = connectStart(deps.shopify, site.id, req.shop === undefined || req.shop === "" ? suggested : req.shop)
       if (!started.ok) return fail(400, started.error, started.message)
       return { status: 200, body: { url: started.url } }
+    }
+    if (req.action === "shopify_themes" || req.action === "shopify_backup") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.")
+      const admin = { ...access, fetch: deps.shopifyFetch }
+      const wanted = typeof req.theme_id === "string" ? req.theme_id : ""
+      try {
+        const themes = await listThemes(admin)
+        if (req.action === "shopify_themes" && !wanted) return { status: 200, body: { themes } }
+        const theme = themes.find((t) => t.id === wanted)
+        if (!theme) return fail(404, "no_theme", "That theme is not in the store.")
+        const files = await readFiles(admin, theme.id, WATCHED)
+        const inspection = inspectFiles(files)
+        if (req.action === "shopify_themes") return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } }
+        const taken = new Date().toISOString()
+        const have = new Set((await store.getBackups(site.id, theme.id)).map((b) => b.filename))
+        const rows: ThemeBackup[] = WATCHED.filter((n) => !have.has(n)).map((n) => {
+          const f = files.find((x) => x.filename === n)
+          return { filename: n, existed: Boolean(f), content: f?.content ?? null, checksum: f?.checksum ?? "", size: f?.size ?? 0, taken_at: taken }
+        })
+        // a file that is not text cannot be copied back exactly: say so instead of keeping half a copy
+        if (rows.some((r) => r.existed && r.content === null)) return fail(422, "not_text", "A file in this theme is not plain text, so it cannot be backed up safely.")
+        await store.saveBackups(site.id, theme.id, rows)
+        return { status: 200, body: { themes, theme, inspection, backup: summarize(await store.getBackups(site.id, theme.id)) } }
+      } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : 502, err.code === "unauthorized" ? "reconnect" : "shopify_error", err.message)
+        throw err
+      }
     }
     if (req.action === "shopify_disconnect") {
       await store.deleteShopify(site.id)

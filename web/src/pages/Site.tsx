@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
 import { useI18n, type T } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { getSite, passwordClear, passwordSet, rescanSite, runAsk, setFix, shopifyConnect, shopifyDisconnect } from "@/lib/site"
+import { getSite, passwordClear, passwordSet, rescanSite, runAsk, setFix, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyThemes, type ThemesAnswer } from "@/lib/site"
 import type { BusinessCardPackage, Fix, FixChoice, Guide, SiteView } from "@/lib/types"
 import { FixList, mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
@@ -287,6 +287,81 @@ function StorefrontInline({ view, busy, running, notice, detail, onSet, onClear 
 }
 
 /** Connecting the store, so that the Fixer can later put its files in the theme for the owner. Nothing is changed by connecting. */
+function ThemesPanel({ token }: { token: string }) {
+  const { t } = useI18n()
+  const [data, setData] = useState<ThemesAnswer | null>(null)
+  const [chosen, setChosen] = useState("")
+  const [working, setWorking] = useState("")
+  const [error, setError] = useState("")
+  const run = async (kind: "list" | "look" | "backup", id = chosen) => {
+    setWorking(kind)
+    setError("")
+    try {
+      const r = kind === "backup" ? await shopifyBackup(token, id) : await shopifyThemes(token, id || undefined)
+      setData(r)
+      if (r.theme) setChosen(r.theme.id)
+    } catch (err) {
+      setError(err instanceof ScanFailure && err.code === "reconnect" ? t("themes.reconnect") : t("themes.failed"))
+    }
+    setWorking("")
+  }
+  const i = data?.inspection
+  return (
+    <div className="border-t pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="font-medium">{t("themes.title")}</div>
+        <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void run("list", "")}>
+          {working === "list" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+          {t("themes.read")}
+        </Button>
+      </div>
+      <p className="text-muted-foreground mt-1 text-xs">{t("themes.note")}</p>
+      {data ? (
+        <ul className="mt-2 space-y-1">
+          {data.themes.map((th) => (
+            <li key={th.id} className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className={`rounded border px-2 py-1 text-left text-xs ${chosen === th.id ? "border-primary bg-primary/5" : ""}`}
+                disabled={working !== ""}
+                onClick={() => {
+                  setChosen(th.id)
+                  void run("look", th.id)
+                }}
+              >
+                {th.name}
+              </button>
+              <span className="text-muted-foreground text-xs">{th.role === "MAIN" ? t("themes.live") : t("themes.copy")}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {i && data?.theme ? (
+        <div className="bg-muted/40 mt-3 space-y-1 rounded-md p-3 text-xs">
+          <div>{i.layout.exists ? (i.layout.hasHead ? t("themes.layout.ok") : t("themes.layout.nohead")) : t("themes.layout.none")}</div>
+          <div>{i.layout.rendersCard && i.cardSnippet ? t("themes.card.in") : t("themes.card.out")}</div>
+          <div>{t(`themes.robots.${i.robots}`)}</div>
+          <div className="pt-1">
+            {data.backup?.length ? (
+              <span>{t("themes.backup.done", { n: String(data.backup.length), d: new Date(data.backup[0]!.taken_at).toLocaleString() })}</span>
+            ) : (
+              <Button size="sm" disabled={working !== ""} onClick={() => void run("backup")}>
+                {working === "backup" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                {t("themes.backup")}
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : null}
+      {error ? (
+        <p className="text-destructive mt-2 text-xs" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function ShopifyCard({ view, token, busy, onDisconnect, onClose }: { view: SiteView; token: string; busy: boolean; onDisconnect: () => void; onClose: () => void }) {
   const { t } = useI18n()
   const [shop, setShop] = useState(view.shopify?.suggested ?? "")
@@ -316,6 +391,7 @@ function ShopifyCard({ view, token, busy, onDisconnect, onClose }: { view: SiteV
       <CardContent className="space-y-3 pt-6 text-sm">
         <div className="font-medium">{t("shopify.title")}</div>
         {connected ? (
+          <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>{t("shopify.connected", { s: connected.shop })}</span>
             <span className="flex gap-2">
@@ -327,6 +403,8 @@ function ShopifyCard({ view, token, busy, onDisconnect, onClose }: { view: SiteV
               </Button>
             </span>
           </div>
+          <ThemesPanel token={token} />
+          </>
         ) : (
           <>
             <p className="text-muted-foreground text-xs">{t("shopify.intro")}</p>

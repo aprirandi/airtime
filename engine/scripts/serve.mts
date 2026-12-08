@@ -84,7 +84,16 @@ const shopifyConfig: ShopifyConfig = {
   clientId: "local-id", clientSecret: "local-secret", redirectUri: `http://localhost:${port}/api/shopify`, encryptionKey: randomBytes(32).toString("base64"),
   fetch: async () => ({ ok: true, status: 200, json: async () => ({ access_token: "shpat_local", refresh_token: "shprt_local", expires_in: 3600, refresh_token_expires_in: 7776000, scope: "read_themes,write_themes" }) }),
 }
-const siteApi = makeSiteHandler({ store: sharedStore, shopify: shopifyConfig, secretKey: randomBytes(32).toString("base64"), asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
+// the store's Admin API: one live theme and one copy, a plain layout, no robots template
+const layout = "<!doctype html><html><head><title>Shop</title></head><body>{{ content_for_layout }}</body></html>"
+const shopifyAdmin = async (_url: string, init?: { body?: unknown }) => {
+  const b = JSON.parse(String(init?.body))
+  const json = /themes\(first/.test(b.query)
+    ? { data: { themes: { nodes: [{ id: "gid://shopify/OnlineStoreTheme/1", name: "Dawn", role: "MAIN", updatedAt: "2026-01-01T00:00:00Z" }, { id: "gid://shopify/OnlineStoreTheme/2", name: "Dawn copy", role: "UNPUBLISHED", updatedAt: "2026-12-07T00:00:00Z" }] } } }
+    : { data: { theme: { files: { nodes: (b.variables.names as string[]).filter((n) => n === "layout/theme.liquid").map((n) => ({ filename: n, checksumMd5: "abc", size: String(layout.length), body: { content: layout } })) } } } }
+  return { ok: true, status: 200, json: async () => json }
+}
+const siteApi = makeSiteHandler({ store: sharedStore, shopifyFetch: shopifyAdmin as never, shopify: shopifyConfig, secretKey: randomBytes(32).toString("base64"), asker: assistant, askerLimits: { perSiteHours: 0, dailyRuns: 1000 }, fetcher: fake, createLimiter: new MemoryLimiter(1000), rescanLimiter: new MemoryLimiter(1000) })
 const root = join(import.meta.dirname, "..", "..", "web", "dist")
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" }
 

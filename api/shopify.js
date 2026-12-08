@@ -20770,6 +20770,17 @@ function supabaseStore(baseUrl, key, doFetch = fetch) {
     async deleteShopify(siteId) {
       await call(`shopify_connections?site_id=eq.${eq(siteId)}`, { method: "DELETE", prefer: "return=minimal" });
     },
+    async getBackups(siteId, themeId) {
+      return await call(`shopify_backups?site_id=eq.${eq(siteId)}&theme_id=eq.${eq(themeId)}&select=filename,existed,content,checksum,size,taken_at&order=filename`);
+    },
+    async saveBackups(siteId, themeId, rows) {
+      if (!rows.length) return;
+      await call("shopify_backups?on_conflict=site_id,theme_id,filename", {
+        method: "POST",
+        body: rows.map((r) => ({ site_id: siteId, theme_id: themeId, ...r })),
+        prefer: "resolution=ignore-duplicates,return=minimal"
+      });
+    },
     async getProfile(siteId) {
       const rows = await call(`profiles?site_id=eq.${eq(siteId)}&select=name,aliases,city,country,areas,categories&limit=1`);
       return rows[0] ?? null;
