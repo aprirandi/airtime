@@ -27,3 +27,29 @@ if (form) {
 const result = await storefrontLogin(fetcher, base, "airtime-probe-not-a-password")
 console.log("login with a made-up password:", JSON.stringify(result))
 console.log(result.ok === false && result.reason === "wrong" ? "OK: the store was asked the way a browser asks, and answered that the password is wrong." : "UNEXPECTED: see above.")
+
+// With the store's real password in the environment (a repository secret, never typed in a chat), show step by step what the store
+// answers, by name and status only: never the password, never a cookie value.
+const secret = process.env["STOREFRONT_PASSWORD"] ?? ""
+if (secret && form) {
+  console.log("--- with the real password (not printed)")
+  console.log("has a space at either end:", secret !== secret.trim() ? "YES, take it off" : "no")
+  const host = new URL(base).host
+  const jar = cookiePairs(page.header("set-cookie")).map(([k, v]) => `${k}=${v}`).join("; ")
+  const variants: [string, Record<string, string>][] = [
+    ["the form as it is", form.fields],
+    ["with form_type and utf8 added", { ...form.fields, form_type: "storefront_password", utf8: "\u2713" }],
+  ]
+  for (const [label, fields] of variants) {
+    const r = await fetcher(form.action, { method: "POST", body: new URLSearchParams({ ...fields, password: secret }).toString(), noRedirect: true, headers: { "content-type": "application/x-www-form-urlencoded", origin: new URL(base).origin, referer: page.finalUrl }, cookie: { host, value: jar } })
+    const names = cookiePairs(r.header("set-cookie")).map(([k]) => k)
+    console.log(`${label}: status ${r.status} | goes to: ${r.header("location") || "(nowhere)"} | cookies: ${names.join(", ") || "(none)"} | digest cookie: ${names.includes("storefront_digest") ? "YES" : "no"} | says: ${words(r.text)}`)
+    if (names.includes("storefront_digest")) {
+      const all = [...cookiePairs(page.header("set-cookie")), ...cookiePairs(r.header("set-cookie"))].map(([k, v]) => `${k}=${v}`).join("; ")
+      const home = await fetcher(`${base}/`, { cookie: { host, value: all } })
+      console.log(`  then the front door: status ${home.status} | ended at ${home.finalUrl} | still the password page: ${/<form[^>]+action=["']\/password["']/i.test(home.text)}`)
+    }
+  }
+  const login = await storefrontLogin(fetcher, base, secret)
+  console.log("Airtime's own login:", login.ok ? "OK, it opened the store" : `did not open it: ${login.reason}`)
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowDown, ArrowUp, Bot, Check, Copy, Loader2, Minus, RefreshCw } from "lucide-react"
+import { ArrowDown, ArrowUp, Bot, Check, Copy, Loader2, Minus, RefreshCw, Store } from "lucide-react"
 
 import { AuditView, CopyButton } from "@/components/Audit"
 import { AskerSection, type AskState } from "@/components/AskerSection"
@@ -287,7 +287,7 @@ function StorefrontCard({ view, busy, notice, onSet, onClear }: { view: SiteView
 }
 
 /** Connecting the store, so that the Fixer can later put its files in the theme for the owner. Nothing is changed by connecting. */
-function ShopifyCard({ view, token, busy, onDisconnect }: { view: SiteView; token: string; busy: boolean; onDisconnect: () => void }) {
+function ShopifyCard({ view, token, busy, onDisconnect, onClose }: { view: SiteView; token: string; busy: boolean; onDisconnect: () => void; onClose: () => void }) {
   const { t } = useI18n()
   const [shop, setShop] = useState("")
   const [working, setWorking] = useState(false)
@@ -318,9 +318,14 @@ function ShopifyCard({ view, token, busy, onDisconnect }: { view: SiteView; toke
         {connected ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>{t("shopify.connected", { s: connected.shop })}</span>
-            <Button size="sm" variant="outline" disabled={busy} onClick={onDisconnect}>
-              {t("shopify.disconnect")}
-            </Button>
+            <span className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={busy} onClick={onDisconnect}>
+                {t("shopify.disconnect")}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={onClose}>
+                {t("shopify.close")}
+              </Button>
+            </span>
           </div>
         ) : (
           <>
@@ -343,6 +348,9 @@ function ShopifyCard({ view, token, busy, onDisconnect }: { view: SiteView; toke
                 {working ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
                 {t("shopify.connect")}
               </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+                {t("shopify.close")}
+              </Button>
             </form>
             {error && <p className="text-destructive text-xs">{error}</p>}
           </>
@@ -360,6 +368,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const [ask, setAsk] = useState<AskState>({ kind: "idle" })
   const triedAsk = useRef(false)
   const [notice, setNotice] = useState("")
+  const [shopifyOpen, setShopifyOpen] = useState(false)
   // what Shopify answered when the owner came back from connecting, shown once
   const [flash] = useState(() => {
     try {
@@ -514,6 +523,16 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
             <p className="text-muted-foreground mt-1 text-xs">{t("site.linkShort")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {view.shopify?.enabled && view.site.platform_used === "shopify" &&
+              (view.shopify.connected ? (
+                <Button size="sm" variant="outline" className="border-success text-success gap-1.5" title={view.shopify.connected.shop} onClick={() => setShopifyOpen((o) => !o)}>
+                  <Check className="size-4" aria-hidden="true" /> {t("shopify.badge")}
+                </Button>
+              ) : (
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setShopifyOpen((o) => !o)}>
+                  <Store className="size-4" aria-hidden="true" /> {t("shopify.connect")}
+                </Button>
+              ))}
             <Button
               size="sm"
               variant="outline"
@@ -638,8 +657,8 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
           )}
           <StorefrontCard view={view} busy={busy} notice={notice} onSet={(pw) => void act(() => passwordSet(token, pw))} onClear={() => void act(() => passwordClear(token))} />
           {notice && !(view.storefront?.protected || view.storefront?.saved) && <p className="text-destructive text-sm">{t(`storefront.notice.${notice}`)}</p>}
-          {view.shopify?.enabled && view.site.platform_used === "shopify" && (
-            <ShopifyCard view={view} token={token} busy={busy} onDisconnect={() => void act(() => shopifyDisconnect(token))} />
+          {shopifyOpen && view.shopify?.enabled && view.site.platform_used === "shopify" && (
+            <ShopifyCard view={view} token={token} busy={busy} onDisconnect={() => void act(() => shopifyDisconnect(token))} onClose={() => setShopifyOpen(false)} />
           )}
 
           <section className="space-y-3">
