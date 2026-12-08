@@ -16,3 +16,19 @@ shopify app deploy             # releases the extension as a new app version
 
 `config link` writes the app's current settings (scopes, redirect URL) into `shopify.app.toml`; check them before deploying,
 because a deploy also releases that configuration. Do not commit `shopify.app.toml` or `.env`.
+
+## Blocks in this extension
+
+- `airtime-business-card` ("Business card"): the Organization JSON-LD.
+- `airtime-page-tags` ("Page details"): only the canonical, og:type, og:image and Product tags the store is missing.
+
+After `shopify app deploy`, open the theme editor, App embeds, and switch both on. If the list is empty, the released
+version has no extension: check that `shopify app deploy` printed the extension name, and that the newest version in the
+Dev Dashboard (Versions) is Active.
+
+## Permission for About and Contact pages
+
+Airtime creates these pages with the Admin API, which needs `write_content`. Add `read_content,write_content` to the
+`scopes` line of your local `shopify.app.toml`, run `shopify app deploy`, then approve the new permission for the store in
+Shopify and reconnect the store on the Airtime page. A store that never grants it still connects; the job only shows
+"needs one more permission".

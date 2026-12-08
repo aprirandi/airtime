@@ -13,6 +13,7 @@ import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./
 import { ContactError, validateContact, withContact, type Contact } from "./contact"
 import { applyPlan, planApply } from "./shopify-apply"
 import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./shopify-embed"
+import { PAGE_KINDS, PageError, draftPages, plainLength, publishPages, readMemory, readPages, textOf, undoPages, type PageKind } from "./shopify-pages"
 import { TAGS_HANDLE, anyTag, publishTags, readTags, removeTags, wantedTags } from "./shopify-tags"
 import { accessTokenFor, connectStart, publicConnection, shopifyFromEnv, type ShopifyConfig, type ShopifyConnection } from "./shopify-connect"
 import { createHash, randomBytes } from "node:crypto"
@@ -441,6 +442,7 @@ export interface SiteRequest {
   contact?: unknown
   what?: unknown
   answers?: unknown
+  pages?: unknown
   password?: unknown
   client: string
 }
@@ -795,6 +797,43 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         const embed = live ? await embedStateOf(admin, live.id, TAGS_HANDLE).catch(() => "unknown" as const) : "unknown"
         return { status: 200, body: { saved: tags !== null, tags, want, verified, removed, embed, activate_url: activateUrl(access.shop, deps.shopify.clientId, TAGS_HANDLE) } }
       } catch (err) {
+        if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
+        throw err
+      }
+    }
+    if (req.action === "shopify_pages" || req.action === "shopify_pages_publish" || req.action === "shopify_pages_undo") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.")
+      const admin = { ...access, fetch: deps.shopifyFetch }
+      const scan = await store.latestScan(site.id)
+      if (!scan) return fail(404, "not_found", "This page does not exist.")
+      try {
+        const sent = (typeof req.pages === "object" && req.pages !== null ? req.pages : {}) as Record<string, unknown>
+        let done: PageKind[] = []
+        let verified: boolean | null = null
+        let restored: PageKind[] = []
+        if (req.action === "shopify_pages_publish") {
+          const texts: Partial<Record<PageKind, string>> = {}
+          for (const k of PAGE_KINDS) if (typeof sent[k] === "string") texts[k] = (sent[k] as string).slice(0, 20000)
+          if (!Object.values(texts).some((t) => t && t.trim())) return fail(400, "bad_request", "Write the text of at least one page first.")
+          const r = await publishPages(admin, texts)
+          done = r.done
+          verified = r.verified
+        } else if (req.action === "shopify_pages_undo") {
+          restored = (await undoPages(admin)).restored
+        }
+        const now = await readPages(admin)
+        const { memory } = await readMemory(admin)
+        const r = scan.result as AuditResult & { fix_drafts?: Record<string, Record<string, unknown>>; llms_draft?: string; platform_guess?: string; platform?: string }
+        const made = packagesFor(site.platform || r.platform || r.platform_guess || "", r.fix_drafts, r.fixes, r.llms_draft)
+        const pk = made["organization_completeness"] ?? made["jsonld_organization"]
+        const ld = pk && pk.ready ? pk.package.jsonld : undefined
+        const drafts = draftPages({ name: String(ld?.["name"] ?? site.name ?? site.host), description: typeof ld?.["description"] === "string" ? (ld["description"] as string) : undefined, contact: await store.getContact(site.id) })
+        const pages = Object.fromEntries(PAGE_KINDS.map((k) => [k, { exists: now[k] !== null, published: now[k]?.published === true, chars: now[k] ? plainLength(textOf(now[k]!.body)) : 0, text: now[k] ? textOf(now[k]!.body) : "", made_by_airtime: memory[k] !== undefined }]))
+        return { status: 200, body: { pages, drafts, done, verified, restored, shop: access.shop } }
+      } catch (err) {
+        if (err instanceof PageError) return fail(400, err.code, err.message)
         if (err instanceof AdminError) return fail(err.code === "unauthorized" ? 409 : err.code === "no_permission" ? 403 : 502, err.code === "unauthorized" ? "reconnect" : err.code === "no_permission" ? "no_permission" : "shopify_error", err.message)
         throw err
       }

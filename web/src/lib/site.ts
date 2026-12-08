@@ -63,6 +63,12 @@ export interface TagsState { saved: boolean; tags: Record<string, boolean> | nul
 export const shopifyTags = (token: string) => call<TagsState>({ action: "shopify_tags", token })
 export const shopifyPublishTags = (token: string) => call<TagsState>({ action: "shopify_publish_tags", token })
 export const shopifyUnpublishTags = (token: string) => call<TagsState>({ action: "shopify_unpublish_tags", token })
+export interface PageRow { exists: boolean; published: boolean; chars: number; text: string; made_by_airtime: boolean }
+export interface PagesState { pages: Record<"about" | "contact", PageRow>; drafts: Record<"about" | "contact", string>; done: string[]; verified: boolean | null; restored: string[]; shop: string }
+/** About and Contact pages: read, publish the owner's edited text (500+ characters each), or undo. */
+export const shopifyPages = (token: string) => call<PagesState>({ action: "shopify_pages", token })
+export const shopifyPublishPages = (token: string, pages: Record<string, string>) => call<PagesState>({ action: "shopify_pages_publish", token, pages })
+export const shopifyUndoPages = (token: string) => call<PagesState>({ action: "shopify_pages_undo", token })
 export const contactSet = (token: string, contact: Record<string, string>) => call({ action: "contact_set", token, contact })
 export const passwordSet = (token: string, password: string) => call({ action: "password_set", token, password })
 export const passwordClear = (token: string) => call({ action: "password_clear", token })

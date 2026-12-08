@@ -7,6 +7,8 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEq
 
 /** What the Fixer needs on a store: to read themes and to write theme files. */
 export const SCOPES = ["read_themes", "write_themes"] as const
+/** Asked for too, but a store that does not grant them still connects: they are only for creating About and Contact pages. */
+export const OPTIONAL_SCOPES = ["read_content", "write_content"] as const
 
 const SHOP = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/
 
@@ -48,7 +50,7 @@ export function readState(secret: string, state: unknown, now = Date.now()): { s
 }
 
 export function authorizeUrl(a: { shop: string; clientId: string; redirectUri: string; state: string; scopes?: readonly string[] }): string {
-  const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? SCOPES).join(","), redirect_uri: a.redirectUri, state: a.state })
+  const q = new URLSearchParams({ client_id: a.clientId, scope: (a.scopes ?? [...SCOPES, ...OPTIONAL_SCOPES]).join(","), redirect_uri: a.redirectUri, state: a.state })
   return `https://${a.shop}/admin/oauth/authorize?${q}`
 }
 
