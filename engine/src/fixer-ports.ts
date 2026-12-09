@@ -6,6 +6,7 @@
 import { AdminError, adminQuery } from "./shopify-admin"
 import { listThemes, readFiles, type Admin } from "./shopify-themes"
 import { themeSources } from "./agent"
+import { fixHeadingLevels } from "./headings"
 import { ALLOWED_FILE, type ChangedFile, type ThemeFile } from "./fixer-jobs"
 
 export interface ThemeRef { id: string; name: string; role: string }
@@ -109,7 +110,6 @@ export class MockDispatcher {
   }
 }
 
-const HEADING = /<(\/?)h([1-6])(\b[^>]*)>/gi
 
 /**
  * A deterministic stand-in for the AI model: it closes heading-level gaps (an h4 straight after an h2 becomes an h3). It is
@@ -118,22 +118,8 @@ const HEADING = /<(\/?)h([1-6])(\b[^>]*)>/gi
 export function mockAgent(files: ThemeFile[], scenario: MockScenario = "success"): ChangedFile[] {
   if (scenario === "agent_crash") throw new Error("Mock agent: the model process exited before finishing.")
   if (scenario === "no_change") return []
-  const out: ChangedFile[] = []
-  for (const f of files) {
-    if (!ALLOWED_FILE.test(f.filename)) continue
-    let prev = 0
-    let open = 0
-    const after = f.content.replace(HEADING, (all, slash: string, level: string, rest: string) => {
-      const n = Number(level)
-      if (slash) { const l = open || n; return `</h${l}>` }
-      const fixed = prev && n > prev + 1 ? prev + 1 : n
-      prev = fixed
-      open = fixed
-      return fixed === n ? all : `<h${fixed}${rest}>`
-    })
-    if (after !== f.content) out.push({ filename: f.filename, before: f.content, after: scenario === "bad_output" ? after.replace("</section>", `<script src="https://example.invalid/x.js"></script></section>`) : after })
-  }
-  return out
+  const out = fixHeadingLevels(files)
+  return scenario === "bad_output" ? out.map((c) => ({ ...c, after: c.after.replace("</section>", `<script src="https://example.invalid/x.js"></script></section>`) })) : out
 }
 
 /** All the mock adapters one running server shares. Held in memory; restarting forgets it, like the mock job store. */

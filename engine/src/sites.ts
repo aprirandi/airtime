@@ -16,6 +16,7 @@ import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./
 import { fixPrompt } from "./prompts"
 import { JOBS_PER_DAY, MAX_ATTEMPTS, ONLY_FOR, dispatchJob, keyOk, type AgentConfig, type AgentJob, type JobStatus } from "./agent"
 import { advance, failJob, finishProposal, jobView, logLine, type ChangedFile, type FixerMode, type JobFields, type Outcome } from "./fixer-jobs"
+import { fixHeadingLevels } from "./headings"
 import { isScenario, shopifyThemePort, mockAgent, type MockScenario, type MockWorld, type ThemePort } from "./fixer-ports"
 import { probeWrite } from "./shopify-probe"
 import { PAGE_KINDS, PageError, draftPages, plainLength, publishPages, readMemory, readPages, textOf, undoPages, type PageKind } from "./shopify-pages"
@@ -1056,6 +1057,17 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         const again = await store.latestJob(site.id, checkId)
         if (again && again.idem === idem && again.status !== "failed") return reply(again, { reused: true })
         throw err
+      }
+      // Skipped heading levels have a rule-based fix: no model, seconds instead of minutes. The AI agent only runs when the
+      // rule finds nothing to change or the theme cannot be read here.
+      if (mode === "production" && checkId === "raw_html_content" && deps.shopify) {
+        const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
+        const ruled = access ? await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive(ONLY_FOR[checkId]).then((read) => fixHeadingLevels(read.files)).catch((): ChangedFile[] => []) : []
+        if (ruled.length) {
+          const started = await advance(store, job, "agent_started", "Skipped heading levels are closed by a fixed rule, without the AI model.")
+          const reading = await advance(store, started, "analyzing", "The rule is checking the theme's heading levels.")
+          return reply(await finishProposal(store, reading, ruled, `rule: closed skipped heading levels in ${ruled.length} file(s)`))
+        }
       }
       const sent = mode === "mock" ? await deps.fixer!.world.dispatcher.dispatch(job.id, scenario) : await dispatchJob(deps.agent as AgentConfig, job.id, deps.agentFetch as never).catch(() => ({ ok: false, status: 0 }))
       if (!sent.ok) {
