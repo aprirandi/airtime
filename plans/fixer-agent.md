@@ -59,6 +59,9 @@ on a developer machine, and **off** on a deployed server. Production with a miss
 mock. Mock on a deployed server is refused unless `FIXER_ALLOW_MOCK=1`. Every response carries `mode`, and the panel shows a
 banner saying MOCK or live. Secrets are never put in logs, job rows or responses.
 
+A Vercel environment variable is read only by deployments made **after** it was saved. After changing one, the next merge to
+`main` (any change) deploys with it; an earlier deployment keeps its old values.
+
 ## What the mock is (and is not)
 
 `FIXER_MODE=mock` swaps the edges, not the flow:
