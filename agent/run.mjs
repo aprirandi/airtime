@@ -37,7 +37,7 @@ git("add", "-A")
 git("commit", "-qm", "before")
 
 // no shell, no web: the agent may only read and edit the files in this folder
-writeFileSync(join(work, "opencode.json"), JSON.stringify({ $schema: "https://opencode.ai/config.json", permission: { bash: "deny", webfetch: "deny", edit: "allow" }, tools: { bash: false, webfetch: false } }))
+writeFileSync(join(work, "opencode.json"), JSON.stringify({ $schema: "https://opencode.ai/config.json", permission: { bash: "deny", webfetch: "deny", edit: "allow", external_directory: "deny" }, tools: { bash: false, webfetch: false } }))
 const bin = join(process.cwd(), "node_modules", ".bin", "opencode")
 // A paid DeepSeek model when DEEPSEEK_API_KEY is set; otherwise the free OpenCode models. With the key set, the run never
 // falls back to a free model: the owner agreed to one provider, and the theme must not go to another.
@@ -88,6 +88,7 @@ const tools = {}
 const problems = []
 let steps = 0
 let stopped = ""
+let ranShell = false
 const ended = await new Promise((resolve) => {
   const child = spawn(bin, ["run", "--format", "json", "-m", model, `${guard}\n\n${prompt}`], { cwd: work, env, stdio: ["ignore", "pipe", "ignore"] })
   const timer = setTimeout(() => { stopped = `${MAX_MINUTES} minutes`; child.kill("SIGKILL") }, MAX_MINUTES * 60_000)
@@ -100,6 +101,8 @@ const ended = await new Promise((resolve) => {
     const tool = ev?.part?.tool ?? ev?.tool
     if (typeof tool === "string") {
       tools[tool.slice(0, 30)] = (tools[tool.slice(0, 30)] ?? 0) + 1
+      // a shell command that really ran: the config forbids it, so this means the config was not honoured
+      if (tool === "bash" && ev?.part?.state?.status !== "error") ranShell = true
       if (kind.includes("tool") && ++steps >= MAX_STEPS && !stopped) { stopped = `${MAX_STEPS} steps`; child.kill("SIGKILL") }
     }
     if (ev?.part?.state?.status === "error" || /error/i.test(kind)) problems.push(String(ev?.error?.name ?? ev?.part?.state?.status ?? kind).slice(0, 60))
@@ -117,6 +120,7 @@ const count = (o) => Object.entries(o).map(([k, v]) => `${k}x${v}`).join(" ") ||
 const summary = `events: ${count(kinds)} | tools: ${count(tools)} | errors: ${[...new Set(problems)].slice(0, 5).join(", ") || "none"} | ${mins} min${stopped ? ` | stopped at ${stopped}` : ""}`
 console.log(summary)
 const short = model.replace("opencode/", "")
+if (ranShell) await finish("The agent ran shell commands, which are not allowed here. Its result was discarded.")
 // a run that was stopped keeps what it edited; one that ended by itself with an error code does not
 if (!stopped && ended.code !== 0) await finish(`The agent stopped with exit code ${ended.code ?? "none"} after ${mins} minutes on ${short}.`)
 
