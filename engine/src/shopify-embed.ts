@@ -1,3 +1,4 @@
+import type { Contact } from "./contact"
 /**
  * The business card without writing to the theme: the card is saved in this app's own metafield, and a theme app extension
  * (shopify-app/) prints it in the head once the owner turns the "Business card" app embed on. No write_themes needed.
@@ -89,4 +90,17 @@ export async function removeCard(c: Admin): Promise<{ removed: boolean }> {
   const bad = r.metafieldsDelete.userErrors[0]
   if (bad) throw new AdminError("refused", `Shopify did not remove the card: ${bad.message.slice(0, 160)}`)
   return { removed: (await readCard(c)) === null }
+}
+
+/** What the store already knows about itself (settings → Store details), so the owner corrects instead of typing. Read only. */
+export async function readShopContact(c: Admin): Promise<Partial<Contact>> {
+  const d = await adminQuery<{ shop: { contactEmail?: string | null; email?: string | null; billingAddress?: { phone?: string | null; address1?: string | null; city?: string | null; province?: string | null; zip?: string | null; country?: string | null } | null } }>({
+    ...c,
+    query: `query { shop { contactEmail email billingAddress { phone address1 city province zip country } } }`,
+  })
+  const a = d.shop.billingAddress ?? {}
+  const out: Partial<Contact> = {}
+  const set = (k: keyof Contact, v: string | null | undefined) => { if (v && v.trim()) out[k] = v.trim() }
+  set("phone", a.phone); set("email", d.shop.contactEmail || d.shop.email); set("street", a.address1); set("locality", a.city); set("region", a.province); set("postcode", a.zip); set("country", a.country)
+  return out
 }

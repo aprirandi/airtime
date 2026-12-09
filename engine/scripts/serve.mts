@@ -95,6 +95,7 @@ const shopifyAdmin = async (_url: string, init?: { body?: unknown }) => {
   const b = JSON.parse(String(init?.body))
   let json: unknown
   if (/currentAppInstallation \{ id \}/.test(b.query)) json = { data: { currentAppInstallation: { id: "gid://shopify/AppInstallation/7" } } }
+  else if (/shop \{ contactEmail/.test(b.query)) json = { data: { shop: { contactEmail: "hello@mock-store.example", email: "owner@mock-store.example", billingAddress: { phone: "+62 21 555 0123", address1: "Jl. Mawar 5", city: "Bandung", province: "Jawa Barat", zip: "40111", country: "Indonesia" } } } }
   else if (/metafieldsSet/.test(b.query)) { appMeta = b.variables.m[0].value; json = { data: { metafieldsSet: { userErrors: [] } } } }
   else if (/metafieldsDelete/.test(b.query)) { appMeta = ""; json = { data: { metafieldsDelete: { userErrors: [] } } } }
   else if (/metafield\(namespace/.test(b.query)) json = { data: { currentAppInstallation: { metafield: appMeta ? { value: appMeta } : null } } }

@@ -25041,6 +25041,35 @@ async function themeSources(c, themeId, only) {
   return out;
 }
 
+// src/headings.ts
+var HEADING = /<(\/?)h([1-6])(\b[^>]*)>/gi;
+function fixHeadingText(text) {
+  const outline = [];
+  const open = [];
+  return text.replace(HEADING, (all, slash, level, rest) => {
+    const n = Number(level);
+    if (slash) {
+      const l = open.pop() ?? n;
+      return `</h${l}>`;
+    }
+    while ((outline.at(-1)?.orig ?? 0) >= n && outline.length) outline.pop();
+    const top = outline.at(-1);
+    const now = top ? Math.min(n, top.now + 1) : n;
+    outline.push({ orig: n, now });
+    open.push(now);
+    return now === n ? all : `<h${now}${rest}>`;
+  });
+}
+function fixHeadingLevels(files) {
+  const out = [];
+  for (const f of files) {
+    if (!ALLOWED_FILE.test(f.filename)) continue;
+    const after = fixHeadingText(f.content);
+    if (after !== f.content) out.push({ filename: f.filename, before: f.content, after });
+  }
+  return out;
+}
+
 // src/fixer-ports.ts
 var MOCK_SCENARIOS = ["success", "no_change", "bad_output", "agent_crash", "read_fail", "dispatch_fail", "write_denied", "write_corrupt", "verify_fail"];
 var isScenario = (v) => typeof v === "string" && MOCK_SCENARIOS.includes(v);
@@ -25134,29 +25163,11 @@ var MockDispatcher = class {
     return { ok: true, status: 204 };
   }
 };
-var HEADING = /<(\/?)h([1-6])(\b[^>]*)>/gi;
 function mockAgent(files, scenario = "success") {
   if (scenario === "agent_crash") throw new Error("Mock agent: the model process exited before finishing.");
   if (scenario === "no_change") return [];
-  const out = [];
-  for (const f of files) {
-    if (!ALLOWED_FILE.test(f.filename)) continue;
-    let prev = 0;
-    let open = 0;
-    const after = f.content.replace(HEADING, (all, slash, level, rest) => {
-      const n = Number(level);
-      if (slash) {
-        const l = open || n;
-        return `</h${l}>`;
-      }
-      const fixed2 = prev && n > prev + 1 ? prev + 1 : n;
-      prev = fixed2;
-      open = fixed2;
-      return fixed2 === n ? all : `<h${fixed2}${rest}>`;
-    });
-    if (after !== f.content) out.push({ filename: f.filename, before: f.content, after: scenario === "bad_output" ? after.replace("</section>", `<script src="https://example.invalid/x.js"></script></section>`) : after });
-  }
-  return out;
+  const out = fixHeadingLevels(files);
+  return scenario === "bad_output" ? out.map((c) => ({ ...c, after: c.after.replace("</section>", `<script src="https://example.invalid/x.js"></script></section>`) })) : out;
 }
 var MockWorld = class {
   shopify = new MockShopify();
@@ -25653,6 +25664,25 @@ async function removeCard(c) {
   const bad = r.metafieldsDelete.userErrors[0];
   if (bad) throw new AdminError("refused", `Shopify did not remove the card: ${bad.message.slice(0, 160)}`);
   return { removed: await readCard(c) === null };
+}
+async function readShopContact(c) {
+  const d = await adminQuery({
+    ...c,
+    query: `query { shop { contactEmail email billingAddress { phone address1 city province zip country } } }`
+  });
+  const a = d.shop.billingAddress ?? {};
+  const out = {};
+  const set = (k, v) => {
+    if (v && v.trim()) out[k] = v.trim();
+  };
+  set("phone", a.phone);
+  set("email", d.shop.contactEmail || d.shop.email);
+  set("street", a.address1);
+  set("locality", a.city);
+  set("region", a.province);
+  set("postcode", a.zip);
+  set("country", a.country);
+  return out;
 }
 
 // src/shopify-probe.ts
@@ -26739,6 +26769,13 @@ async function handleSite(req, deps = {}) {
       if (!scan) return fail(404, "not_found", "This page does not exist.");
       return { status: 200, body: await viewOf(store, site, scan, asking) };
     }
+    if (req.action === "shopify_shop_contact") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.");
+      const contact = await readShopContact({ ...access, fetch: deps.shopifyFetch }).catch(() => ({}));
+      return { status: 200, body: { contact } };
+    }
     if (req.action === "shopify_card" || req.action === "shopify_publish_card" || req.action === "shopify_unpublish_card") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.");
       const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
@@ -26916,6 +26953,15 @@ async function handleSite(req, deps = {}) {
         const again = await store.latestJob(site.id, checkId);
         if (again && again.idem === idem && again.status !== "failed") return reply(again, { reused: true });
         throw err;
+      }
+      if (mode === "production" && checkId === "raw_html_content" && deps.shopify) {
+        const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null);
+        const ruled = access ? await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive(ONLY_FOR[checkId]).then((read) => fixHeadingLevels(read.files)).catch(() => []) : [];
+        if (ruled.length) {
+          const started = await advance(store, job, "agent_started", "Skipped heading levels are closed by a fixed rule, without the AI model.");
+          const reading = await advance(store, started, "analyzing", "The rule is checking the theme's heading levels.");
+          return reply(await finishProposal(store, reading, ruled, `rule: closed skipped heading levels in ${ruled.length} file(s)`));
+        }
       }
       const sent = mode === "mock" ? await deps.fixer.world.dispatcher.dispatch(job.id, scenario) : await dispatchJob(deps.agent, job.id, deps.agentFetch).catch(() => ({ ok: false, status: 0 }));
       if (!sent.ok) {
