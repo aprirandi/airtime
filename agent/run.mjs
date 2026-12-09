@@ -37,7 +37,7 @@ git("add", "-A")
 git("commit", "-qm", "before")
 
 // no shell, no web: the agent may only read and edit the files in this folder
-writeFileSync(join(work, "opencode.json"), JSON.stringify({ $schema: "https://opencode.ai/config.json", permission: { bash: "deny", webfetch: "deny", edit: "allow" } }))
+writeFileSync(join(work, "opencode.json"), JSON.stringify({ $schema: "https://opencode.ai/config.json", permission: { bash: "deny", webfetch: "deny", edit: "allow" }, tools: { bash: false, webfetch: false } }))
 const bin = join(process.cwd(), "node_modules", ".bin", "opencode")
 // A paid DeepSeek model when DEEPSEEK_API_KEY is set; otherwise the free OpenCode models. With the key set, the run never
 // falls back to a free model: the owner agreed to one provider, and the theme must not go to another.
@@ -57,7 +57,7 @@ if (paid) {
 }
 if (!candidates.length) await finish("No model is available right now.")
 
-const guard = "You are working only inside the current folder, a copy of a Shopify theme. Edit files in this folder only. Change only what the problem needs and keep the design, text and behaviour. If you cannot fix it inside this folder, say so and change nothing."
+const guard = "You are working only inside the current folder, a copy of a Shopify theme. There is no shell: do not try to run commands. Use only your file tools to read, search and edit files (read, glob, grep, list, edit). Edit files in this folder only. Change only what the problem needs and keep the design, text and behaviour. If you cannot fix it inside this folder, say so and change nothing."
 const env = { ...process.env }
 delete env.AGENT_KEY
 
