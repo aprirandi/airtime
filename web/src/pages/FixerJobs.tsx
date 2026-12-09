@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react"
-import { Bot, Loader2 } from "lucide-react"
+import { useEffect, useState, type ReactNode } from "react"
+import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
 import { FixerJobPanel } from "@/pages/FixerJobPanel"
@@ -22,7 +21,7 @@ const TONE: Record<Status, string> = {
 }
 
 const CARD_IDS = ["jsonld_organization", "organization_completeness"]
-const SIGNAL_ID = "content_signals"
+export const SIGNAL_ID = "content_signals"
 const TAG_IDS = ["metadata_complete", "pricing_structured"]
 const PAGE_ID = "trust_pages"
 /** Fixes that live only in theme code: Shopify lets an app write theme files only after an exemption. */
@@ -30,14 +29,23 @@ const THEME_IDS = ["raw_html_content"]
 const MIN_CHARS = 500
 const plain = (x: string) => x.replace(/\s+/g, " ").trim().length
 
-function Chip({ status }: { status: Status }) {
+export function Chip({ status }: { status: Status }) {
   const { t } = useI18n()
   return <span className={cn("rounded px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase", TONE[status])}>{t(`jobs.status.${status}`)}</span>
 }
 
-/** The Fixer's job list: what it will do for you (you approve), what it did (its status), and what you do yourself. */
-export function FixerJobs({ view, token, onView }: { view: SiteView; token: string; onView: (v: SiteView) => void }) {
-  const { t, pick } = useI18n()
+export interface TaskBlock {
+  title: string
+  chip: ReactNode
+  node: ReactNode
+}
+
+/**
+ * The Fixer's work for each task: a ready-made block (what it will do, you approve, undo) for a fix it can run,
+ * and the probe. The page puts these inside the one task list.
+ */
+export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteView) => void) {
+  const { t } = useI18n()
   const connected = Boolean(view.shopify?.connected)
   const [card, setCard] = useState<CardState | null>(null)
   const [tags, setTags] = useState<TagsState | null>(null)
@@ -133,184 +141,152 @@ export function FixerJobs({ view, token, onView }: { view: SiteView; token: stri
   const madeAny = pg?.pages.about.made_by_airtime === true || pg?.pages.contact.made_by_airtime === true
   const pagesStatus: Status = passes(PAGE_ID) ? "done" : pgNeeds ? "connect" : madeAny ? "applied" : "approve"
   const readyPages = (["about", "contact"] as const).filter((k) => plain(texts[k]) >= MIN_CHARS)
-  const others = (view.latest.fixes ?? []).filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id) && !CARD_IDS.includes(f.check_id) && f.check_id !== SIGNAL_ID && !(showTags && TAG_IDS.includes(f.check_id)) && !(showPages && f.check_id === PAGE_ID))
-  const held = (view.latest.fixes ?? []).filter((f) => f.status === "platform_held").length
-  const signalStatus: Status = !inList(SIGNAL_ID) || passes(SIGNAL_ID) ? "done" : "permission"
 
-  return (
-    <section className="space-y-3" id="fixer-jobs">
-      <div className="flex items-center gap-2">
-        <Bot className="size-5" aria-hidden="true" />
-        <h2 className="text-lg font-semibold">{t("jobs.title")}</h2>
+  const cardNode = (
+    <div className="space-y-3">
+      <p className="text-muted-foreground text-xs">{t(`jobs.card.${cardStatus}`)}</p>
+      {connected && cardStatus !== "done" && (
+        <div className="space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {field("phone", t("jobs.f.phone"), "+62 21 555 0123")}
+            {field("email", t("jobs.f.email"), "hello@shop.example")}
+            {field("street", t("jobs.f.street"))}
+            {field("locality", t("jobs.f.locality"))}
+            {field("region", t("jobs.f.region"))}
+            {field("postcode", t("jobs.f.postcode"))}
+            {field("country", t("jobs.f.country"), "ID")}
+          </div>
+          <p className="text-muted-foreground text-xs">{t("jobs.f.note")}</p>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {cardStatus !== "done" && (
+          <Button size="sm" disabled={working !== ""} onClick={() => void approve()}>
+            {working === "approve" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {card?.saved ? t("jobs.update") : t("jobs.approve")}
+          </Button>
+        )}
+        {card?.saved && (
+          <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undo()}>
+            {working === "undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {t("jobs.undo")}
+          </Button>
+        )}
+        {card && card.saved && card.embed !== "active" && (
+          <a className="text-primary text-sm underline" href={card.activate_url} target="_blank" rel="noreferrer">
+            {t("embed.turnon")}
+          </a>
+        )}
       </div>
-      <p className="text-muted-foreground text-sm">{t("jobs.sub")}</p>
-      <Card>
-        <CardContent className="divide-y p-0">
-          {(cardIds.length > 0 || card?.saved) && (
-            <div className="space-y-3 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-medium">{t("jobs.card.title")}</div>
-                <Chip status={cardStatus} />
-              </div>
-              <p className="text-muted-foreground text-xs">{t(`jobs.card.${cardStatus}`)}</p>
-              {connected && cardStatus !== "done" && (
-                <div className="space-y-3">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {field("phone", t("jobs.f.phone"), "+62 21 555 0123")}
-                    {field("email", t("jobs.f.email"), "hello@shop.example")}
-                    {field("street", t("jobs.f.street"))}
-                    {field("locality", t("jobs.f.locality"))}
-                    {field("region", t("jobs.f.region"))}
-                    {field("postcode", t("jobs.f.postcode"))}
-                    {field("country", t("jobs.f.country"), "ID")}
-                  </div>
-                  <p className="text-muted-foreground text-xs">{t("jobs.f.note")}</p>
-                </div>
-              )}
-              {connected && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {cardStatus !== "done" && (
-                    <Button size="sm" disabled={working !== ""} onClick={() => void approve()}>
-                      {working === "approve" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                      {card?.saved ? t("jobs.update") : t("jobs.approve")}
-                    </Button>
-                  )}
-                  {card?.saved && (
-                    <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undo()}>
-                      {working === "undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                      {t("jobs.undo")}
-                    </Button>
-                  )}
-                  {card && card.saved && card.embed !== "active" && (
-                    <a className="text-primary text-sm underline" href={card.activate_url} target="_blank" rel="noreferrer">
-                      {t("embed.turnon")}
-                    </a>
-                  )}
-                </div>
-              )}
-              {error ? (
-                <p className="text-destructive text-xs" role="alert">
-                  {error}
-                </p>
-              ) : null}
-            </div>
-          )}
-          {showTags && (
-            <div className="space-y-3 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-medium">{t("jobs.tags.title")}</div>
-                <Chip status={tagsStatus} />
-              </div>
-              <p className="text-muted-foreground text-xs">{t(`jobs.tags.${tagsStatus}`)}</p>
-              {tagsStatus !== "done" && wanted.length > 0 && (
-                <ul className="text-muted-foreground list-disc pl-5 text-xs">
-                  {wanted.map((k) => (
-                    <li key={k}>{t(`jobs.tags.k.${k}`)}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                {tagsStatus !== "done" && (
-                  <Button size="sm" disabled={working !== ""} onClick={() => void approveTags()}>
-                    {working === "tags" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                    {tags?.saved ? t("jobs.update") : t("jobs.approve")}
-                  </Button>
-                )}
-                {tags?.saved && (
-                  <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undoTags()}>
-                    {working === "tags-undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                    {t("jobs.undo")}
-                  </Button>
-                )}
-                {tags?.saved && tags.embed !== "active" && (
-                  <a className="text-primary text-sm underline" href={tags.activate_url} target="_blank" rel="noreferrer">
-                    {t("embed.turnon")}
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
-          {showPages && (
-            <div className="space-y-3 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-medium">{t("jobs.pages.title")}</div>
-                <Chip status={pagesStatus} />
-              </div>
-              <p className="text-muted-foreground text-xs">{t(`jobs.pages.${pagesStatus}`)}</p>
-              {pgNeeds ? (
-                <p className="text-muted-foreground text-xs">{t("jobs.pages.scope")}</p>
-              ) : (
-                <div className="space-y-3">
-                  {(["about", "contact"] as const).map((k) => (
-                    <label key={k} className="flex flex-col gap-1 text-xs">
-                      <span className="text-muted-foreground">
-                        {t(`jobs.pages.${k}`)} ({plain(texts[k])}/{MIN_CHARS})
-                      </span>
-                      <textarea value={texts[k]} onChange={(e) => setTexts({ ...texts, [k]: e.target.value })} rows={6} className="border-input bg-background rounded-md border p-2 text-sm" />
-                    </label>
-                  ))}
-                  <p className="text-muted-foreground text-xs">{t("jobs.pages.note")}</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button size="sm" disabled={working !== "" || readyPages.length === 0} onClick={() => void approvePages()}>
-                      {working === "pages" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                      {madeAny ? t("jobs.update") : t("jobs.approve")}
-                    </Button>
-                    {madeAny && (
-                      <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undoPages()}>
-                        {working === "pages-undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                        {t("jobs.undo")}
-                      </Button>
-                    )}
-                    {pg ? (
-                      <a className="text-primary text-sm underline" href={`https://${pg.shop}/admin/settings/policies`} target="_blank" rel="noreferrer">
-                        {t("jobs.pages.privacy")}
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          {inList(SIGNAL_ID) && (
-            <div className="space-y-1 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-medium">{t("jobs.signal.title")}</div>
-                <Chip status={signalStatus} />
-              </div>
-              <p className="text-muted-foreground text-xs">{t(`jobs.signal.${signalStatus}`)}</p>
-            </div>
-          )}
-          {others.map((f) => (
-            <div key={f.check_id} className="space-y-1 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-medium">{pick<string>(f, "title")}</div>
-                <Chip status={THEME_IDS.includes(f.check_id) ? "permission" : "manual"} />
-              </div>
-              <p className="text-muted-foreground text-xs">{THEME_IDS.includes(f.check_id) ? t("jobs.theme") : t("jobs.other")}</p>
-              {THEME_IDS.includes(f.check_id) && connected && <FixerJobPanel token={token} checkId={f.check_id} />}
-            </div>
-          ))}
-          {connected && (
-            <div className="space-y-2 p-4">
-              <div className="font-medium">{t("jobs.probe.title")}</div>
-              <p className="text-muted-foreground text-xs">{t("jobs.probe.sub")}</p>
-              <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void runProbe()}>
-                {working === "probe" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                {t("jobs.probe.run")}
-              </Button>
-              {probe && (
-                <p className="text-xs" role="status">
-                  {probe.allowed ? t("jobs.probe.yes", { theme: probe.theme }) : t("jobs.probe.no", { theme: probe.theme })}
-                  {probe.message ? ` ${probe.message}` : ""}
-                </p>
-              )}
-            </div>
-          )}
-          {held > 0 && (
-            <div className="text-muted-foreground p-4 text-xs">{t("jobs.held", { n: String(held) })}</div>
-          )}
-        </CardContent>
-      </Card>
-    </section>
+      {error ? (
+        <p className="text-destructive text-xs" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   )
+
+  const tagsNode = (
+    <div className="space-y-3">
+      <p className="text-muted-foreground text-xs">{t(`jobs.tags.${tagsStatus}`)}</p>
+      {tagsStatus !== "done" && wanted.length > 0 && (
+        <ul className="text-muted-foreground list-disc pl-5 text-xs">
+          {wanted.map((k) => (
+            <li key={k}>{t(`jobs.tags.k.${k}`)}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {tagsStatus !== "done" && (
+          <Button size="sm" disabled={working !== ""} onClick={() => void approveTags()}>
+            {working === "tags" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {tags?.saved ? t("jobs.update") : t("jobs.approve")}
+          </Button>
+        )}
+        {tags?.saved && (
+          <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undoTags()}>
+            {working === "tags-undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {t("jobs.undo")}
+          </Button>
+        )}
+        {tags?.saved && tags.embed !== "active" && (
+          <a className="text-primary text-sm underline" href={tags.activate_url} target="_blank" rel="noreferrer">
+            {t("embed.turnon")}
+          </a>
+        )}
+      </div>
+    </div>
+  )
+
+  const pagesNode = (
+    <div className="space-y-3">
+      <p className="text-muted-foreground text-xs">{t(`jobs.pages.${pagesStatus}`)}</p>
+      {pgNeeds ? (
+        <p className="text-muted-foreground text-xs">{t("jobs.pages.scope")}</p>
+      ) : (
+        <div className="space-y-3">
+          {(["about", "contact"] as const).map((k) => (
+            <label key={k} className="flex flex-col gap-1 text-xs">
+              <span className="text-muted-foreground">
+                {t(`jobs.pages.${k}`)} ({plain(texts[k])}/{MIN_CHARS})
+              </span>
+              <textarea value={texts[k]} onChange={(e) => setTexts({ ...texts, [k]: e.target.value })} rows={6} className="border-input bg-background rounded-md border p-2 text-sm" />
+            </label>
+          ))}
+          <p className="text-muted-foreground text-xs">{t("jobs.pages.note")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" disabled={working !== "" || readyPages.length === 0} onClick={() => void approvePages()}>
+              {working === "pages" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              {madeAny ? t("jobs.update") : t("jobs.approve")}
+            </Button>
+            {madeAny && (
+              <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undoPages()}>
+                {working === "pages-undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                {t("jobs.undo")}
+              </Button>
+            )}
+            {pg ? (
+              <a className="text-primary text-sm underline" href={`https://${pg.shop}/admin/settings/policies`} target="_blank" rel="noreferrer">
+                {t("jobs.pages.privacy")}
+              </a>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+
+  const blocks: Record<string, TaskBlock> = {}
+  const merged = new Set<string>()
+  if (connected) {
+    if (cardIds.length > 0) {
+      blocks[cardIds[0]] = { title: t("jobs.card.title"), chip: <Chip status={cardStatus} />, node: cardNode }
+      cardIds.slice(1).forEach((id) => merged.add(id))
+    }
+    if (showTags && tagIds.length > 0) {
+      blocks[tagIds[0]] = { title: t("jobs.tags.title"), chip: <Chip status={tagsStatus} />, node: tagsNode }
+      tagIds.slice(1).forEach((id) => merged.add(id))
+    }
+    if (showPages && inList(PAGE_ID)) blocks[PAGE_ID] = { title: t("jobs.pages.title"), chip: <Chip status={pagesStatus} />, node: pagesNode }
+    for (const id of THEME_IDS) if (inList(id)) blocks[id] = { title: "", chip: <Chip status="permission" />, node: <FixerJobPanel token={token} checkId={id} /> }
+  }
+
+  const probeNode = connected ? (
+    <div className="space-y-2">
+      <div className="font-medium">{t("jobs.probe.title")}</div>
+      <p className="text-muted-foreground text-xs">{t("jobs.probe.sub")}</p>
+      <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void runProbe()}>
+        {working === "probe" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+        {t("jobs.probe.run")}
+      </Button>
+      {probe && (
+        <p className="text-xs" role="status">
+          {probe.allowed ? t("jobs.probe.yes", { theme: probe.theme }) : t("jobs.probe.no", { theme: probe.theme })}
+          {probe.message ? ` ${probe.message}` : ""}
+        </p>
+      )}
+    </div>
+  ) : null
+
+  return { block: (id: string): TaskBlock | undefined => blocks[id], merged: (id: string) => merged.has(id), probe: probeNode }
 }
