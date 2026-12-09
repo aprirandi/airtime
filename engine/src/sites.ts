@@ -1121,7 +1121,7 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       }
       if (await store.askerRunningSince(site.id, new Date(at - 4 * 60_000).toISOString())) return fail(429, "asking_now", "We are already asking. Wait a minute.")
       if ((await store.askerRunsSince(new Date(at - 24 * 3_600_000).toISOString())) >= limits.dailyRuns) {
-        return fail(429, "busy_today", "A lot of people asked today. Try again tomorrow.")
+        return fail(429, "busy_today", "The daily limit for asking AI assistants is used up (shared by every website on this service). Try again within 24 hours.")
       }
       // No form: who and where the business is comes from its own pages, and what it sells is read from its homepage
       if (!profile) {

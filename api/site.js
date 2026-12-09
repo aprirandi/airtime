@@ -26969,7 +26969,7 @@ async function handleSite(req, deps = {}) {
       }
       if (await store.askerRunningSince(site.id, new Date(at - 4 * 6e4).toISOString())) return fail(429, "asking_now", "We are already asking. Wait a minute.");
       if (await store.askerRunsSince(new Date(at - 24 * 36e5).toISOString()) >= limits.dailyRuns) {
-        return fail(429, "busy_today", "A lot of people asked today. Try again tomorrow.");
+        return fail(429, "busy_today", "The daily limit for asking AI assistants is used up (shared by every website on this service). Try again within 24 hours.");
       }
       if (!profile) {
         const scan = await store.latestScan(site.id);
