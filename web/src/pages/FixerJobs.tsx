@@ -354,12 +354,12 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
     if (ok.length > 0) onRecheck?.()
   }
   // after the run the list shrinks (everything is saved), so the result stays on screen on its own
-  const allDone = note?.id === "all" && pendingAll.length < 2
+  const allDone = note?.id === "all" && pendingAll.length < 1
   const allNode = connected && allDone ? (
     <div className="space-y-2" data-testid="fixer-all">
       {noteOf("all")}
     </div>
-  ) : connected && pendingAll.length >= 2 ? (
+  ) : connected && pendingAll.length >= 1 ? (
       <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid="fixer-all">
         <div className="font-medium">{t("jobs.all.title")}</div>
         <p className="text-muted-foreground text-xs">{t("jobs.all.sub")}</p>
