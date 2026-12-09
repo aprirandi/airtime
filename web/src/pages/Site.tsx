@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { ArrowDown, ArrowUp, Check, Copy, Loader2, Minus, RefreshCw, Store } from "lucide-react"
 
 import { AuditView, CopyButton } from "@/components/Audit"
@@ -561,7 +561,6 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const [working, setWorking] = useState("")
   const [copied, setCopied] = useState(false)
   const [ask, setAsk] = useState<AskState>({ kind: "idle" })
-  const triedAsk = useRef(false)
   const [notice, setNotice] = useState("")
   const [noticeDetail, setNoticeDetail] = useState("")
   const [shopifyOpen, setShopifyOpen] = useState(false)
@@ -619,10 +618,10 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
     []
   )
 
-  // Asking AI assistants starts by itself: the pages tell who and where the business is, and its homepage what it sells.
-  // `quiet` is for a run nobody asked for (after a re-check): if it is not allowed yet, say nothing.
+  // Asking AI assistants starts only when the owner presses the button: every run uses a daily allowance shared by all websites.
+  // The pages tell who and where the business is, and its homepage what it sells.
   const startAsk = useCallback(
-    async (quiet = false) => {
+    async () => {
       setAsk({ kind: "running", done: 0, total: 6 })
       try {
         const view = await runAsk(token, (p) => setAsk({ kind: "running", ...p }))
@@ -631,21 +630,11 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
       } catch (err) {
         const f = err instanceof ScanFailure ? err : new ScanFailure("failed", "failed")
         if (f.code === "need_profile") setAsk({ kind: "need", hint: (f.body as { hint: Extract<AskState, { kind: "need" }>["hint"] }).hint })
-        else if (quiet && ["asked_recently", "busy_today", "asking_now"].includes(f.code)) setAsk({ kind: "idle" })
         else setAsk({ kind: "error", code: f.code, message: f.message })
       }
     },
     [token]
   )
-
-  useEffect(() => {
-    if (state.kind !== "ready" || triedAsk.current) return
-    const a = state.view.asker
-    if (a.enabled && a.history.length === 0) {
-      triedAsk.current = true
-      void startAsk()
-    }
-  }, [state, startAsk])
 
   // The store is already known from the address that was typed at the start: one press goes straight to Shopify's approval page.
   const connectNow = async () => {
@@ -665,11 +654,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
     }
   }
   const recheck = async () => {
-    const view = await act(() => rescanSite(token), "recheck")
-    const a = view?.asker
-    const last = a?.history.at(-1)
-    // after a re-check, ask again by itself when enough time has passed since the last time
-    if (view && a?.enabled && last && Date.now() - new Date(last.ran_at).getTime() > a.perSiteHours * 3_600_000) void startAsk(true)
+    await act(() => rescanSite(token), "recheck")
   }
 
   if (state.kind === "loading") {

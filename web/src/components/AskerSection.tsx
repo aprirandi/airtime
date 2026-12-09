@@ -11,7 +11,7 @@ import { ScanFailure } from "@/lib/scan"
 import { saveProfile } from "@/lib/site"
 import type { SiteView } from "@/lib/types"
 
-/** Where the asking stands on the page: it starts by itself, so the page keeps the state and both tabs read it. */
+/** Where the asking stands on the page: it starts when the owner presses the button, so the page keeps the state and both tabs read it. */
 export type AskState =
   | { kind: "idle" }
   | { kind: "running"; done: number; total: number }
@@ -151,6 +151,7 @@ export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
               </div>
               {errorText && <p className="text-destructive" role="alert">{errorText}</p>}
               {running && !latest && <p className="text-muted-foreground">{t("ask.auto")}</p>}
+              {!running && !latest && !errorText && <p className="text-muted-foreground">{t("ask.manual")}</p>}
 
               {latest && (
                 <div className="space-y-4">
