@@ -29,7 +29,8 @@ jobs:
         with:
           node-version: "22"
       - name: Install OpenCode
-        run: npm install --no-save --silent opencode-ai
+        # pinned: the permission rules were tested against this version; a newer one may treat them differently
+        run: npm install --no-save --silent opencode-ai@1.19.6
       - name: Run the agent (prints only a status line)
         env:
           AGENT_KEY: ${{ secrets.AGENT_KEY }}
