@@ -98,8 +98,9 @@ export const TUTORIALS: Record<string, Tutorial> = {
         b("Make sure no plugin switches the sitemap off, and that your robots.txt mentions it. Your SEO plugin usually does this by itself.", "Pastikan tidak ada plugin yang mematikan sitemap, dan robots.txt Anda menyebutkannya. Plugin SEO biasanya melakukannya sendiri."),
       ],
       shopify: [
-        b("Shopify makes the sitemap for you, so there is normally nothing to do.", "Shopify membuat sitemap untuk Anda, jadi biasanya tidak ada yang perlu dikerjakan."),
-        b("If this check still fails, contact Shopify support and ask why your sitemap is not available.", "Kalau pemeriksaan ini masih gagal, hubungi dukungan Shopify dan tanyakan kenapa sitemap Anda tidak tersedia."),
+        b("Open your-site/sitemap.xml in a browser. If you see a list of pages, your sitemap exists: Shopify makes it for you.", "Buka situs-anda/sitemap.xml di browser. Kalau muncul daftar halaman, sitemap Anda sudah ada: Shopify yang membuatnya."),
+        b("If the finding says robots.txt does not list it, only one line is missing in robots.txt. Shopify lets you add it only through a robots.txt.liquid file. Use the ready file on this card if there is one, or send this task to your developer.", "Kalau temuannya bilang robots.txt tidak mencantumkannya, yang kurang hanya satu baris di robots.txt. Shopify hanya mengizinkan menambahkannya lewat file robots.txt.liquid. Pakai file siap pasang di kartu ini kalau ada, atau kirim tugas ini ke developer Anda."),
+        b("If sitemap.xml does not open at all, contact Shopify support and ask why your sitemap is not available.", "Kalau sitemap.xml sama sekali tidak terbuka, hubungi dukungan Shopify dan tanyakan kenapa sitemap Anda tidak tersedia."),
       ],
     },
   },
