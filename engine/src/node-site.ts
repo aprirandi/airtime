@@ -36,6 +36,12 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
   res.end(JSON.stringify(body))
 }
 
+/** A whole number from 1 to 100 from an environment variable, else the default. Each Fixer job can cost money, so there is a ceiling. */
+const limit = (raw: string | undefined, fallback: number) => {
+  const n = Number(raw)
+  return raw !== undefined && raw.trim() !== "" && Number.isInteger(n) && n >= 1 ? Math.min(n, 100) : fallback
+}
+
 /** The settings the service reads from its environment: Supabase for storing pages, Gemini for asking the questions. */
 export function depsFromEnv(env: Record<string, string | undefined> = process.env): SiteDeps {
   const key = env["GEMINI_API_KEY"]
@@ -52,6 +58,7 @@ export function depsFromEnv(env: Record<string, string | undefined> = process.en
     agent: fixer.mode === "production" ? agentFromEnv(env) : null,
     fixer: fixer.mode === "mock" ? { world: new MockWorld() } : null,
     fixerReason: fixer.reason,
+    fixerLimits: { perDay: limit(env["FIXER_JOBS_PER_DAY"], 3), attempts: limit(env["FIXER_MAX_ATTEMPTS"], 3) },
     secretKey: env["TOKEN_ENCRYPTION_KEY"] || undefined,
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs },
