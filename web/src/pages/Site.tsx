@@ -208,11 +208,16 @@ function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: s
   const sorted = mostImportant(fixes, view.latest.checks, (f) => view.done.includes(f.check_id) || fx.merged(f.check_id))
   const rows = [...sorted.filter((r) => !isDev(r.fix.check_id)), ...sorted.filter((r) => isDev(r.fix.check_id))]
   const held = fixes.filter((f) => f.status === "platform_held")
-  const [first, ...rest] = rows
+  // the first few matter most; the rest wait in a fold so a long list never greets the owner, and bonus items are for later or a developer
+  const SHOWN = 5
+  const core = rows.filter((r) => r.fix.tier !== "bonus")
+  const later = rows.filter((r) => r.fix.tier === "bonus")
+  const head = core.slice(0, SHOWN)
+  const more = core.slice(SHOWN)
   if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
-    const kind = isDev(r.fix.check_id) ? "dev" : b ? "fixer" : r.fix.check_id === SIGNAL_ID ? "shopify" : "manual"
+    const kind = isDev(r.fix.check_id) || (!b && view.guides[r.fix.check_id]?.owner === false) ? "dev" : b ? "fixer" : r.fix.check_id === SIGNAL_ID && view.site.platform_used === "shopify" ? "shopify" : "manual"
     return (
       <details key={r.fix.check_id} open={open || undefined} className="group rounded-xl border">
         <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
@@ -230,8 +235,22 @@ function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: s
   }
   return (
     <div className="space-y-3">
-      {first && one(first, 1, true)}
-      {rest.map((r, i) => one(r, i + 2, false))}
+      {head.map((r, i) => one(r, i + 1, i === 0))}
+      {more.length > 0 && (
+        <details className="rounded-lg border">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">{t("tasks.more", { n: more.length })}</summary>
+          <div className="space-y-3 border-t p-3">{more.map((r, i) => one(r, head.length + i + 1, false))}</div>
+        </details>
+      )}
+      {later.length > 0 && (
+        <details className="text-muted-foreground rounded-lg border">
+          <summary className="cursor-pointer px-4 py-3 text-sm">{t("tasks.later", { n: later.length })}</summary>
+          <div className="space-y-3 border-t p-3">
+            <p className="text-xs">{t("tasks.later.sub")}</p>
+            {later.map((r, i) => one(r, head.length + more.length + i + 1, false))}
+          </div>
+        </details>
+      )}
       {view.done.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {view.done.map((id) => (
