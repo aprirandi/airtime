@@ -14,7 +14,7 @@ import { ContactError, validateContact, withContact, type Contact } from "./cont
 import { applyPlan, planApply } from "./shopify-apply"
 import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./shopify-embed"
 import { fixPrompt } from "./prompts"
-import { JOBS_PER_DAY, MAX_ATTEMPTS, dispatchJob, keyOk, type AgentConfig, type AgentJob, type JobStatus } from "./agent"
+import { JOBS_PER_DAY, MAX_ATTEMPTS, ONLY_FOR, dispatchJob, keyOk, type AgentConfig, type AgentJob, type JobStatus } from "./agent"
 import { advance, failJob, finishProposal, jobView, logLine, type ChangedFile, type FixerMode, type JobFields, type Outcome } from "./fixer-jobs"
 import { isScenario, shopifyThemePort, mockAgent, type MockScenario, type MockWorld, type ThemePort } from "./fixer-ports"
 import { probeWrite } from "./shopify-probe"
@@ -693,7 +693,7 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
           return fail(409, "not_connected", "Connect the Shopify store first.")
         }
         try {
-          const read = await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive()
+          const read = await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive(ONLY_FOR[job.check_id])
           return { status: 200, body: { prompt: job.prompt, files: read.files } }
         } catch {
           await failJob(store, j, "read_failed", "The theme could not be read.")

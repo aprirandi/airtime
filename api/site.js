@@ -24994,11 +24994,12 @@ async function dispatchJob(cfg, jobId, doFetch = FETCH_JSON) {
   });
   return { ok: r.status === 204, status: r.status };
 }
+var ONLY_FOR = { raw_html_content: /<h[1-6][\s>]/i };
 var WANTED = /^(layout|sections|snippets|blocks|templates)\/[A-Za-z0-9_.-]+\.liquid$/;
 var MAX_FILES = 200;
 var MAX_FILE2 = 2e5;
 var MAX_TOTAL = 25e5;
-async function themeSources(c, themeId) {
+async function themeSources(c, themeId, only) {
   if (!THEME_ID.test(themeId)) throw new Error("not a theme id");
   const names = [];
   let after = null;
@@ -25018,6 +25019,7 @@ async function themeSources(c, themeId) {
   for (let i = 0; i < chosen.length; i += 25) {
     for (const f of await readFiles(c, themeId, chosen.slice(i, i + 25))) {
       if (f.content === null || total + f.content.length > MAX_TOTAL) continue;
+      if (only && !only.test(f.content)) continue;
       total += f.content.length;
       out.push({ filename: f.filename, content: f.content });
     }
@@ -25030,10 +25032,10 @@ var MOCK_SCENARIOS = ["success", "no_change", "bad_output", "agent_crash", "read
 var isScenario = (v) => typeof v === "string" && MOCK_SCENARIOS.includes(v);
 function shopifyThemePort(admin) {
   return {
-    async readLive() {
+    async readLive(only) {
       const live = (await listThemes(admin)).find((t) => t.role === "MAIN");
       if (!live) throw new Error("There is no live theme to read.");
-      return { theme: { id: live.id, name: live.name, role: live.role }, files: await themeSources(admin, live.id) };
+      return { theme: { id: live.id, name: live.name, role: live.role }, files: await themeSources(admin, live.id, only) };
     },
     read: (theme, names) => readFiles(admin, theme.id, names).then((r) => r.filter((f) => f.content !== null).map((f) => ({ filename: f.filename, content: f.content }))),
     async spare() {
@@ -25086,10 +25088,10 @@ var MockShopify = class {
   writes = [];
   port(scenario = "success") {
     return {
-      readLive: async () => {
+      readLive: async (only) => {
         if (scenario === "read_fail") throw new Error("Mock Shopify: the store could not be read.");
         const live = this.themes["mock/live"];
-        return { theme: live.ref, files: Object.entries(live.files).filter(([n]) => ALLOWED_FILE.test(n)).map(([filename, content]) => ({ filename, content })) };
+        return { theme: live.ref, files: Object.entries(live.files).filter(([n, c]) => ALLOWED_FILE.test(n) && (!only || only.test(c))).map(([filename, content]) => ({ filename, content })) };
       },
       read: async (theme, names) => {
         const t = this.themes[theme.id];
@@ -26545,7 +26547,7 @@ async function handleSite(req, deps = {}) {
           return fail(409, "not_connected", "Connect the Shopify store first.");
         }
         try {
-          const read = await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive();
+          const read = await shopifyThemePort({ ...access, fetch: deps.shopifyFetch }).readLive(ONLY_FOR[job.check_id]);
           return { status: 200, body: { prompt: job.prompt, files: read.files } };
         } catch {
           await failJob(store, j, "read_failed", "The theme could not be read.");
