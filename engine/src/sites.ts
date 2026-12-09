@@ -1026,7 +1026,9 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       const idem = `${site.id}|${checkId}|${scan.scanned_at}`
       const latest = await store.latestJob(site.id, checkId)
       const same = latest && latest.idem === idem ? latest : null
-      if (req.action === "agent_retry" && same?.status !== "failed") return fail(409, "not_failed", "Only a failed job can be retried.")
+      // the panel shows the newest job of this item even if it ran on an older scan (a re-check since then gives the scan a new
+// key), so a retry is judged on that job, and a job from an older scan starts over at attempt 1 on the current scan
+      if (req.action === "agent_retry" && latest?.status !== "failed") return fail(409, "not_failed", "Only a failed job can be retried.")
       if (same && same.status !== "failed") return reply(same, { reused: true })
       const attempt = same ? same.attempt + 1 : 1
       if (attempt > MAX_ATTEMPTS) return fail(409, "too_many_attempts", `This has failed ${MAX_ATTEMPTS} times. Check the reason first, or run a new check.`)

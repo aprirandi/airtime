@@ -122,6 +122,13 @@ describe("simulated failures", () => {
     for (let i = 0; i < 3; i++) await busy.ms.createJob("site-1", "other", "p")
     expect(await start(busy.deps)).toMatchObject({ status: 429 })
   })
+  it("retries a failed job from an older scan after a re-check, starting over on the new scan", async () => {
+    const { deps, ms } = await setup()
+    expect(job(await start(deps, { scenario: "agent_crash" })).status).toBe("failed")
+    await ms.addScan("site-1", { scanned_at: new Date(Date.now() + 60_000).toISOString(), score: 41, label: "t", result: (await ms.latestScan("site-1"))!.result })
+    expect(job(await owner(deps, { action: "agent_status" })).status).toBe("failed")
+    expect(job(await owner(deps, { action: "agent_retry", consent: true }))).toMatchObject({ status: "awaiting_approval", attempt: 1 })
+  })
   it("ignores a scenario that is not on the list, and never reads one outside mock mode", async () => {
     const { deps } = await setup()
     expect(job(await start(deps, { scenario: "rm -rf" })).status).toBe("awaiting_approval")
