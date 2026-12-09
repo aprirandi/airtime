@@ -846,23 +846,6 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
             </CardContent>
           </Card>
 
-          {askerOn && (
-            <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span>
-                  {ask.kind === "running"
-                    ? t("site.askcard.running", { done: ask.done, total: ask.total })
-                    : asker.latest
-                      ? t("site.askcard.named", { named: asker.latest.named, answered: asker.latest.answered })
-                      : t("site.askcard.none")}
-                </span>
-                <a className="text-chart-1 underline" href={`#/s/${token}/ask`}>
-                  {t("site.askcard.open")}
-                </a>
-              </CardContent>
-            </Card>
-          )}
-
           {flash && (
             <p className={cn("rounded-lg border p-3 text-sm", flash === "ok" ? "border-success text-success" : "border-destructive text-destructive")}>{t(`shopify.flash.${flash}`)}</p>
           )}
