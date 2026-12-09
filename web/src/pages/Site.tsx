@@ -13,7 +13,7 @@ import { getSite, passwordClear, passwordSet, rescanSite, runAsk, shopifyApply, 
 import type { BusinessCardPackage, Fix, Guide, SiteView } from "@/lib/types"
 import { mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
-import { SIGNAL_ID, useFixerBlocks } from "@/pages/FixerJobs"
+import { SIGNAL_ID, THEME_TASK, useFixerBlocks } from "@/pages/FixerJobs"
 import { FLASH_KEY, PENDING_KEY } from "@/pages/ShopifyReturn"
 
 type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "error"; code: string; message: string }
@@ -196,20 +196,23 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
   )
 }
 
-const KIND_TONE = { fixer: "bg-amber-100 text-amber-900", manual: "bg-muted text-foreground", shopify: "bg-violet-100 text-violet-900" } as const
+const KIND_TONE = { dev: "bg-violet-100 text-violet-900", fixer: "bg-amber-100 text-amber-900", manual: "bg-muted text-foreground", shopify: "bg-violet-100 text-violet-900" } as const
 
 /** One list of everything to do, most important first. Each task shows its own way: the Fixer button, or the steps to do it by hand. */
 function TaskList({ view, token, onView }: { view: SiteView; token: string; onView: (v: SiteView) => void }) {
   const { t, pick } = useI18n()
   const fx = useFixerBlocks(view, token, onView)
   const fixes = view.latest.fixes ?? []
-  const rows = mostImportant(fixes, view.latest.checks, (f) => view.done.includes(f.check_id) || fx.merged(f.check_id))
+  const isDev = (id: string) => id === THEME_TASK && Boolean(fx.block(id))
+  // tasks that need theme code go last: the easy ones come first, so nobody is stuck at number 1
+  const sorted = mostImportant(fixes, view.latest.checks, (f) => view.done.includes(f.check_id) || fx.merged(f.check_id))
+  const rows = [...sorted.filter((r) => !isDev(r.fix.check_id)), ...sorted.filter((r) => isDev(r.fix.check_id))]
   const held = fixes.filter((f) => f.status === "platform_held")
   const [first, ...rest] = rows
   if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
-    const kind = b ? "fixer" : r.fix.check_id === SIGNAL_ID ? "shopify" : "manual"
+    const kind = isDev(r.fix.check_id) ? "dev" : b ? "fixer" : r.fix.check_id === SIGNAL_ID ? "shopify" : "manual"
     return (
       <details key={r.fix.check_id} open={open || undefined} className="group rounded-xl border">
         <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
@@ -219,6 +222,7 @@ function TaskList({ view, token, onView }: { view: SiteView; token: string; onVi
         </summary>
         <div className="space-y-3 border-t p-4 text-sm">
           <p className="text-muted-foreground">{pick<string>(r.fix, "why")}</p>
+          {isDev(r.fix.check_id) && <p className="rounded-lg bg-violet-50 p-3 text-xs text-violet-900">{t("tasks.devNote")}</p>}
           {b ? b.node : <ManualBody fix={r.fix} view={view} />}
         </div>
       </details>

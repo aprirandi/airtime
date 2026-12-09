@@ -24963,7 +24963,10 @@ function jobView(j) {
     updated_at: j.updated_at,
     finished_at: j.finished_at,
     approved_at: j.approved_at,
+    shop: j.shop,
     proposal: j.proposal ? { summary: j.proposal.summary, hash: j.proposal.hash, patch: j.proposal.patch, stats: j.proposal.stats, files: j.proposal.files.map((f) => f.filename) } : null,
+    /** Only when the store refused the write: the owner pastes each file's new content by hand. */
+    contents: j.status === "ready_to_apply" && j.proposal ? j.proposal.files.map((f) => ({ filename: f.filename, content: f.after })) : [],
     validation: j.validation,
     logs: j.logs.slice(-60),
     result: j.result

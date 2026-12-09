@@ -26,6 +26,7 @@ const TAG_IDS = ["metadata_complete", "pricing_structured"]
 const PAGE_ID = "trust_pages"
 /** Fixes that live only in theme code: Shopify lets an app write theme files only after an exemption. */
 const THEME_IDS = ["raw_html_content"]
+export const THEME_TASK = THEME_IDS[0]
 const MIN_CHARS = 500
 const plain = (x: string) => x.replace(/\s+/g, " ").trim().length
 
