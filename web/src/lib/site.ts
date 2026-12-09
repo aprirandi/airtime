@@ -100,6 +100,8 @@ export const MOCK_SCENARIOS = ["success", "no_change", "bad_output", "agent_cras
 /** The Fixer agent: writes a fix, checks it, and waits. Nothing reaches the store until the owner approves the exact change. */
 export const agentStart = (token: string, checkId: string, scenario?: string) => call<AgentReply>({ action: "agent_start", token, check_id: checkId, consent: true, scenario })
 export const agentRetry = (token: string, checkId: string, scenario?: string) => call<AgentReply>({ action: "agent_retry", token, check_id: checkId, consent: true, scenario })
+/** Throw a proposal away while nothing has been written to the store. It does not count as a failed attempt. */
+export const agentDiscard = (token: string, checkId: string) => call<AgentReply>({ action: "agent_discard", token, check_id: checkId })
 export const agentStatus = (token: string, checkId: string) => call<AgentReply>({ action: "agent_status", token, check_id: checkId })
 export const agentApprove = (token: string, checkId: string, proposalHash: string, scenario?: string) => call<AgentReply>({ action: "agent_approve", token, check_id: checkId, approve: true, proposal_hash: proposalHash, scenario })
 export const contactSet = (token: string, contact: Record<string, string>) => call({ action: "contact_set", token, contact })

@@ -169,7 +169,14 @@ const addedText = (f: ChangedFile) => unifiedDiff(f.filename, f.before, f.after)
 const liquidBalanced = (s: string) => (s.match(/\{%/g)?.length ?? 0) === (s.match(/%\}/g)?.length ?? 0) && (s.match(/\{\{/g)?.length ?? 0) === (s.match(/\}\}/g)?.length ?? 0)
 
 /** Whether the proposal is safe to show for approval. An "error" check stops the job; a "warn" check is shown beside the diff. */
-export function validateProposal(p: Proposal): Validation {
+/** The heading task changes which level a heading is, nothing else: the file must read the same once every h1..h6 tag is treated alike. */
+const sameHeadings = (f: ChangedFile) => {
+  const flat = (t: string) => t.replace(/\r\n/g, "\n").replace(/<(\/?)h[1-6]\b/gi, "<$1hX")
+  return flat(f.before) === flat(f.after)
+}
+const SHARED_FILE = /^(layout|snippets|blocks)\//
+
+export function validateProposal(p: Proposal, checkId = ""): Validation {
   const checks: Check[] = []
   const add = (id: string, ok: boolean, severity: Check["severity"], message: string) => checks.push({ id, ok, severity, message })
   add("has_changes", p.files.length > 0, "error", p.files.length ? `${p.files.length} file(s) changed.` : "The agent made no change.")
@@ -184,6 +191,12 @@ export function validateProposal(p: Proposal): Validation {
   add("liquid_balanced", broken.length === 0, "error", broken.length ? `Liquid tags no longer match in ${broken.slice(0, 3).join(", ")}.` : "Liquid tags still match.")
   const urls = /https?:\/\//i.test(added)
   add("no_new_links", !urls, "warn", urls ? "The change adds a web address. Check it is intended." : "The change adds no web addresses.")
+  if (checkId === "raw_html_content") {
+    const more = p.files.filter((f) => !sameHeadings(f)).map((f) => f.filename)
+    add("headings_only", more.length === 0, "error", more.length ? `The change does more than heading levels in ${more.slice(0, 3).join(", ")}. Only heading levels may change for this task.` : "Only heading levels changed, nothing else.")
+    const shared = p.files.filter((f) => SHARED_FILE.test(f.filename)).map((f) => f.filename)
+    add("shared_files", shared.length === 0, "warn", shared.length ? `${shared.length} of these are shared files (${shared.slice(0, 3).join(", ")}). A heading change there also changes other pages. Review each one.` : "No shared theme files were touched.")
+  }
   return { ok: checks.every((c) => c.ok || c.severity === "warn"), checks }
 }
 
@@ -237,7 +250,7 @@ export async function finishProposal(store: JobWriter, job: FixerJob, changes: C
   if (j.status === "analyzing") j = await advance(store, j, "preparing_fix", `Preparing a change from ${changes.length} edited file(s).`)
   const proposal = buildProposal(changes, summary)
   j = await advance(store, j, "validating", "Checking the proposed change.", { proposal, patch: proposal.patch, summary: proposal.summary })
-  const validation = validateProposal(proposal)
+  const validation = validateProposal(proposal, j.check_id)
   const bad = validation.checks.find((c) => !c.ok && c.severity === "error")
   if (bad) return failJob(store, j, bad.id === "has_changes" ? "no_change" : "validation_failed", bad.message, { validation })
   return advance(store, j, "awaiting_approval", "The change passed every check. Waiting for your approval; nothing has been applied.", { validation })

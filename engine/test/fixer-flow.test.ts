@@ -192,6 +192,21 @@ describe("approving and applying on the mock store", () => {
     expect(done).toMatchObject({ status: "completed", result: { verified: true } })
     expect((done as unknown as { contents: unknown[] }).contents).toEqual([])
   })
+  it("lets the owner discard a proposal that was not applied; it does not count as an attempt, and a fresh run can start", async () => {
+    const { deps, world } = await setup()
+    const j = job(await start(deps))
+    expect(j.status).toBe("awaiting_approval")
+    const gone = job(await owner(deps, { action: "agent_discard" }))
+    expect(gone).toMatchObject({ status: "failed", error_code: "discarded", attempt: 1 })
+    expect(world.shopify.writes).toHaveLength(0)
+    // a failed job is retried at the same attempt number
+    expect(job(await owner(deps, { action: "agent_retry", consent: true }))).toMatchObject({ status: "awaiting_approval", attempt: 1 })
+    // after a refused write the same discard works, but never on a finished or applied job
+    const h = job(await approve(deps, job(await owner(deps, { action: "agent_status" })).proposal!.hash, { scenario: "write_denied" }))
+    expect(h.status).toBe("ready_to_apply")
+    expect(job(await owner(deps, { action: "agent_discard" }))).toMatchObject({ status: "failed", error_code: "discarded" })
+    expect(await owner(deps, { action: "agent_discard" })).toMatchObject({ status: 409, body: { error: "not_discardable" } })
+  })
   it("fails, and says so, when the written copy does not match", async () => {
     for (const scenario of ["write_corrupt", "verify_fail"]) {
       const { deps } = await setup()

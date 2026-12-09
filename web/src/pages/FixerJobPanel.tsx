@@ -3,7 +3,7 @@ import { AlertTriangle, Bot, CheckCircle2, Circle, Loader2, XCircle } from "luci
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { MOCK_SCENARIOS, agentApprove, agentRetry, agentStart, agentStatus, type AgentJob, type AgentReply, type FixerState } from "@/lib/site"
+import { MOCK_SCENARIOS, agentApprove, agentDiscard, agentRetry, agentStart, agentStatus, type AgentJob, type AgentReply, type FixerState } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 /** The steps a job passes, in order. ready_to_apply stands in the place of applying..completed when the store refuses the write. */
@@ -68,6 +68,14 @@ function ManualGuide({ job }: { job: AgentJob }) {
         </li>
         <li>{t("fx.manual.s4")}</li>
       </ol>
+      <div className="rounded-lg bg-muted/60 p-3 text-xs">
+        <div className="font-medium">{t("fx.manual.undoTitle")}</div>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          <li>{t("fx.manual.undo1")}</li>
+          <li>{t("fx.manual.undo2")}</li>
+          <li>{t("fx.manual.undo3")}</li>
+        </ul>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" onClick={() => copy("dev", message)}>
           {done === "dev" ? t("fx.copied") : t("fx.manual.dev")}
@@ -188,7 +196,13 @@ export function FixerJobPanel({ token, checkId }: { token: string; checkId: stri
         </p>
       )}
 
-      {failed && job && (
+      {failed && job && job.error_code === "discarded" && (
+        <div className="rounded border border-emerald-300 bg-emerald-50 p-2 text-xs text-emerald-900" role="status" data-testid="fixer-discarded">
+          <p className="font-medium">{t("fx.discarded.title")}</p>
+          <p>{t("fx.discarded.body")}</p>
+        </div>
+      )}
+      {failed && job && job.error_code !== "discarded" && (
         <div className="rounded border border-red-300 bg-red-50 p-2 text-xs text-red-900" role="alert" data-testid="fixer-error">
           <p>{t("fx.error", { why: job.error })}</p>
           <p className="opacity-70">{t("fx.errorCode", { code: job.error_code })}</p>
@@ -271,7 +285,7 @@ export function FixerJobPanel({ token, checkId }: { token: string; checkId: stri
         )}
         {failed && (
           <Button size="sm" variant="outline" disabled={busy || !consent} onClick={() => void act(() => agentRetry(token, checkId, sim))}>
-            {t("fx.retry")}
+            {job?.error_code === "discarded" ? t("fx.startAgain") : t("fx.retry")}
           </Button>
         )}
         {job?.status === "awaiting_approval" && job.proposal && (
@@ -288,6 +302,11 @@ export function FixerJobPanel({ token, checkId }: { token: string; checkId: stri
         {job?.status === "ready_to_apply" && job.proposal && (
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(() => agentApprove(token, checkId, job.proposal!.hash, sim))}>
             {t("fx.retryApply")}
+          </Button>
+        )}
+        {(job?.status === "awaiting_approval" || job?.status === "ready_to_apply") && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => agentDiscard(token, checkId))} data-testid="fixer-discard">
+            {t("fx.discard")}
           </Button>
         )}
       </div>
