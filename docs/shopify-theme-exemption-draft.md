@@ -12,12 +12,13 @@ Request for exemption: write access to theme files (`themeFilesUpsert`) for [APP
 
 ## App
 
-- App name: [APP NAME]
+- App name: Airtime [confirm the exact name shown in the Dev Dashboard]
 - Client ID: [CLIENT ID]
 - Partner organization: [ORG NAME]
 - Contact: [NAME], [EMAIL]
 - Website / privacy policy: [URL]
-- Scopes in use today: `read_themes`, `write_themes` [confirm against the app config]
+- Scopes in use today: `read_themes`, `write_themes` (requested at install), `read_content`, `write_content` (for the About, Contact and Privacy pages) [confirm against shopify.app.toml]
+- Theme app extension already released: `airtime-business-card`, with the blocks Business card and Page details
 
 ## What the app does
 
@@ -89,3 +90,17 @@ Sebelum mengirim, cek tiga hal:
 Catatan jujur: saya tidak bisa menjamin Shopify akan menyetujui, dan saya tidak tahu lama prosesnya. Aplikasi yang
 mengubah tema sering diminta menjelaskan kenapa theme app extension tidak cukup, jadi dua contoh di atas sengaja saya taruh
 paling depan.
+
+
+---
+
+## Before you submit: things I could not check
+
+- **Where the app is registered.** The repo says the app lives in the Shopify Dev Dashboard. Shopify's exemption for theme
+  writes is aimed at apps that are distributed to merchants. If the app is a custom or development app, Shopify may answer
+  that an exemption does not apply, or ask you to publish it first. Open the app in the Dev Dashboard and check its
+  distribution setting before writing to Shopify.
+- **The exact form.** I could not open Shopify's request form from here. Use the one linked from the app's API access
+  area, or ask Partner support for the right channel, and paste the sections above into its fields.
+- **Evidence.** Record the screen video in production mode on a development store (not the mock), because Shopify may
+  ask for it.
