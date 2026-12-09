@@ -654,8 +654,10 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
       setShopifyOpen(true)
     }
   }
+  const [justChecked, setJustChecked] = useState(false)
   const recheck = async () => {
     await act(() => rescanSite(token), "recheck")
+    setJustChecked(true)
   }
 
   if (state.kind === "loading") {
@@ -788,6 +790,19 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
         <>
           <Card>
             <CardContent className="space-y-5">
+              {justChecked && previous && previous.score !== null && audit.score !== null && (
+                <div className={`rounded-lg border p-3 text-sm ${audit.score > previous.score ? "border-emerald-300 bg-emerald-50 text-emerald-950" : audit.score < previous.score ? "border-red-300 bg-red-50 text-red-900" : "bg-muted"}`} role="status" data-testid="score-compare">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-medium">{t("site.cmp.title")}</span>
+                    <span className="tabular-nums">
+                      {t("site.cmp.before")} <b>{previous.score}</b> → {t("site.cmp.after")} <b>{audit.score}</b>
+                      {" "}({audit.score >= previous.score ? "+" : ""}{Math.round((audit.score - previous.score) * 10) / 10})
+                    </span>
+                    <button type="button" className="text-muted-foreground ml-auto text-xs underline" onClick={() => setJustChecked(false)}>{t("site.cmp.hide")}</button>
+                  </div>
+                  <p className="mt-1 text-xs">{audit.score > previous.score ? t("site.cmp.up") : audit.score < previous.score ? t("site.cmp.down") : t("site.cmp.same")}</p>
+                </div>
+              )}
               <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
                 <div>
                   <div className={`text-5xl font-semibold tabular-nums ${SCORE_TONE[audit.label]}`}>
