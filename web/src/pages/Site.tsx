@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowDown, ArrowUp, Bot, Check, Copy, Loader2, Minus, RefreshCw, Store } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, Copy, Loader2, Minus, RefreshCw, Store } from "lucide-react"
 
 import { AuditView, CopyButton } from "@/components/Audit"
 import { AskerSection, type AskState } from "@/components/AskerSection"
@@ -9,12 +9,11 @@ import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
 import { useI18n, type T } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
-import { getSite, passwordClear, passwordSet, rescanSite, runAsk, setFix, shopifyApply, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyThemes, type ThemesAnswer } from "@/lib/site"
-import type { BusinessCardPackage, Fix, FixChoice, Guide, SiteView } from "@/lib/types"
-import { FixList, mostImportant, type FixMeta } from "@/components/FixList"
+import { getSite, passwordClear, passwordSet, rescanSite, runAsk, shopifyApply, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyThemes, type ThemesAnswer } from "@/lib/site"
+import type { BusinessCardPackage, Fix, Guide, SiteView } from "@/lib/types"
+import { mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
-import { FixCard } from "@/pages/Overview"
-import { FixerJobs } from "@/pages/FixerJobs"
+import { SIGNAL_ID, useFixerBlocks } from "@/pages/FixerJobs"
 import { FLASH_KEY, PENDING_KEY } from "@/pages/ShopifyReturn"
 
 type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "error"; code: string; message: string }
@@ -152,61 +151,20 @@ function PackageCard({ pkg, lang, t }: { pkg: BusinessCardPackage; lang: "en" | 
   )
 }
 
-function SiteFix({ fix, meta, view, busy, onChoose }: { fix: Fix; meta: FixMeta; view: SiteView; busy: boolean; onChoose: (c: FixChoice) => void }) {
+/** A task the person does by hand: why, and how, open from the start. Shows the ready-made file when there is one. */
+function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
   const { t, lang } = useI18n()
-  const done = view.done.includes(fix.check_id)
-  const choice = view.states[fix.check_id] ?? "open"
-  const held = fix.status === "platform_held"
   const guide = view.guides[fix.check_id]
   const pack = view.packages?.[fix.check_id]
-  const prompt = view.latest.checks.find((c) => c.id === fix.check_id)?.[lang === "id" ? "prompt_id" : "prompt"]
   const check = view.latest.checks.find((c) => c.id === fix.check_id)
-  const partial = !done && check?.result === "partial" ? check : undefined
-  const badge = done
-    ? { label: t("site.state.done"), variant: "success" as const }
-    : partial
-      ? { label: t("site.state.partial", { p: partial.percent }), variant: "warning" as const }
-    : choice === "self"
-      ? { label: t("site.state.self"), variant: "secondary" as const }
-      : choice === "asked_fixer"
-        ? { label: t("site.state.asked_fixer"), variant: "secondary" as const }
-        : undefined
+  const prompt = check?.[lang === "id" ? "prompt_id" : "prompt"]
+  const partial = check?.result === "partial" ? check : undefined
   return (
-    <FixCard fix={fix} meta={meta} file={held || done ? undefined : pack?.ready ? "ready" : "none"} badge={badge} hideSummary={!held}>
-      {!held && !done && (
-        <div className="flex flex-wrap gap-2">
-          {choice !== "self" && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onChoose("self")}>
-              {t("site.btn.self")}
-            </Button>
-          )}
-          {choice !== "asked_fixer" && pack?.ready && (
-            <Button size="sm" variant="default" disabled={busy} onClick={() => onChoose("asked_fixer")}>
-              <Bot className="size-4" aria-hidden="true" />
-              {t("site.btn.fixer")}
-            </Button>
-          )}
-          {choice !== "asked_fixer" && !pack?.ready && (
-            <Button size="sm" variant="outline" disabled title={t("site.btn.fixerSoon.hint")}>
-              <Bot className="size-4" aria-hidden="true" />
-              {t("site.btn.fixerSoon")}
-            </Button>
-          )}
-          {choice !== "open" && (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onChoose("open")}>
-              {t("site.btn.reset")}
-            </Button>
-          )}
-        </div>
-      )}
+    <div className="space-y-3">
       {partial && <p className="text-muted-foreground text-xs">{t("site.lastCheck", { e: partial.evidence })}</p>}
-      {choice === "asked_fixer" && !done && !pack?.ready && <p className="text-muted-foreground text-xs">{t("site.fixerNote")}</p>}
-      {choice === "asked_fixer" && !done && pack?.ready && <PackageCard pkg={pack.package} lang={lang} t={t} />}
-      {choice === "asked_fixer" && !done && pack && !pack.ready && pack.reason !== "already_done" && (
-        <p className="text-muted-foreground text-xs">{pack.reason === "platform" ? t("site.pkg.noPlatform") : t("site.pkg.noData")}</p>
-      )}
-      {guide && !done && (
-        <details className="group rounded-lg border">
+      {pack?.ready && <PackageCard pkg={pack.package} lang={lang} t={t} />}
+      {guide && (
+        <details open className="group rounded-lg border">
           <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t("site.how")}</summary>
           <div className="space-y-4 border-t p-3">
             <Badge variant={guide.owner ? "success" : "secondary"}>{guide.owner ? t("site.owner.yes") : t("site.owner.no")}</Badge>
@@ -234,7 +192,71 @@ function SiteFix({ fix, meta, view, busy, onChoose }: { fix: Fix; meta: FixMeta;
           </div>
         </details>
       )}
-    </FixCard>
+    </div>
+  )
+}
+
+const KIND_TONE = { fixer: "bg-amber-100 text-amber-900", manual: "bg-muted text-foreground", shopify: "bg-violet-100 text-violet-900" } as const
+
+/** One list of everything to do, most important first. Each task shows its own way: the Fixer button, or the steps to do it by hand. */
+function TaskList({ view, token, onView }: { view: SiteView; token: string; onView: (v: SiteView) => void }) {
+  const { t, pick } = useI18n()
+  const fx = useFixerBlocks(view, token, onView)
+  const fixes = view.latest.fixes ?? []
+  const rows = mostImportant(fixes, view.latest.checks, (f) => view.done.includes(f.check_id) || fx.merged(f.check_id))
+  const held = fixes.filter((f) => f.status === "platform_held")
+  const [first, ...rest] = rows
+  if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
+  const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
+    const b = fx.block(r.fix.check_id)
+    const kind = b ? "fixer" : r.fix.check_id === SIGNAL_ID ? "shopify" : "manual"
+    return (
+      <details key={r.fix.check_id} open={open || undefined} className="group rounded-xl border">
+        <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+          <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{n}</span>
+          <span className="min-w-0 flex-1 font-medium">{b?.title || pick<string>(r.fix, "title")}</span>
+          <span className={cn("rounded px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase", KIND_TONE[kind])}>{t(`tasks.kind.${kind}`)}</span>
+        </summary>
+        <div className="space-y-3 border-t p-4 text-sm">
+          <p className="text-muted-foreground">{pick<string>(r.fix, "why")}</p>
+          {b ? b.node : <ManualBody fix={r.fix} view={view} />}
+        </div>
+      </details>
+    )
+  }
+  return (
+    <div className="space-y-3">
+      {first && one(first, 1, true)}
+      {rest.map((r, i) => one(r, i + 2, false))}
+      {view.done.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {view.done.map((id) => (
+            <Badge key={id} variant="success">
+              <Check className="size-3" /> {view.latest.checks.find((c) => c.id === id)?.name ?? id}
+            </Badge>
+          ))}
+        </div>
+      )}
+      {held.length > 0 && (
+        <details className="text-muted-foreground rounded-lg border">
+          <summary className="cursor-pointer px-4 py-3 text-sm">{t("tasks.held", { n: held.length })}</summary>
+          <div className="space-y-2 border-t p-4 text-xs">
+            <p>{t("tasks.held.sub")}</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {held.map((f) => (
+                <li key={f.check_id}>{pick<string>(f, "title")}</li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      )}
+      {fx.probe && (
+        <details className="rounded-lg border">
+          <summary className="text-muted-foreground cursor-pointer px-4 py-3 text-sm">{t("tasks.advanced")}</summary>
+          <div className="border-t p-4">{fx.probe}</div>
+        </details>
+      )}
+    </div>
   )
 }
 
@@ -782,19 +804,6 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
                 </div>
               </div>
 
-              <div className="grid gap-2 sm:grid-cols-3">
-                {tiers.map(([key, label, tier]) => (
-                  <div key={key} className="rounded-lg border p-3">
-                    <div className="text-muted-foreground text-xs">{label}</div>
-                    <div className="mt-0.5 text-lg font-semibold tabular-nums">
-                      {tier.passing}
-                      <span className="text-muted-foreground text-sm font-normal"> / {tier.total} {t("site.passed")}</span>
-                    </div>
-                    <div className="text-muted-foreground mt-0.5 text-xs">{t("site.tierRest", { partial: tier.partial, failed: tier.failed })}</div>
-                  </div>
-                ))}
-              </div>
-
               {audit.score !== null && (
                 <div className="space-y-1" aria-hidden="true">
                   <div className="relative h-2 overflow-hidden rounded-full">
@@ -839,43 +848,31 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
             <ShopifyCard view={view} token={token} busy={busy} onDisconnect={() => void act(() => shopifyDisconnect(token))} onClose={() => setShopifyOpen(false)} />
           )}
 
-          {view.shopify?.enabled && view.site.platform_used === "shopify" && <FixerJobs view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} />}
-
           <section className="space-y-3">
             <div>
-              <h2 className="text-lg font-semibold">{t("ov.fixes")}</h2>
-              <p className="text-muted-foreground text-sm">{t("site.fixesSub")}</p>
-              {fixes.length > 0 && (
-                <p className="text-sm">
-                  {t("site.pkg.count", { r: fixes.filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id) && view.packages?.[f.check_id]?.ready).length, n: fixes.filter((f) => f.status !== "platform_held" && !view.done.includes(f.check_id)).length })}
-                </p>
-              )}
+              <h2 className="text-lg font-semibold">{t("tasks.title")}</h2>
+              <p className="text-muted-foreground text-sm">{t("tasks.sub")}</p>
             </div>
-            {fixes.length === 0 ? (
-              <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
-            ) : (
-              <FixList
-                fixes={fixes}
-                checks={audit.checks}
-                card={(f, meta) => <SiteFix fix={f} meta={meta} view={view} busy={busy} onChoose={(c) => act(() => setFix(token, f.check_id, c))} />}
-              />
-            )}
-            {view.done.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {view.done.map((id) => (
-                  <Badge key={id} variant="success">
-                    <Check className="size-3" /> {audit.checks.find((c) => c.id === id)?.name ?? id}
-                  </Badge>
-                ))}
-              </div>
-            )}
+            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} />
           </section>
 
           <details className="rounded-lg border">
             <summary className="cursor-pointer px-4 py-3 font-medium">
               {t("site.technical")} <span className="text-muted-foreground text-sm font-normal">· {t("site.technicalSub")}</span>
             </summary>
-            <div className="border-t p-3">
+            <div className="space-y-4 border-t p-3">
+              <div className="grid gap-2 sm:grid-cols-3">
+                {tiers.map(([key, label, tier]) => (
+                  <div key={key} className="rounded-lg border p-3">
+                    <div className="text-muted-foreground text-xs">{label}</div>
+                    <div className="mt-0.5 text-lg font-semibold tabular-nums">
+                      {tier.passing}
+                      <span className="text-muted-foreground text-sm font-normal"> / {tier.total} {t("site.passed")}</span>
+                    </div>
+                    <div className="text-muted-foreground mt-0.5 text-xs">{t("site.tierRest", { partial: tier.partial, failed: tier.failed })}</div>
+                  </div>
+                ))}
+              </div>
               <AuditView audit={audit} name={view.site.host} variant="public" />
             </div>
           </details>
