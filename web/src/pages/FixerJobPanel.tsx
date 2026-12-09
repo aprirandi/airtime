@@ -42,14 +42,17 @@ export function FixerJobPanel({ token, checkId }: { token: string; checkId: stri
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [copied, setCopied] = useState(false)
+  // why the panel cannot work (the Fixer is off on the server, or the server failed): shown, never hidden
+  const [off, setOff] = useState<{ code: string; message: string } | null>(null)
   const job = reply?.job ?? null
   const mock = reply?.mode === "mock"
 
   const load = useCallback(async () => {
     try {
       setReply(await agentStatus(token, checkId))
+      setOff(null)
     } catch (e) {
-      if (e instanceof ScanFailure && e.code === "agent_off") setReply(null)
+      setOff(e instanceof ScanFailure ? { code: e.code, message: e.message } : { code: "network", message: String(e) })
     }
   }, [token, checkId])
   useEffect(() => {
@@ -80,7 +83,18 @@ export function FixerJobPanel({ token, checkId }: { token: string; checkId: stri
   const failed = job?.status === "failed"
   const working = busy || (job !== null && ACTIVE.includes(job.status))
 
-  if (!reply) return null
+  if (!reply) {
+    return (
+      <div className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900" data-testid="fixer-off" role="status">
+        <div className="flex items-center gap-2 font-medium">
+          <Bot className="size-4" aria-hidden="true" />
+          Airtime Fixer
+        </div>
+        <p>{off ? t("fx.off", { why: off.message }) : t("fx.loading")}</p>
+        {off && <p className="opacity-70">{t("fx.errorCode", { code: off.code })}</p>}
+      </div>
+    )
+  }
   const idx = job ? stepIndex(job) : -1
 
   return (
