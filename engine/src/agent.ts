@@ -48,13 +48,16 @@ export async function dispatchJob(cfg: AgentConfig, jobId: string, doFetch: type
   return { ok: r.status === 204, status: r.status }
 }
 
+/** For a finding that lives in a known kind of markup: only the files with that markup are given to the agent. */
+export const ONLY_FOR: Record<string, RegExp> = { raw_html_content: /<h[1-6][\s>]/i }
+
 const WANTED = /^(layout|sections|snippets|blocks|templates)\/[A-Za-z0-9_.-]+\.liquid$/
 const MAX_FILES = 200
 const MAX_FILE = 200_000
 const MAX_TOTAL = 2_500_000
 
-/** The theme's text files the agent may need (Liquid only), within a size budget. Never images, settings or secrets. */
-export async function themeSources(c: Admin, themeId: string): Promise<{ filename: string; content: string }[]> {
+/** The theme's text files the agent may need (Liquid only), within a size budget; `only` keeps the files whose text matches. Never images, settings or secrets. */
+export async function themeSources(c: Admin, themeId: string, only?: RegExp): Promise<{ filename: string; content: string }[]> {
   if (!THEME_ID.test(themeId)) throw new Error("not a theme id")
   const names: string[] = []
   let after: string | null = null
@@ -74,6 +77,8 @@ export async function themeSources(c: Admin, themeId: string): Promise<{ filenam
   for (let i = 0; i < chosen.length; i += 25) {
     for (const f of await readFiles(c, themeId, chosen.slice(i, i + 25))) {
       if (f.content === null || total + f.content.length > MAX_TOTAL) continue
+      // the agent pays tokens for every file it opens, so a finding that lives in a known kind of markup gets only those files
+      if (only && !only.test(f.content)) continue
       total += f.content.length
       out.push({ filename: f.filename, content: f.content })
     }

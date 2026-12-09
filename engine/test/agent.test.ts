@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto"
 import { describe, expect, it } from "vitest"
 import { MemoryLimiter } from "../src/api"
 import { Response, type Fetcher } from "../src/http"
-import { dispatchJob, keyOk, themeSources, type AgentConfig } from "../src/agent"
+import { ONLY_FOR, dispatchJob, keyOk, themeSources, type AgentConfig } from "../src/agent"
 import type { ShopifyConfig } from "../src/shopify-connect"
 import { encryptToken, type FetchJson } from "../src/shopify-oauth"
 import { handleSite, memoryStore, type SiteDeps } from "../src/sites"
@@ -28,6 +28,11 @@ describe("what the job may read", () => {
   it("is Liquid text only: never settings or images", async () => {
     const files = await themeSources({ shop: "a.myshopify.com", token: "t", fetch: store }, LIVE)
     expect(files).toEqual([{ filename: "sections/hero.liquid", content: hero }])
+  })
+  it("gives the agent only the files with the markup the finding is about", async () => {
+    const plain = await themeSources({ shop: "a.myshopify.com", token: "t", fetch: store }, LIVE, /<table/)
+    expect(plain).toEqual([])
+    expect(await themeSources({ shop: "a.myshopify.com", token: "t", fetch: store }, LIVE, ONLY_FOR["raw_html_content"])).toHaveLength(1)
   })
   it("starts the workflow with the job id as its only input", async () => {
     let seen: { url: string; body: string } | null = null

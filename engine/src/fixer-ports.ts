@@ -13,7 +13,7 @@ export type WriteResult = { ok: true } | { ok: false; code: "no_permission" | "r
 
 export interface ThemePort {
   /** The live theme and its Liquid code files. Read only. */
-  readLive(): Promise<{ theme: ThemeRef; files: ThemeFile[] }>
+  readLive(only?: RegExp): Promise<{ theme: ThemeRef; files: ThemeFile[] }>
   /** Current text of the named files on a theme (null when a file is not there). */
   read(theme: ThemeRef, names: string[]): Promise<ThemeFile[]>
   /** A theme that is not live, where a change may be written. Never the live theme. */
@@ -29,10 +29,10 @@ export const isScenario = (v: unknown): v is MockScenario => typeof v === "strin
 // ── production: the real Shopify Admin API ──────────────────────────────────────────────────────────────────────────
 export function shopifyThemePort(admin: Admin): ThemePort {
   return {
-    async readLive() {
+    async readLive(only) {
       const live = (await listThemes(admin)).find((t) => t.role === "MAIN")
       if (!live) throw new Error("There is no live theme to read.")
-      return { theme: { id: live.id, name: live.name, role: live.role }, files: await themeSources(admin, live.id) }
+      return { theme: { id: live.id, name: live.name, role: live.role }, files: await themeSources(admin, live.id, only) }
     },
     read: (theme, names) => readFiles(admin, theme.id, names).then((r) => r.filter((f) => f.content !== null).map((f) => ({ filename: f.filename, content: f.content as string }))),
     async spare() {
@@ -73,10 +73,10 @@ export class MockShopify {
 
   port(scenario: MockScenario = "success"): ThemePort {
     return {
-      readLive: async () => {
+      readLive: async (only) => {
         if (scenario === "read_fail") throw new Error("Mock Shopify: the store could not be read.")
         const live = this.themes["mock/live"]!
-        return { theme: live.ref, files: Object.entries(live.files).filter(([n]) => ALLOWED_FILE.test(n)).map(([filename, content]) => ({ filename, content })) }
+        return { theme: live.ref, files: Object.entries(live.files).filter(([n, c]) => ALLOWED_FILE.test(n) && (!only || only.test(c))).map(([filename, content]) => ({ filename, content })) }
       },
       read: async (theme, names) => {
         const t = this.themes[theme.id]
