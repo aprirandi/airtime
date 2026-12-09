@@ -12,7 +12,7 @@ import { AdminError } from "./shopify-admin"
 import { inspectFiles, listThemes, readFiles, WATCHED, type ThemeFile } from "./shopify-themes"
 import { ContactError, validateContact, withContact, type Contact } from "./contact"
 import { applyPlan, planApply } from "./shopify-apply"
-import { activateUrl, embedStateOf, publishCard, readCard, removeCard } from "./shopify-embed"
+import { activateUrl, embedStateOf, publishCard, readCard, readShopContact, removeCard } from "./shopify-embed"
 import { fixPrompt } from "./prompts"
 import { JOBS_PER_DAY, MAX_ATTEMPTS, ONLY_FOR, dispatchJob, keyOk, type AgentConfig, type AgentJob, type JobStatus } from "./agent"
 import { advance, failJob, finishProposal, jobView, logLine, type ChangedFile, type FixerMode, type JobFields, type Outcome } from "./fixer-jobs"
@@ -868,6 +868,14 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       const scan = await store.latestScan(site.id)
       if (!scan) return fail(404, "not_found", "This page does not exist.")
       return { status: 200, body: await viewOf(store, site, scan, asking) }
+    }
+    if (req.action === "shopify_shop_contact") {
+      if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")
+      const access = await accessTokenFor(deps.shopify, store, site.id).catch(() => null)
+      if (!access) return fail(409, "not_connected", "Connect the Shopify store first.")
+      // a store that will not tell is not an error: the owner types it instead
+      const contact = await readShopContact({ ...access, fetch: deps.shopifyFetch }).catch((): Record<string, string> => ({}))
+      return { status: 200, body: { contact } }
     }
     if (req.action === "shopify_card" || req.action === "shopify_publish_card" || req.action === "shopify_unpublish_card") {
       if (!deps.shopify) return fail(503, "shopify_off", "Connecting a Shopify store is not switched on yet.")

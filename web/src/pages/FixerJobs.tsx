@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
 import { FixerJobPanel } from "@/pages/FixerJobPanel"
-import { contactSet, shopifyCard, shopifyPublishCard, shopifyPages, shopifyProbe, shopifyPublishPages, shopifyPublishTags, shopifyTags, shopifyUndoPages, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type PagesState, type Probe, type TagsState } from "@/lib/site"
+import { contactSet, shopifyShopContact, shopifyCard, shopifyPublishCard, shopifyPages, shopifyProbe, shopifyPublishPages, shopifyPublishTags, shopifyTags, shopifyUndoPages, shopifyUnpublishCard, shopifyUnpublishTags, type CardState, type PagesState, type Probe, type TagsState } from "@/lib/site"
 import type { SiteView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -72,6 +72,11 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
         setTexts({ about: r.pages.about.text || r.drafts.about, contact: r.pages.contact.text || r.drafts.contact })
       },
       (e) => live && e instanceof ScanFailure && e.code === "no_permission" && setPgNeeds(true)
+    )
+    // the store's own details prefill the card, so the owner corrects instead of typing (only into an empty form)
+    shopifyShopContact(token).then(
+      (r) => live && setForm((f) => (Object.values(f).some((v) => v.trim()) ? f : { ...f, ...r.contact })),
+      () => undefined
     )
     return () => {
       live = false
@@ -320,6 +325,66 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
     </div>
   )
 
+  /** One approval for everything the Fixer can do on its own: card, page tags, About and Contact pages. */
+  const pendingAll = [
+    ...(cardIds.length > 0 && !cardSaved ? [{ id: "card", label: t("jobs.card.title") }] : []),
+    ...(showTags && !tagsSaved ? [{ id: "tags", label: t("jobs.tags.title") }] : []),
+    ...(showPages && !madeAny && !passes(PAGE_ID) && readyPages.length > 0 ? [{ id: "pages", label: t("jobs.pages.title") }] : []),
+  ]
+  const approveAll = async () => {
+    setWorking("all")
+    setNote(null)
+    const ok: string[] = []
+    const bad: string[] = []
+    const step = async (label: string, job: () => Promise<void>) => {
+      try {
+        await job()
+        ok.push(label)
+      } catch (err) {
+        bad.push(`${label}${err instanceof ScanFailure ? ` (${err.code})` : ""}`)
+      }
+    }
+    for (const p of pendingAll) {
+      if (p.id === "card") await step(p.label, async () => { if (hasForm) onView(await contactSet(token, form)); setCard(await shopifyPublishCard(token)) })
+      if (p.id === "tags") await step(p.label, async () => setTags(await shopifyPublishTags(token)))
+      if (p.id === "pages") await step(p.label, async () => setPg(await shopifyPublishPages(token, { about: plain(texts.about) >= MIN_CHARS ? texts.about : "", contact: plain(texts.contact) >= MIN_CHARS ? texts.contact : "" })))
+    }
+    setNote({ id: "all", ok: bad.length === 0, text: bad.length === 0 ? t("jobs.all.done", { n: String(ok.length) }) : t("jobs.all.partial", { ok: String(ok.length), bad: bad.join(", ") }) })
+    setWorking("")
+    if (ok.length > 0) onRecheck?.()
+  }
+  // after the run the list shrinks (everything is saved), so the result stays on screen on its own
+  const allDone = note?.id === "all" && pendingAll.length < 2
+  const allNode = connected && allDone ? (
+    <div className="space-y-2" data-testid="fixer-all">
+      {noteOf("all")}
+    </div>
+  ) : connected && pendingAll.length >= 2 ? (
+      <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid="fixer-all">
+        <div className="font-medium">{t("jobs.all.title")}</div>
+        <p className="text-muted-foreground text-xs">{t("jobs.all.sub")}</p>
+        <ul className="list-disc pl-5 text-sm">
+          {pendingAll.map((p) => (
+            <li key={p.id}>{p.label}</li>
+          ))}
+        </ul>
+        {pendingAll.some((p) => p.id === "card") && contactLines.length > 0 && (
+          <div className="rounded-lg border bg-background p-3 text-xs">
+            <div className="text-muted-foreground mb-1">{t("jobs.all.prefilled")}</div>
+            {contactLines.map((l) => (
+              <div key={l}>{l}</div>
+            ))}
+          </div>
+        )}
+        <p className="text-muted-foreground text-xs">{t("jobs.all.note")}</p>
+        {noteOf("all")}
+        <Button disabled={working !== ""} onClick={() => void approveAll()}>
+          {spin("all")}
+          {t("jobs.all.run")}
+        </Button>
+      </div>
+    ) : null
+
   const blocks: Record<string, TaskBlock> = {}
   const merged = new Set<string>()
   if (connected) {
@@ -353,5 +418,5 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
     </div>
   ) : null
 
-  return { block: (id: string): TaskBlock | undefined => blocks[id], merged: (id: string) => merged.has(id), probe: probeNode }
+  return { all: allNode, block: (id: string): TaskBlock | undefined => blocks[id], merged: (id: string) => merged.has(id), probe: probeNode }
 }

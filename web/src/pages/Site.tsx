@@ -235,6 +235,7 @@ function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: s
   }
   return (
     <div className="space-y-3">
+      {fx.all}
       {head.map((r, i) => one(r, i + 1, i === 0))}
       {more.length > 0 && (
         <details className="rounded-lg border">

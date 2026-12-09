@@ -57,6 +57,8 @@ export interface CardState { saved: boolean; has_contact: boolean; published: { 
 /** Where the business card stands in the store. Read only. */
 export const shopifyCard = (token: string) => call<CardState>({ action: "shopify_card", token })
 /** Takes the card out of the store; the theme is not touched. */
+/** What the store already says about itself (phone, email, address), to prefill the business card. */
+export const shopifyShopContact = (token: string) => call<{ contact: Record<string, string> }>({ action: "shopify_shop_contact", token })
 export const shopifyUnpublishCard = (token: string) => call<CardState>({ action: "shopify_unpublish_card", token })
 export interface TagsState { saved: boolean; tags: Record<string, boolean> | null; want: Record<string, boolean>; verified: boolean | null; removed: boolean | null; embed: "active" | "off" | "absent" | "unknown"; activate_url: string }
 /** Page tags and product prices: read, switch on what is missing, or take them out again. The theme is not touched. */
