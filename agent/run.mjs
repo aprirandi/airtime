@@ -77,14 +77,31 @@ if (!model) await finish(`No free model answered a one-word test (${skipped.leng
 console.log(`model ${model.replace("opencode/", "")}`)
 
 const t1 = Date.now()
-// the model's output is dropped, not printed
-const run = spawnSync(bin, ["run", "-m", model, `${guard}\n\n${prompt}`], { cwd: work, env, timeout: 10 * 60_000, stdio: ["ignore", "ignore", "ignore"] })
+// The model's words are never printed: they can quote the theme and this log is public. Its events are read here only to
+// count them (how many of each kind, which tools it used, whether it reported an error), and only those counts are printed.
+const run = spawnSync(bin, ["run", "--format", "json", "-m", model, `${guard}\n\n${prompt}`], { cwd: work, env, timeout: 10 * 60_000, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] })
 const mins = Math.round((Date.now() - t1) / 6000) / 10
+const kinds = {}
+const tools = {}
+const problems = []
+for (const line of (run.stdout ?? "").split("\n")) {
+  let ev
+  try { ev = JSON.parse(line) } catch { continue }
+  const kind = String(ev?.type ?? "unknown").slice(0, 40)
+  kinds[kind] = (kinds[kind] ?? 0) + 1
+  const tool = ev?.part?.tool ?? ev?.tool
+  if (typeof tool === "string") tools[tool.slice(0, 30)] = (tools[tool.slice(0, 30)] ?? 0) + 1
+  const status = ev?.part?.state?.status
+  if (status === "error" || /error/i.test(kind)) problems.push(String(ev?.error?.name ?? ev?.part?.state?.status ?? kind).slice(0, 60))
+}
+const count = (o) => Object.entries(o).map(([k, v]) => `${k}x${v}`).join(" ") || "none"
+const summary = `events: ${count(kinds)} | tools: ${count(tools)} | errors: ${[...new Set(problems)].slice(0, 5).join(", ") || "none"} | ${mins} min`
+console.log(summary)
 if (run.error?.code === "ETIMEDOUT") await finish(`The agent ran out of time after ${mins} minutes on ${model.replace("opencode/", "")}.`)
 if (run.error || run.status !== 0) await finish(`The agent stopped with exit code ${run.status ?? "none"} after ${mins} minutes on ${model.replace("opencode/", "")}.`)
 
 const patch = git("diff")
-if (!patch.trim()) await finish("The agent made no change.")
+if (!patch.trim()) await finish(`The agent made no change. (${summary})`)
 // the whole text of each changed file goes back too: Airtime builds the diff itself and checks it before showing it
 const changed = git("diff", "--name-only").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 10).map((filename) => ({ filename, content: readFileSync(join(work, filename), "utf8") }))
 const pushed = await post({ action: "agent_push", patch, files: changed, summary: `${model.replace("opencode/", "")}: ${patch.split("\n").filter((l) => l.startsWith("+++ ")).map((l) => l.slice(6)).join(", ").slice(0, 300)}` })
