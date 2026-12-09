@@ -50,7 +50,7 @@ adds a log line (never theme code, never a secret).
 | `AGENT_KEY` | Production. 24+ characters. Set in Vercel and as a GitHub secret of the same name. Proves the GitHub job to Airtime. |
 | `GITHUB_DISPATCH_TOKEN` | Production. A token with Actions read/write on the repository only. Set in Vercel. |
 | `AGENT_REPO`, `AGENT_WORKFLOW`, `AGENT_REF` | Optional. Default `aprirandi/airtime`, `fixer-agent.yml`, `main`. |
-| `AIRTIME_API`, `AGENT_MODEL` | GitHub Actions *variables* (not secrets) for the workflow. `AGENT_MODEL` is `deepseek/<name>` when paid, default `deepseek/deepseek-chat`. |
+| `AIRTIME_API`, `AGENT_MODEL` | GitHub Actions *variables* (not secrets) for the workflow. `AGENT_MODEL` is `deepseek/<name>` when paid, default `deepseek/deepseek-flash` (OpenCode also offers `deepseek/deepseek-v4-pro`). |
 | `DEEPSEEK_API_KEY` | GitHub Actions **secret**. When set, the agent uses DeepSeek through OpenCode and never falls back to a free model. When unset, free OpenCode models are tried. |
 
 Resolution: with `FIXER_MODE` unset, the Fixer is **production** if `AGENT_KEY` and `GITHUB_DISPATCH_TOKEN` are set, **mock**

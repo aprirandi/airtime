@@ -46,7 +46,7 @@ const listed = (provider) => spawnSync(bin, ["models", provider], { encoding: "u
 let candidates
 if (paid) {
   const models = listed("deepseek")
-  const wanted = (process.env.AGENT_MODEL || "").startsWith("deepseek/") ? process.env.AGENT_MODEL : "deepseek/deepseek-chat"
+  const wanted = (process.env.AGENT_MODEL || "").startsWith("deepseek/") ? process.env.AGENT_MODEL : "deepseek/deepseek-flash"
   if (!models.includes(wanted)) await finish(`The model ${wanted} is not offered by OpenCode. Available: ${models.slice(0, 8).join(", ") || "none"}. Set the AGENT_MODEL variable to one of them.`)
   candidates = [wanted]
 } else {
