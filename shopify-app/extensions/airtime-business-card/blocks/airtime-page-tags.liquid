@@ -11,7 +11,10 @@
 <meta property="og:type" content="{% if request.page_type == 'product' %}product{% else %}website{% endif %}">
 {%- endif -%}
 {%- if airtime_tags.og_image -%}
-  {%- assign airtime_image = page_image | default: settings.share_image | default: shop.brand.logo -%}
+  {%- assign airtime_image = page_image | default: settings.share_image | default: shop.brand.logo | default: shop.brand.square_logo -%}
+  {%- unless airtime_image -%}
+    {%- assign airtime_image = collections.all.products.first.featured_image -%}
+  {%- endunless -%}
   {%- if airtime_image -%}
 <meta property="og:image" content="{{ airtime_image | image_url: width: 1200 }}">
   {%- endif -%}

@@ -197,6 +197,7 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
           ))}
         </ul>
       )}
+      {tagsStatus !== "done" && tags?.saved && tags.embed === "active" && wanted.includes("og_image") && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("jobs.tags.noimg")}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {tagsStatus !== "done" && (
           <Button size="sm" disabled={working !== ""} onClick={() => void approveTags()}>
