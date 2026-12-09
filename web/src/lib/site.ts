@@ -87,6 +87,8 @@ export interface AgentJob {
   created_at: string
   updated_at: string
   approved_at: string | null
+  shop?: string
+  contents?: { filename: string; content: string }[]
   proposal: { summary: string; hash: string; patch: string; stats: { files: number; added: number; removed: number }; files: string[] } | null
   validation: { ok: boolean; checks: FixerCheck[] } | null
   logs: { at: string; state: string; level: "info" | "error"; msg: string }[]

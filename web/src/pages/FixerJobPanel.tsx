@@ -29,6 +29,65 @@ function DiffView({ patch }: { patch: string }) {
   )
 }
 
+/** The store refused the write, so the owner puts the change in by hand: plain steps in the Shopify admin, no terminal, or a message to send to a developer. */
+function ManualGuide({ job }: { job: AgentJob }) {
+  const { t } = useI18n()
+  const [done, setDone] = useState("")
+  const admin = job.shop ? `https://${job.shop}/admin/themes` : ""
+  const files = job.contents ?? []
+  const copy = (key: string, text: string) => void navigator.clipboard.writeText(text).then(() => setDone(key), () => setDone(""))
+  const message = [t("fx.dev.msg", { shop: job.shop ?? "" }), "", ...files.map((f) => `- ${f.filename}`), "", t("fx.dev.patch"), "", job.proposal?.patch ?? job.patch].join("\n")
+  return (
+    <div className="space-y-3 text-sm" data-testid="fixer-manual">
+      <div className="rounded-lg border border-violet-300 bg-violet-50 p-3 text-violet-900">
+        <div className="font-medium">{t("fx.manual.title")}</div>
+        <p className="mt-1 text-xs">{t("fx.manual.why")}</p>
+      </div>
+      <ol className="list-decimal space-y-2 pl-5 text-xs">
+        <li>
+          {t("fx.manual.s1")}{" "}
+          {admin && (
+            <a className="text-primary underline" href={admin} target="_blank" rel="noreferrer">
+              {t("fx.manual.open")}
+            </a>
+          )}
+        </li>
+        <li>{t("fx.manual.s2")}</li>
+        <li>
+          {t("fx.manual.s3")}
+          <ul className="mt-2 space-y-1.5">
+            {files.map((f) => (
+              <li key={f.filename} className="flex flex-wrap items-center gap-2">
+                <code className="bg-muted rounded px-1.5 py-0.5">{f.filename}</code>
+                <Button size="sm" variant="outline" onClick={() => copy(f.filename, f.content)}>
+                  {done === f.filename ? t("fx.copied") : t("fx.manual.copyFile")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </li>
+        <li>{t("fx.manual.s4")}</li>
+      </ol>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" onClick={() => copy("dev", message)}>
+          {done === "dev" ? t("fx.copied") : t("fx.manual.dev")}
+        </Button>
+        <span className="text-muted-foreground text-xs">{t("fx.manual.devNote")}</span>
+      </div>
+      <details className="text-xs">
+        <summary className="text-muted-foreground cursor-pointer">{t("fx.manual.tech")}</summary>
+        <div className="mt-2 space-y-2">
+          <p>{t("fx.manual")}</p>
+          {job.error && <p className="text-muted-foreground">{job.error}</p>}
+          <Button size="sm" variant="outline" onClick={() => copy("patch", job.proposal?.patch ?? job.patch)}>
+            {done === "patch" ? t("fx.copied") : t("fx.copy")}
+          </Button>
+        </div>
+      </details>
+    </div>
+  )
+}
+
 /**
  * One Fixer job for one recommendation: start it, watch it step by step, read the proposed change and its checks, approve it,
  * see the result. Nothing is applied until "Approve and apply" is pressed on the exact change shown.
@@ -41,7 +100,6 @@ export function FixerJobPanel({ token, checkId }: { token: string; checkId: stri
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const [copied, setCopied] = useState(false)
   // why the panel cannot work (the Fixer is off on the server, or the server failed): shown, never hidden
   const [off, setOff] = useState<{ code: string; message: string } | null>(null)
   const job = reply?.job ?? null
@@ -162,7 +220,7 @@ export function FixerJobPanel({ token, checkId }: { token: string; checkId: stri
         </div>
       )}
 
-      {job?.result && (
+      {job?.result && job.status !== "ready_to_apply" && (
         <div className={cn("space-y-1 rounded border p-2 text-xs", job.status === "completed" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-violet-300 bg-violet-50 text-violet-900")} data-testid="fixer-result">
           <div className="font-medium">{t("fx.result")}</div>
           {job.result.theme && <p>{job.result.theme}</p>}
@@ -171,15 +229,7 @@ export function FixerJobPanel({ token, checkId }: { token: string; checkId: stri
           <p>{job.result.note}</p>
         </div>
       )}
-      {job?.status === "ready_to_apply" && (
-        <div className="space-y-2 text-xs" data-testid="fixer-manual">
-          <p>{t("fx.manual")}</p>
-          {job.error && <p className="text-muted-foreground">{job.error}</p>}
-          <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(job.proposal?.patch ?? job.patch).then(() => setCopied(true), () => setCopied(false))}>
-            {copied ? t("fx.copied") : t("fx.copy")}
-          </Button>
-        </div>
-      )}
+      {job?.status === "ready_to_apply" && <ManualGuide job={job} />}
 
       {job && job.logs.length > 0 && (
         <details className="text-xs" data-testid="fixer-logs">

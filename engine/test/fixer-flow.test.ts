@@ -186,7 +186,11 @@ describe("approving and applying on the mock store", () => {
     expect(held).toMatchObject({ status: "ready_to_apply", error_code: "no_permission", result: { outcome: "manual_patch", verified: false, live_theme_touched: false } })
     expect(held.proposal!.patch).toContain("<h3>")
     expect(world.shopify.themes["mock/copy"]!.files["sections/hero.liquid"]).toContain("<h4>Free shipping")
-    expect(job(await approve(deps, j.proposal!.hash))).toMatchObject({ status: "completed", result: { verified: true } })
+    // the owner pastes each changed file by hand: its new content is offered only while the job waits for that
+    expect((held as unknown as { contents: { filename: string; content: string }[] }).contents).toEqual([{ filename: "sections/hero.liquid", content: expect.stringContaining("<h3>") }])
+    const done = job(await approve(deps, j.proposal!.hash))
+    expect(done).toMatchObject({ status: "completed", result: { verified: true } })
+    expect((done as unknown as { contents: unknown[] }).contents).toEqual([])
   })
   it("fails, and says so, when the written copy does not match", async () => {
     for (const scenario of ["write_corrupt", "verify_fail"]) {
