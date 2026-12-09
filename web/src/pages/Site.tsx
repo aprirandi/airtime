@@ -199,9 +199,9 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
 const KIND_TONE = { dev: "bg-violet-100 text-violet-900", fixer: "bg-amber-100 text-amber-900", manual: "bg-muted text-foreground", shopify: "bg-violet-100 text-violet-900" } as const
 
 /** One list of everything to do, most important first. Each task shows its own way: the Fixer button, or the steps to do it by hand. */
-function TaskList({ view, token, onView }: { view: SiteView; token: string; onView: (v: SiteView) => void }) {
+function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: string; onView: (v: SiteView) => void; onRecheck: () => void }) {
   const { t, pick } = useI18n()
-  const fx = useFixerBlocks(view, token, onView)
+  const fx = useFixerBlocks(view, token, onView, onRecheck)
   const fixes = view.latest.fixes ?? []
   const isDev = (id: string) => id === THEME_TASK && Boolean(fx.block(id))
   // tasks that need theme code go last: the easy ones come first, so nobody is stuck at number 1
@@ -857,7 +857,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
               <h2 className="text-lg font-semibold">{t("tasks.title")}</h2>
               <p className="text-muted-foreground text-sm">{t("tasks.sub")}</p>
             </div>
-            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} />
+            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => void recheck()} />
           </section>
 
           <details className="rounded-lg border">

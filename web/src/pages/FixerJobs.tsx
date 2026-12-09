@@ -45,7 +45,7 @@ export interface TaskBlock {
  * The Fixer's work for each task: a ready-made block (what it will do, you approve, undo) for a fix it can run,
  * and the probe. The page puts these inside the one task list.
  */
-export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteView) => void) {
+export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteView) => void, onRecheck?: () => void) {
   const { t } = useI18n()
   const connected = Boolean(view.shopify?.connected)
   const [card, setCard] = useState<CardState | null>(null)
@@ -55,7 +55,8 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
   const [texts, setTexts] = useState<{ about: string; contact: string }>({ about: "", contact: "" })
   const [probe, setProbe] = useState<Probe | null>(null)
   const [working, setWorking] = useState("")
-  const [error, setError] = useState("")
+  const [note, setNote] = useState<{ id: string; ok: boolean; text: string } | null>(null)
+  const [editing, setEditing] = useState("")
   const c0 = view.contact
   const [form, setForm] = useState({ phone: c0?.phone ?? "", email: c0?.email ?? "", street: c0?.street ?? "", locality: c0?.locality ?? "", region: c0?.region ?? "", postcode: c0?.postcode ?? "", country: c0?.country ?? "" })
 
@@ -83,14 +84,20 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
   const cardIds = CARD_IDS.filter(inList)
   const cardDone = cardIds.length > 0 ? cardIds.every(passes) : card?.saved === true && card.embed === "active"
 
-  const run = async (kind: string, job: () => Promise<void>) => {
+  const scopeOf = (kind: string) => (kind === "probe" ? "probe" : kind.startsWith("tags") ? "tags" : kind.startsWith("pages") ? "pages" : "card")
+  /** Runs one action and always says what happened: saved, undone, or the reason it did not work. */
+  const run = async (kind: string, job: () => Promise<void>, ok = "") => {
+    const id = scopeOf(kind)
     setWorking(kind)
-    setError("")
+    setNote(null)
     try {
       await job()
+      if (ok) setNote({ id, ok: true, text: t(ok, { at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) })
+      setEditing("")
     } catch (err) {
       const code = err instanceof ScanFailure ? err.code : ""
-      setError(code === "bad_contact" && err instanceof ScanFailure ? err.message : code === "reconnect" ? t("themes.reconnect") : code === "no_permission" ? t("themes.apply.nopermission") : t("jobs.failed"))
+      const why = code === "bad_contact" && err instanceof ScanFailure ? err.message : code === "reconnect" ? t("themes.reconnect") : code === "no_permission" ? t("themes.apply.nopermission") : t("jobs.failed")
+      setNote({ id, ok: false, text: code ? `${why} (${code})` : why })
     }
     setWorking("")
   }
@@ -99,21 +106,21 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
     run("approve", async () => {
       if (hasForm) onView(await contactSet(token, form))
       setCard(await shopifyPublishCard(token))
-    })
-  const approveTags = () => run("tags", async () => setTags(await shopifyPublishTags(token)))
-  const undoTags = () => run("tags-undo", async () => setTags(await shopifyUnpublishTags(token)))
+    }, "jobs.ok.saved")
+  const approveTags = () => run("tags", async () => setTags(await shopifyPublishTags(token)), "jobs.ok.saved")
+  const undoTags = () => run("tags-undo", async () => setTags(await shopifyUnpublishTags(token)), "jobs.ok.undone")
   const approvePages = () =>
     run("pages", async () => {
       const r = await shopifyPublishPages(token, { about: plain(texts.about) >= MIN_CHARS ? texts.about : "", contact: plain(texts.contact) >= MIN_CHARS ? texts.contact : "" })
       setPg(r)
-    })
+    }, "jobs.ok.saved")
   const undoPages = () => run("pages-undo", async () => {
     const r = await shopifyUndoPages(token)
     setPg(r)
     setTexts({ about: r.pages.about.text || r.drafts.about, contact: r.pages.contact.text || r.drafts.contact })
-  })
+  }, "jobs.ok.undone")
   const runProbe = () => run("probe", async () => setProbe(await shopifyProbe(token)))
-  const undo = () => run("undo", async () => setCard(await shopifyUnpublishCard(token)))
+  const undo = () => run("undo", async () => setCard(await shopifyUnpublishCard(token)), "jobs.ok.undone")
 
   let cardStatus: Status
   if (!connected) cardStatus = "connect"
@@ -143,11 +150,70 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
   const pagesStatus: Status = passes(PAGE_ID) ? "done" : pgNeeds ? "connect" : madeAny ? "applied" : "approve"
   const readyPages = (["about", "contact"] as const).filter((k) => plain(texts[k]) >= MIN_CHARS)
 
+  const spin = (kind: string) => (working === kind ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null)
+  const noteOf = (id: string) =>
+    note?.id === id ? (
+      <p className={cn("rounded-lg border p-2 text-xs font-medium", note.ok ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-red-300 bg-red-50 text-red-900")} role={note.ok ? "status" : "alert"}>
+        {note.ok ? "✓ " : ""}
+        {note.text}
+      </p>
+    ) : null
+  /** What a finished task shows instead of its form: that it is saved, what was saved, how to undo it. */
+  const savedBox = (title: string, lines: string[], extra: ReactNode, kind: string, onUndo: () => void, onEdit?: () => void) => (
+    <div className="space-y-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-emerald-950">
+      <div className="font-medium">✓ {title}</div>
+      {lines.length > 0 && (
+        <ul className="list-disc pl-5 text-xs">
+          {lines.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      )}
+      {extra}
+      <div className="flex flex-wrap items-center gap-2">
+        {onRecheck && (
+          <Button size="sm" onClick={onRecheck} disabled={working !== ""}>
+            {t("jobs.recheck")}
+          </Button>
+        )}
+        {onEdit && (
+          <Button size="sm" variant="outline" disabled={working !== ""} onClick={onEdit}>
+            {t("jobs.edit")}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" disabled={working !== ""} onClick={onUndo}>
+          {spin(kind)}
+          {t("jobs.undoReset")}
+        </Button>
+      </div>
+    </div>
+  )
+
+  const cardSaved = Boolean(card?.saved) || cardStatus === "done"
+  const cardForm = !cardSaved || editing === "card"
+  const contactLines = [form.phone, form.email, [form.street, form.locality, form.region, form.postcode, form.country].filter((x) => x.trim()).join(", ")].filter((x) => x.trim())
   const cardNode = (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-xs">{t(`jobs.card.${cardStatus}`)}</p>
-      {connected && cardStatus !== "done" && (
-        <div className="space-y-3">
+      {noteOf("card")}
+      {cardSaved && !cardForm ? (
+        savedBox(
+          t("jobs.card.savedTitle"),
+          contactLines,
+          <>
+            <p className="text-xs">{t(`jobs.card.${cardStatus}`)}</p>
+            {card && card.saved && card.embed !== "active" && (
+              <a className="text-primary text-sm underline" href={card.activate_url} target="_blank" rel="noreferrer">
+                {t("embed.turnon")}
+              </a>
+            )}
+          </>,
+          "undo",
+          () => void undo(),
+          () => setEditing("card")
+        )
+      ) : (
+        <>
+          <p className="text-muted-foreground text-xs">{t(`jobs.card.${cardStatus}`)}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {field("phone", t("jobs.f.phone"), "+62 21 555 0123")}
             {field("email", t("jobs.f.email"), "hello@shop.example")}
@@ -158,75 +224,72 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
             {field("country", t("jobs.f.country"), "ID")}
           </div>
           <p className="text-muted-foreground text-xs">{t("jobs.f.note")}</p>
-        </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" disabled={working !== ""} onClick={() => void approve()}>
+              {spin("approve")}
+              {cardSaved ? t("jobs.saveChanges") : t("jobs.approve")}
+            </Button>
+            {cardSaved && (
+              <Button size="sm" variant="ghost" disabled={working !== ""} onClick={() => setEditing("")}>
+                {t("jobs.cancel")}
+              </Button>
+            )}
+          </div>
+        </>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        {cardStatus !== "done" && (
-          <Button size="sm" disabled={working !== ""} onClick={() => void approve()}>
-            {working === "approve" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {card?.saved ? t("jobs.update") : t("jobs.approve")}
-          </Button>
-        )}
-        {card?.saved && (
-          <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undo()}>
-            {working === "undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {t("jobs.undo")}
-          </Button>
-        )}
-        {card && card.saved && card.embed !== "active" && (
-          <a className="text-primary text-sm underline" href={card.activate_url} target="_blank" rel="noreferrer">
-            {t("embed.turnon")}
-          </a>
-        )}
-      </div>
-      {error ? (
-        <p className="text-destructive text-xs" role="alert">
-          {error}
-        </p>
-      ) : null}
     </div>
   )
 
+  const tagsSaved = Boolean(tags?.saved) || tagsStatus === "done"
   const tagsNode = (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-xs">{t(`jobs.tags.${tagsStatus}`)}</p>
-      {tagsStatus !== "done" && wanted.length > 0 && (
-        <ul className="text-muted-foreground list-disc pl-5 text-xs">
+      {noteOf("tags")}
+      {wanted.length > 0 && (
+        <ul className={cn("list-disc pl-5 text-xs", !tagsSaved && "text-muted-foreground")}>
           {wanted.map((k) => (
             <li key={k}>{t(`jobs.tags.k.${k}`)}</li>
           ))}
         </ul>
       )}
-      {tagsStatus !== "done" && tags?.saved && tags.embed === "active" && wanted.includes("og_image") && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("jobs.tags.noimg")}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        {tagsStatus !== "done" && (
+      {tagsSaved ? (
+        savedBox(
+          t("jobs.tags.savedTitle"),
+          [],
+          <>
+            <p className="text-xs">{t(`jobs.tags.${tagsStatus}`)}</p>
+            {tagsStatus !== "done" && wanted.includes("og_image") && tags?.saved && tags.embed === "active" && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("jobs.tags.noimg")}</p>}
+            {tags?.saved && tags.embed !== "active" && (
+              <a className="text-primary text-sm underline" href={tags.activate_url} target="_blank" rel="noreferrer">
+                {t("embed.turnon")}
+              </a>
+            )}
+          </>,
+          "tags-undo",
+          () => void undoTags()
+        )
+      ) : (
+        <>
+          <p className="text-muted-foreground text-xs">{t(`jobs.tags.${tagsStatus}`)}</p>
           <Button size="sm" disabled={working !== ""} onClick={() => void approveTags()}>
-            {working === "tags" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {tags?.saved ? t("jobs.update") : t("jobs.approve")}
+            {spin("tags")}
+            {t("jobs.approve")}
           </Button>
-        )}
-        {tags?.saved && (
-          <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undoTags()}>
-            {working === "tags-undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {t("jobs.undo")}
-          </Button>
-        )}
-        {tags?.saved && tags.embed !== "active" && (
-          <a className="text-primary text-sm underline" href={tags.activate_url} target="_blank" rel="noreferrer">
-            {t("embed.turnon")}
-          </a>
-        )}
-      </div>
+        </>
+      )}
     </div>
   )
 
+  const pagesForm = !madeAny || editing === "pages"
   const pagesNode = (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-xs">{t(`jobs.pages.${pagesStatus}`)}</p>
-      {pgNeeds ? (
+      {noteOf("pages")}
+      {madeAny && !pagesForm ? (
+        savedBox(t("jobs.pages.savedTitle"), (["about", "contact"] as const).filter((k) => pg?.pages[k].made_by_airtime).map((k) => t(`jobs.pages.${k}`)), <p className="text-xs">{t(`jobs.pages.${pagesStatus}`)}</p>, "pages-undo", () => void undoPages(), () => setEditing("pages"))
+      ) : pgNeeds ? (
         <p className="text-muted-foreground text-xs">{t("jobs.pages.scope")}</p>
       ) : (
         <div className="space-y-3">
+          <p className="text-muted-foreground text-xs">{t(`jobs.pages.${pagesStatus}`)}</p>
           {(["about", "contact"] as const).map((k) => (
             <label key={k} className="flex flex-col gap-1 text-xs">
               <span className="text-muted-foreground">
@@ -238,13 +301,12 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
           <p className="text-muted-foreground text-xs">{t("jobs.pages.note")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" disabled={working !== "" || readyPages.length === 0} onClick={() => void approvePages()}>
-              {working === "pages" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              {madeAny ? t("jobs.update") : t("jobs.approve")}
+              {spin("pages")}
+              {madeAny ? t("jobs.saveChanges") : t("jobs.approve")}
             </Button>
             {madeAny && (
-              <Button size="sm" variant="outline" disabled={working !== ""} onClick={() => void undoPages()}>
-                {working === "pages-undo" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                {t("jobs.undo")}
+              <Button size="sm" variant="ghost" disabled={working !== ""} onClick={() => setEditing("")}>
+                {t("jobs.cancel")}
               </Button>
             )}
             {pg ? (
@@ -281,6 +343,7 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
         {working === "probe" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
         {t("jobs.probe.run")}
       </Button>
+      {noteOf("probe")}
       {probe && (
         <p className="text-xs" role="status">
           {probe.allowed ? t("jobs.probe.yes", { theme: probe.theme }) : t("jobs.probe.no", { theme: probe.theme })}
