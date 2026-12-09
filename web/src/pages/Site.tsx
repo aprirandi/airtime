@@ -223,6 +223,7 @@ function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: s
         <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
           <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{n}</span>
           <span className="min-w-0 flex-1 font-medium">{b?.title || pick<string>(r.fix, "title")}</span>
+          {b && b.chip}
           <span className={cn("rounded px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase", KIND_TONE[kind])}>{t(`tasks.kind.${kind}`)}</span>
         </summary>
         <div className="space-y-3 border-t p-4 text-sm">
