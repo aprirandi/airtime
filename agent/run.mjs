@@ -41,15 +41,35 @@ writeFileSync(join(work, "opencode.json"), JSON.stringify({ $schema: "https://op
 const bin = join(process.cwd(), "node_modules", ".bin", "opencode")
 const models = spawnSync(bin, ["models", "opencode"], { encoding: "utf8" }).stdout?.split("\n").map((x) => x.trim()).filter(Boolean) ?? []
 const wanted = process.env.AGENT_MODEL || "opencode/deepseek-v4.1-flash-free"
-const model = models.includes(wanted) ? wanted : models.find((m) => m.endsWith("-free"))
-if (!model) await finish("No free model is available right now.")
+const free = models.filter((m) => m.endsWith("-free"))
+const candidates = [...(models.includes(wanted) ? [wanted] : []), ...free.filter((m) => m !== wanted)].slice(0, 4)
+if (!candidates.length) await finish("No free model is available right now.")
 
 const guard = "You are working only inside the current folder, a copy of a Shopify theme. Edit files in this folder only. Change only what the problem needs and keep the design, text and behaviour. If you cannot fix it inside this folder, say so and change nothing."
 const env = { ...process.env }
 delete env.AGENT_KEY
-// the model's output is dropped, not printed: it can quote the theme and this log is public
-const run = spawnSync(bin, ["run", "-m", model, `${guard}\n\n${prompt}`], { cwd: work, env, timeout: 12 * 60_000, stdio: ["ignore", "ignore", "ignore"] })
-if (run.error || run.status !== 0) await finish("The agent did not finish.")
+
+// Before the real work, ask each free model a question with no theme in it. A model that does not answer in a minute is
+// skipped, so one slow or overloaded free model does not use up the whole run. This question holds nothing of the client's,
+// so its answer may be read here; the real run's output may not (it can quote the theme and this log is public).
+let model = ""
+const skipped = []
+for (const m of candidates) {
+  const t0 = Date.now()
+  const ping = spawnSync(bin, ["run", "-m", m, "Reply with the single word OK."], { cwd: work, env, encoding: "utf8", timeout: 75_000 })
+  if (!ping.error && ping.status === 0 && /ok/i.test(ping.stdout ?? "")) { model = m; break }
+  skipped.push(`${m.replace("opencode/", "")}: ${ping.error?.code === "ETIMEDOUT" ? "no answer in 75s" : `exit ${ping.status}`} (${Math.round((Date.now() - t0) / 1000)}s)`)
+}
+for (const line of skipped) console.log(`skipped ${line}`)
+if (!model) await finish(`No free model answered a one-word test (${skipped.length} tried). Try again later.`)
+console.log(`model ${model.replace("opencode/", "")}`)
+
+const t1 = Date.now()
+// the model's output is dropped, not printed
+const run = spawnSync(bin, ["run", "-m", model, `${guard}\n\n${prompt}`], { cwd: work, env, timeout: 10 * 60_000, stdio: ["ignore", "ignore", "ignore"] })
+const mins = Math.round((Date.now() - t1) / 6000) / 10
+if (run.error?.code === "ETIMEDOUT") await finish(`The agent ran out of time after ${mins} minutes on ${model.replace("opencode/", "")}.`)
+if (run.error || run.status !== 0) await finish(`The agent stopped with exit code ${run.status ?? "none"} after ${mins} minutes on ${model.replace("opencode/", "")}.`)
 
 const patch = git("diff")
 if (!patch.trim()) await finish("The agent made no change.")
