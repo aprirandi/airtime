@@ -24909,7 +24909,12 @@ function buildProposal(changes, summary) {
 }
 var addedText = (f) => unifiedDiff(f.filename, f.before, f.after).text.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).join("\n");
 var liquidBalanced = (s) => (s.match(/\{%/g)?.length ?? 0) === (s.match(/%\}/g)?.length ?? 0) && (s.match(/\{\{/g)?.length ?? 0) === (s.match(/\}\}/g)?.length ?? 0);
-function validateProposal(p) {
+var sameHeadings = (f) => {
+  const flat = (t) => t.replace(/\r\n/g, "\n").replace(/<(\/?)h[1-6]\b/gi, "<$1hX");
+  return flat(f.before) === flat(f.after);
+};
+var SHARED_FILE = /^(layout|snippets|blocks)\//;
+function validateProposal(p, checkId = "") {
   const checks = [];
   const add = (id, ok, severity, message) => checks.push({ id, ok, severity, message });
   add("has_changes", p.files.length > 0, "error", p.files.length ? `${p.files.length} file(s) changed.` : "The agent made no change.");
@@ -24924,6 +24929,12 @@ function validateProposal(p) {
   add("liquid_balanced", broken.length === 0, "error", broken.length ? `Liquid tags no longer match in ${broken.slice(0, 3).join(", ")}.` : "Liquid tags still match.");
   const urls = /https?:\/\//i.test(added);
   add("no_new_links", !urls, "warn", urls ? "The change adds a web address. Check it is intended." : "The change adds no web addresses.");
+  if (checkId === "raw_html_content") {
+    const more = p.files.filter((f) => !sameHeadings(f)).map((f) => f.filename);
+    add("headings_only", more.length === 0, "error", more.length ? `The change does more than heading levels in ${more.slice(0, 3).join(", ")}. Only heading levels may change for this task.` : "Only heading levels changed, nothing else.");
+    const shared = p.files.filter((f) => SHARED_FILE.test(f.filename)).map((f) => f.filename);
+    add("shared_files", shared.length === 0, "warn", shared.length ? `${shared.length} of these are shared files (${shared.slice(0, 3).join(", ")}). A heading change there also changes other pages. Review each one.` : "No shared theme files were touched.");
+  }
   return { ok: checks.every((c) => c.ok || c.severity === "warn"), checks };
 }
 var TransitionError = class extends Error {
@@ -24943,7 +24954,7 @@ async function finishProposal(store, job, changes, summary) {
   if (j.status === "analyzing") j = await advance(store, j, "preparing_fix", `Preparing a change from ${changes.length} edited file(s).`);
   const proposal = buildProposal(changes, summary);
   j = await advance(store, j, "validating", "Checking the proposed change.", { proposal, patch: proposal.patch, summary: proposal.summary });
-  const validation = validateProposal(proposal);
+  const validation = validateProposal(proposal, j.check_id);
   const bad = validation.checks.find((c) => !c.ok && c.severity === "error");
   if (bad) return failJob(store, j, bad.id === "has_changes" ? "no_change" : "validation_failed", bad.message, { validation });
   return advance(store, j, "awaiting_approval", "The change passed every check. Waiting for your approval; nothing has been applied.", { validation });
@@ -26829,7 +26840,7 @@ async function handleSite(req, deps = {}) {
         throw err;
       }
     }
-    if (req.action === "agent_start" || req.action === "agent_status" || req.action === "agent_retry" || req.action === "agent_approve") {
+    if (req.action === "agent_start" || req.action === "agent_status" || req.action === "agent_retry" || req.action === "agent_approve" || req.action === "agent_discard") {
       const mode = deps.agent ? "production" : deps.fixer ? "mock" : "off";
       if (mode === "off") return fail(503, "agent_off", deps.fixerReason || "The Fixer agent is not switched on yet.");
       const checkId = typeof req.check_id === "string" ? req.check_id : "";
@@ -26844,6 +26855,12 @@ async function handleSite(req, deps = {}) {
       };
       const reply = (j2, extra = {}) => ({ status: 200, body: { mode, job: jobView(j2), ...extra } });
       if (req.action === "agent_status") return reply(await store.latestJob(site.id, checkId));
+      if (req.action === "agent_discard") {
+        const job2 = await store.latestJob(site.id, checkId);
+        if (!job2) return fail(404, "no_job", "There is nothing to discard.");
+        if (job2.status !== "awaiting_approval" && job2.status !== "ready_to_apply") return fail(409, "not_discardable", `A job that is ${job2.status} cannot be discarded.`);
+        return reply(await failJob(store, job2, "discarded", "Discarded by you. Nothing was changed in your store."));
+      }
       if (req.action === "agent_approve") {
         const job2 = await store.latestJob(site.id, checkId);
         if (!job2 || !job2.proposal) return fail(404, "no_proposal", "There is no proposed change to approve.");
@@ -26884,7 +26901,7 @@ async function handleSite(req, deps = {}) {
       const same = latest && latest.idem === idem ? latest : null;
       if (req.action === "agent_retry" && latest?.status !== "failed") return fail(409, "not_failed", "Only a failed job can be retried.");
       if (same && same.status !== "failed") return reply(same, { reused: true });
-      const attempt = same ? same.attempt + 1 : 1;
+      const attempt = same ? same.error_code === "discarded" ? same.attempt : same.attempt + 1 : 1;
       const lim = deps.fixerLimits ?? { perDay: JOBS_PER_DAY, attempts: MAX_ATTEMPTS };
       if (attempt > lim.attempts) return fail(409, "too_many_attempts", `This has failed ${lim.attempts} times. Check the reason first, or run a new check.`);
       if (await store.jobsSince(site.id, new Date(Date.now() - 864e5).toISOString()) >= lim.perDay) return fail(429, "too_many", `The agent can run ${lim.perDay} times a day for one page. Try again tomorrow.`);

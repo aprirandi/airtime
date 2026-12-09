@@ -99,3 +99,24 @@ describe("the proposed change", () => {
     expect(validateProposal(buildProposal([], "s")).ok).toBe(false)
   })
 })
+
+describe("the heading task may only change heading levels", () => {
+  const run = (before: string, after: string, filename = "sections/hero.liquid") => validateProposal(buildProposal([{ filename, before, after }], "s"), "raw_html_content")
+  it("accepts a changed heading level and nothing else", () => {
+    const v = run("<h4>Free shipping</h4>\n<p>x</p>", "<h3>Free shipping</h3>\n<p>x</p>")
+    expect(v.ok).toBe(true)
+    expect(v.checks.find((c) => c.id === "headings_only")).toMatchObject({ ok: true })
+  })
+  it("refuses a change that also edits other text or markup", () => {
+    const v = run("<h4>Free shipping</h4>\n<p>x</p>", "<h3>Free shipping</h3>\n<p>x</p><div>new</div>")
+    expect(v.ok).toBe(false)
+    expect(v.checks.find((c) => c.id === "headings_only")).toMatchObject({ ok: false })
+    expect(run("<h2>a</h2>", "<h2>b</h2>").ok).toBe(false)
+  })
+  it("warns, without refusing, when shared files change; other tasks are not held to this", () => {
+    const v = run("<h4>a</h4>", "<h3>a</h3>", "layout/theme.liquid")
+    expect(v.ok).toBe(true)
+    expect(v.checks.find((c) => c.id === "shared_files")).toMatchObject({ ok: false, severity: "warn" })
+    expect(validateProposal(buildProposal([{ filename: "sections/a.liquid", before: "<p>a</p>", after: "<p>b</p>" }], "s"), "metadata_complete").checks.map((c) => c.id)).not.toContain("headings_only")
+  })
+})

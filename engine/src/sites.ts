@@ -970,7 +970,7 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
         throw err
       }
     }
-    if (req.action === "agent_start" || req.action === "agent_status" || req.action === "agent_retry" || req.action === "agent_approve") {
+    if (req.action === "agent_start" || req.action === "agent_status" || req.action === "agent_retry" || req.action === "agent_approve" || req.action === "agent_discard") {
       const mode: FixerMode = deps.agent ? "production" : deps.fixer ? "mock" : "off"
       if (mode === "off") return fail(503, "agent_off", deps.fixerReason || "The Fixer agent is not switched on yet.")
       const checkId = typeof req.check_id === "string" ? req.check_id : ""
@@ -986,6 +986,14 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       }
       const reply = (j: AgentJob | null, extra: Record<string, unknown> = {}) => ({ status: 200, body: { mode, job: jobView(j), ...extra } })
       if (req.action === "agent_status") return reply(await store.latestJob(site.id, checkId))
+
+      // Throwing a proposal away: only while nothing has been written to the store. It is a failed job with its own code, which does not count as an attempt.
+      if (req.action === "agent_discard") {
+        const job = await store.latestJob(site.id, checkId)
+        if (!job) return fail(404, "no_job", "There is nothing to discard.")
+        if (job.status !== "awaiting_approval" && job.status !== "ready_to_apply") return fail(409, "not_discardable", `A job that is ${job.status} cannot be discarded.`)
+        return reply(await failJob(store, job, "discarded", "Discarded by you. Nothing was changed in your store."))
+      }
 
       if (req.action === "agent_approve") {
         const job = await store.latestJob(site.id, checkId)
@@ -1032,7 +1040,7 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
 // key), so a retry is judged on that job, and a job from an older scan starts over at attempt 1 on the current scan
       if (req.action === "agent_retry" && latest?.status !== "failed") return fail(409, "not_failed", "Only a failed job can be retried.")
       if (same && same.status !== "failed") return reply(same, { reused: true })
-      const attempt = same ? same.attempt + 1 : 1
+      const attempt = same ? (same.error_code === "discarded" ? same.attempt : same.attempt + 1) : 1
       const lim = deps.fixerLimits ?? { perDay: JOBS_PER_DAY, attempts: MAX_ATTEMPTS }
       if (attempt > lim.attempts) return fail(409, "too_many_attempts", `This has failed ${lim.attempts} times. Check the reason first, or run a new check.`)
       if ((await store.jobsSince(site.id, new Date(Date.now() - 86_400_000).toISOString())) >= lim.perDay) return fail(429, "too_many", `The agent can run ${lim.perDay} times a day for one page. Try again tomorrow.`)
