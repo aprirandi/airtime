@@ -250,13 +250,19 @@ export function llmsPackage(platform: string, text: string | undefined, fixes: F
 }
 
 /** For each open check: the package the Fixer can hand over, or why it cannot. Checks with no entry have no package at all. */
-export function packagesFor(platformGiven: string, drafts: Drafts | undefined, fixes: Fix[], llms: string | undefined): Record<string, PackageResult> {
+export function packagesFor(platformGiven: string, drafts: Drafts | undefined, fixes: Fix[], llms: string | undefined, checks: { id: string; evidence?: string }[] = []): Record<string, PackageResult> {
   const platform = platformGiven === "woocommerce" ? "wordpress" : platformGiven
   const out: Record<string, PackageResult> = {}
   const card = businessCard(platform, drafts, fixes)
   for (const id of COVERS) if (fixes.some((f) => f.check_id === id)) out[id] = card
   if (fixes.some((f) => f.check_id === "llms_txt")) out["llms_txt"] = llmsPackage(platform, llms, fixes)
   if (fixes.some((f) => f.check_id === "content_signals")) out["content_signals"] = signalsPackage(platform, fixes)
+  // a valid sitemap that robots.txt does not list: on Shopify the same robots.txt.liquid adds the line. No sitemap at all is a different problem.
+  const gap = /does not list it/i.test(checks.find((c) => c.id === "sitemap")?.evidence ?? "")
+  if (platform === "shopify" && gap && fixes.some((f) => f.check_id === "sitemap" && f.status !== "platform_held")) {
+    const r = signalsPackage(platform, [{ check_id: "content_signals", status: "open" } as Fix])
+    if (r.ready) out["sitemap"] = { ready: true, package: { ...r.package, covers: ["sitemap"] } }
+  }
   return out
 }
 
@@ -264,7 +270,8 @@ export const SIGNALS_PLACEHOLDER = "__CONTENT_SIGNAL_VALUES__"
 export const ROBOTS_NAME = "robots.txt.liquid"
 
 /**
- * Shopify's own robots.txt, written out again with one added line in the group for every crawler. The loop is Shopify's
+ * Shopify's own robots.txt, written out again with one added line in the group for every crawler. Where Shopify's default has no
+ * Sitemap line, one pointing at the store's own /sitemap.xml is added too (never when Shopify already prints one). The loop is Shopify's
  * documented default for this template; the added line is put between two line breaks of its own, so that whatever Shopify
  * puts after its lines, the new line can never be glued to another one. Deleting the file gives back Shopify's default.
  */
@@ -286,6 +293,8 @@ export function robotsLiquid(values: string = SIGNALS_PLACEHOLDER): string {
     "  {%- endfor -%}",
     "  {%- if group.sitemap != blank -%}",
     "    {{ group.sitemap }}",
+    "  {%- elsif group.user_agent.value == '*' -%}",
+    "    {{- nl }}Sitemap: {{ shop.url }}/sitemap.xml{{ nl }}",
     "  {%- endif %}",
     "{% endfor %}",
     "",

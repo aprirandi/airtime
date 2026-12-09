@@ -190,6 +190,17 @@ describe("content signals for Shopify", () => {
     expect(tpl).toMatch(/\{\{- nl \}\}Content-Signal: __CONTENT_SIGNAL_VALUES__\{\{ nl \}\}/)
     expect(count(/Content-Signal:/g)).toBe(1)
   })
+  it("adds a Sitemap line only where Shopify prints none, and offers the same file for an unlisted sitemap", () => {
+    expect(tpl).toMatch(/elsif group\.user_agent\.value == '\*'/)
+    expect(tpl).toContain("{{- nl }}Sitemap: {{ shop.url }}/sitemap.xml{{ nl }}")
+    expect(count(/\{%-?\s*if\b/g)).toBe(count(/\{%-?\s*endif\b/g))
+    const gapChecks = [{ id: "sitemap", evidence: "A valid sitemap with 9 entries exists, but robots.txt does not list it." }]
+    const sm = packagesFor("shopify", {}, [{ check_id: "sitemap", status: "open" }] as never, "", gapChecks)["sitemap"]
+    expect(sm).toMatchObject({ ready: true, package: { covers: ["sitemap"], snippetName: "robots.txt.liquid" } })
+    // no sitemap at all, a held item, or another platform: nothing to hand over
+    expect(packagesFor("shopify", {}, [{ check_id: "sitemap", status: "open" }] as never, "", [{ id: "sitemap", evidence: "No sitemap at /sitemap.xml (HTTP 404)." }])["sitemap"]).toBeUndefined()
+    expect(packagesFor("wordpress", {}, [{ check_id: "sitemap", status: "open" }] as never, "", gapChecks)["sitemap"]).toBeUndefined()
+  })
   it("gives a robots.txt that passes the check once answered", () => {
     const line = tpl.match(/Content-Signal: (\S.*?)\{\{/)![1]!.replace(SIGNALS_PLACEHOLDER, "ai-train=no, search=yes, ai-input=yes")
     const robots = `User-agent: *\nContent-Signal: ${line}\nDisallow: /admin\n\nSitemap: https://shop.example/sitemap.xml\n`

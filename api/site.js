@@ -25407,13 +25407,18 @@ function llmsPackage(platform, text, fixes) {
     }
   };
 }
-function packagesFor(platformGiven, drafts, fixes, llms) {
+function packagesFor(platformGiven, drafts, fixes, llms, checks = []) {
   const platform = platformGiven === "woocommerce" ? "wordpress" : platformGiven;
   const out = {};
   const card = businessCard(platform, drafts, fixes);
   for (const id of COVERS) if (fixes.some((f) => f.check_id === id)) out[id] = card;
   if (fixes.some((f) => f.check_id === "llms_txt")) out["llms_txt"] = llmsPackage(platform, llms, fixes);
   if (fixes.some((f) => f.check_id === "content_signals")) out["content_signals"] = signalsPackage(platform, fixes);
+  const gap = /does not list it/i.test(checks.find((c) => c.id === "sitemap")?.evidence ?? "");
+  if (platform === "shopify" && gap && fixes.some((f) => f.check_id === "sitemap" && f.status !== "platform_held")) {
+    const r = signalsPackage(platform, [{ check_id: "content_signals", status: "open" }]);
+    if (r.ready) out["sitemap"] = { ready: true, package: { ...r.package, covers: ["sitemap"] } };
+  }
   return out;
 }
 var SIGNALS_PLACEHOLDER = "__CONTENT_SIGNAL_VALUES__";
@@ -25436,6 +25441,8 @@ function robotsLiquid(values = SIGNALS_PLACEHOLDER) {
     "  {%- endfor -%}",
     "  {%- if group.sitemap != blank -%}",
     "    {{ group.sitemap }}",
+    "  {%- elsif group.user_agent.value == '*' -%}",
+    "    {{- nl }}Sitemap: {{ shop.url }}/sitemap.xml{{ nl }}",
     "  {%- endif %}",
     "{% endfor %}",
     ""
@@ -26494,7 +26501,7 @@ async function viewOf(store, site, scan, asking = { on: false, hours: 12 }) {
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean(scan.result.password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
-    packages: packagesFor(platform, drafts, latest.fixes, llms),
+    packages: packagesFor(platform, drafts, latest.fixes, llms, latest.checks),
     hint: hint ?? null,
     asker: {
       enabled: asking.on,
