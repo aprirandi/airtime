@@ -39,11 +39,23 @@ git("commit", "-qm", "before")
 // no shell, no web: the agent may only read and edit the files in this folder
 writeFileSync(join(work, "opencode.json"), JSON.stringify({ $schema: "https://opencode.ai/config.json", permission: { bash: "deny", webfetch: "deny", edit: "allow" } }))
 const bin = join(process.cwd(), "node_modules", ".bin", "opencode")
-const models = spawnSync(bin, ["models", "opencode"], { encoding: "utf8" }).stdout?.split("\n").map((x) => x.trim()).filter(Boolean) ?? []
-const wanted = process.env.AGENT_MODEL || "opencode/deepseek-v4.1-flash-free"
-const free = models.filter((m) => m.endsWith("-free"))
-const candidates = [...(models.includes(wanted) ? [wanted] : []), ...free.filter((m) => m !== wanted)].slice(0, 4)
-if (!candidates.length) await finish("No free model is available right now.")
+// A paid DeepSeek model when DEEPSEEK_API_KEY is set; otherwise the free OpenCode models. With the key set, the run never
+// falls back to a free model: the owner agreed to one provider, and the theme must not go to another.
+const paid = Boolean(process.env.DEEPSEEK_API_KEY)
+const listed = (provider) => spawnSync(bin, ["models", provider], { encoding: "utf8" }).stdout?.split("\n").map((x) => x.trim()).filter(Boolean) ?? []
+let candidates
+if (paid) {
+  const models = listed("deepseek")
+  const wanted = (process.env.AGENT_MODEL || "").startsWith("deepseek/") ? process.env.AGENT_MODEL : "deepseek/deepseek-chat"
+  if (!models.includes(wanted)) await finish(`The model ${wanted} is not offered by OpenCode. Available: ${models.slice(0, 8).join(", ") || "none"}. Set the AGENT_MODEL variable to one of them.`)
+  candidates = [wanted]
+} else {
+  const models = listed("opencode")
+  const wanted = process.env.AGENT_MODEL || "opencode/deepseek-v4.1-flash-free"
+  const free = models.filter((m) => m.endsWith("-free"))
+  candidates = [...(models.includes(wanted) ? [wanted] : []), ...free.filter((m) => m !== wanted)].slice(0, 4)
+}
+if (!candidates.length) await finish("No model is available right now.")
 
 const guard = "You are working only inside the current folder, a copy of a Shopify theme. Edit files in this folder only. Change only what the problem needs and keep the design, text and behaviour. If you cannot fix it inside this folder, say so and change nothing."
 const env = { ...process.env }

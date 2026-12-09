@@ -1,6 +1,6 @@
 name: Fixer agent
 
-# Writes a fix to an owner's theme code as a patch, with a free AI model (OpenCode). Started by Airtime for one job.
+# Writes a fix to an owner's theme code as a patch with an AI model (OpenCode): DeepSeek when the DEEPSEEK_API_KEY secret is set, a free model otherwise. Started by Airtime for one job.
 # This repository is public, so the job prints no theme code and uploads no artifact: it fetches the files from Airtime,
 # and sends only the patch back. It writes nothing to any store.
 on:
@@ -33,6 +33,7 @@ jobs:
       - name: Run the agent (prints only a status line)
         env:
           AGENT_KEY: ${{ secrets.AGENT_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           AIRTIME_API: ${{ vars.AIRTIME_API }}
           AGENT_MODEL: ${{ vars.AGENT_MODEL }}
           JOB_ID: ${{ inputs.job_id }}
