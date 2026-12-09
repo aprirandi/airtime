@@ -634,7 +634,7 @@ async function viewOf(store: SiteStore, site: SiteRow, scan: Scan, asking: { on:
     // a store behind its password: whether the latest check only saw the password page, and whether a password is saved (never the password)
     storefront: { enabled: Boolean(asking.passwords), protected: Boolean((scan.result as { password_protected?: boolean }).password_protected), saved: Boolean(savedPassword) },
     // what the Fixer can hand over per item when no access is given: a package to install by hand, or why there is none
-    packages: packagesFor(platform, drafts, latest.fixes, llms),
+    packages: packagesFor(platform, drafts, latest.fixes, llms, latest.checks),
     hint: hint ?? null,
     asker: {
       enabled: asking.on, perSiteHours: asking.hours, profile,

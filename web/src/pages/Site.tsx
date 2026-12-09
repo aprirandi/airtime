@@ -164,7 +164,7 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
       {partial && <p className="text-muted-foreground text-xs">{t("site.lastCheck", { e: partial.evidence })}</p>}
       {pack?.ready && <PackageCard pkg={pack.package} lang={lang} t={t} />}
       {guide && (
-        <details open className="group rounded-lg border">
+        <details open={!pack?.ready || undefined} className="group rounded-lg border">
           <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t("site.how")}</summary>
           <div className="space-y-4 border-t p-3">
             <Badge variant={guide.owner ? "success" : "secondary"}>{guide.owner ? t("site.owner.yes") : t("site.owner.no")}</Badge>
