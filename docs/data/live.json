@@ -5,7 +5,7 @@
  "run_date": "2026-12-09",
  "run_id": 129,
  "started_at": "2026-12-09T04:46:37+00:00",
- "updated_at": "2026-12-09T04:46:39+00:00",
+ "updated_at": "2026-12-09T04:53:35+00:00",
  "steps": [
   {
    "step": 1,
@@ -72,9 +72,15 @@
   }
  ],
  "current": "ask_questions",
- "progress": null,
- "last_event": "Asking Gemini.",
- "last_event_id": "Bertanya ke Gemini.",
+ "progress": {
+  "done": 4,
+  "total": 12,
+  "unit": "questions asked",
+  "ok": 4,
+  "no_answer": 0
+ },
+ "last_event": "Asked \"Where can I buy a ceramic desk accessory and watercolor art supplies in Brighton?\" (try 1): answered.",
+ "last_event_id": "Bertanya \"Where can I buy a ceramic desk accessory and watercolor art supplies in Brighton?\" (percobaan 1): dijawab.",
  "agents": [
   "asker",
   "analyst"
