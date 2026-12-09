@@ -9325,7 +9325,7 @@ var require_readable = __commonJS({
         return this[kBody];
       }
       async dump(opts) {
-        let limit = Number.isFinite(opts?.limit) ? opts.limit : 128 * 1024;
+        let limit2 = Number.isFinite(opts?.limit) ? opts.limit : 128 * 1024;
         const signal = opts?.signal;
         if (signal != null && (typeof signal !== "object" || !("aborted" in signal))) {
           throw new InvalidArgumentError("signal must be an AbortSignal");
@@ -9335,7 +9335,7 @@ var require_readable = __commonJS({
           return null;
         }
         return await new Promise((resolve, reject) => {
-          if (this[kContentLength] > limit) {
+          if (this[kContentLength] > limit2) {
             this.destroy(new AbortError());
           }
           const onAbort = () => {
@@ -9350,8 +9350,8 @@ var require_readable = __commonJS({
               resolve(null);
             }
           }).on("error", noop).on("data", function(chunk) {
-            limit -= chunk.length;
-            if (limit <= 0) {
+            limit2 -= chunk.length;
+            if (limit2 <= 0) {
               this.destroy();
             }
           }).resume();
@@ -26872,8 +26872,9 @@ async function handleSite(req, deps = {}) {
       if (req.action === "agent_retry" && latest?.status !== "failed") return fail(409, "not_failed", "Only a failed job can be retried.");
       if (same && same.status !== "failed") return reply(same, { reused: true });
       const attempt = same ? same.attempt + 1 : 1;
-      if (attempt > MAX_ATTEMPTS) return fail(409, "too_many_attempts", `This has failed ${MAX_ATTEMPTS} times. Check the reason first, or run a new check.`);
-      if (await store.jobsSince(site.id, new Date(Date.now() - 864e5).toISOString()) >= JOBS_PER_DAY) return fail(429, "too_many", `The agent can run ${JOBS_PER_DAY} times a day for one page. Try again tomorrow.`);
+      const lim = deps.fixerLimits ?? { perDay: JOBS_PER_DAY, attempts: MAX_ATTEMPTS };
+      if (attempt > lim.attempts) return fail(409, "too_many_attempts", `This has failed ${lim.attempts} times. Check the reason first, or run a new check.`);
+      if (await store.jobsSince(site.id, new Date(Date.now() - 864e5).toISOString()) >= lim.perDay) return fail(429, "too_many", `The agent can run ${lim.perDay} times a day for one page. Try again tomorrow.`);
       const shop = (await store.getShopify(site.id))?.shop ?? (mode === "mock" ? "mock-store.myshopify.com" : "");
       if (!shop) return fail(409, "not_connected", "Connect the Shopify store first.");
       const platform = site.platform || r.platform || r.platform_guess || "shopify";
@@ -27060,6 +27061,10 @@ function send2(res, status2, body, headers = {}) {
   });
   res.end(JSON.stringify(body));
 }
+var limit = (raw, fallback) => {
+  const n = Number(raw);
+  return raw !== void 0 && raw.trim() !== "" && Number.isInteger(n) && n >= 1 ? Math.min(n, 100) : fallback;
+};
 function depsFromEnv(env = process.env) {
   const key = env["GEMINI_API_KEY"];
   const raw = env["ASKER_DAILY_RUNS"];
@@ -27073,6 +27078,7 @@ function depsFromEnv(env = process.env) {
     agent: fixer.mode === "production" ? agentFromEnv(env) : null,
     fixer: fixer.mode === "mock" ? { world: new MockWorld() } : null,
     fixerReason: fixer.reason,
+    fixerLimits: { perDay: limit(env["FIXER_JOBS_PER_DAY"], 3), attempts: limit(env["FIXER_MAX_ATTEMPTS"], 3) },
     secretKey: env["TOKEN_ENCRYPTION_KEY"] || void 0,
     asker: key && runs > 0 ? geminiProvider(key, { ask: env["GEMINI_ASK_MODEL"] || "gemini-3.8-flash", work: env["GEMINI_WORK_MODEL"] || "gemini-3.5-flash-lite" }) : null,
     askerLimits: { perSiteHours: 12, dailyRuns: runs }

@@ -535,6 +535,8 @@ export interface SiteDeps extends Deps {
   agent?: AgentConfig | null
   /** the mock Fixer (FIXER_MODE=mock): an in-memory store, a recording dispatcher and a fake agent. Never set in production. */
   fixer?: { world: MockWorld } | null
+  /** how many Fixer jobs one page may start in 24 hours, and how many attempts one scan may have; defaults 3 and 3 */
+  fixerLimits?: { perDay: number; attempts: number }
   /** why the Fixer is off, shown to the owner of the server and never a secret */
   fixerReason?: string
   /** how GitHub is called; tests give their own */
@@ -1031,8 +1033,9 @@ export async function handleSite(req: SiteRequest, deps: SiteDeps = {}): Promise
       if (req.action === "agent_retry" && latest?.status !== "failed") return fail(409, "not_failed", "Only a failed job can be retried.")
       if (same && same.status !== "failed") return reply(same, { reused: true })
       const attempt = same ? same.attempt + 1 : 1
-      if (attempt > MAX_ATTEMPTS) return fail(409, "too_many_attempts", `This has failed ${MAX_ATTEMPTS} times. Check the reason first, or run a new check.`)
-      if ((await store.jobsSince(site.id, new Date(Date.now() - 86_400_000).toISOString())) >= JOBS_PER_DAY) return fail(429, "too_many", `The agent can run ${JOBS_PER_DAY} times a day for one page. Try again tomorrow.`)
+      const lim = deps.fixerLimits ?? { perDay: JOBS_PER_DAY, attempts: MAX_ATTEMPTS }
+      if (attempt > lim.attempts) return fail(409, "too_many_attempts", `This has failed ${lim.attempts} times. Check the reason first, or run a new check.`)
+      if ((await store.jobsSince(site.id, new Date(Date.now() - 86_400_000).toISOString())) >= lim.perDay) return fail(429, "too_many", `The agent can run ${lim.perDay} times a day for one page. Try again tomorrow.`)
       const shop = (await store.getShopify(site.id))?.shop ?? (mode === "mock" ? "mock-store.myshopify.com" : "")
       if (!shop) return fail(409, "not_connected", "Connect the Shopify store first.")
       const platform = site.platform || r.platform || r.platform_guess || "shopify"
