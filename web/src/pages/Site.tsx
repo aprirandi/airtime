@@ -690,6 +690,8 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
   const link = `${location.origin}${location.pathname}#/s/${token}`
   const first = view.baseline
   const rechecked = view.history.length > 1
+  // a store behind its password: the score would read the password page, so nothing but the password is asked until it is given
+  const gated = Boolean(view.storefront?.enabled && view.site.platform_used === "shopify" && view.storefront.protected)
   const doneCount = open.filter((f) => view.done.includes(f.check_id)).length
 
   const asker = view.asker
@@ -732,7 +734,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
             <h1 className="text-2xl font-semibold tracking-tight">{view.site.host}</h1>
             <p className="text-muted-foreground text-sm">{t("site.checked", { d: fmtDate(audit.scanned_at.slice(0, 10)) })}{view.site.platform_used ? ` · ${PLATFORM_NAME[view.site.platform_used] ?? view.site.platform_used}${view.site.platform ? "" : t("site.detected")}` : ""}</p>
             {connectError && !shopifyOpen && <p className="text-destructive mt-1 text-xs">{t(`shopify.${connectError}`)}</p>}
-            <StorefrontInline view={view} busy={busy} running={working === "password"} notice={notice} detail={noticeDetail} onSet={(pw) => void act(() => passwordSet(token, pw), "password")} onClear={() => void act(() => passwordClear(token), "password")} />
+            {!gated && <StorefrontInline view={view} busy={busy} running={working === "password"} notice={notice} detail={noticeDetail} onSet={(pw) => void act(() => passwordSet(token, pw), "password")} onClear={() => void act(() => passwordClear(token), "password")} />}
             <p className="text-muted-foreground mt-1 text-xs">{t("site.linkShort")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -787,6 +789,14 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
 
       {current === "ask" ? (
         <AskerSection token={token} view={view} ask={ask} onAsk={() => void startAsk()} onView={(v) => setState({ kind: "ready", view: v })} goAudit={() => go(`#/s/${token}`)} />
+      ) : gated ? (
+        <Card data-testid="storefront-gate">
+          <CardContent className="space-y-3">
+            <h2 className="text-lg font-semibold">{t("storefront.title")}</h2>
+            <p className="text-muted-foreground text-sm">{t("storefront.intro")}</p>
+            <StorefrontInline view={view} busy={busy} running={working === "password"} notice={notice} detail={noticeDetail} onSet={(pw) => void act(() => passwordSet(token, pw), "password")} onClear={() => void act(() => passwordClear(token), "password")} />
+          </CardContent>
+        </Card>
       ) : (
         <>
           <Card>

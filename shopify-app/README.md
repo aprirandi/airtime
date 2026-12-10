@@ -17,6 +17,17 @@ shopify app deploy             # releases the extension as a new app version
 `config link` writes the app's current settings (scopes, redirect URL) into `shopify.app.toml`; check them before deploying,
 because a deploy also releases that configuration. Do not commit `shopify.app.toml` or `.env`.
 
+Since 8 December 2026 Shopify rejects a deploy of an app that has a theme app extension, an app embed or `write_themes` unless
+the app declares its network access. Airtime's blocks only print JSON-LD into the page and load nothing from outside, so the
+declaration is an empty list. Add this to your local `shopify.app.toml` before `shopify app deploy`:
+
+```toml
+[network_access]
+allowed_sources = []
+```
+
+This is what the red "Allowed sources required" banner in the Dev Dashboard asks for; it cannot be fixed in the dashboard itself.
+
 ## Blocks in this extension
 
 - `airtime-business-card` ("Business card"): the Organization JSON-LD.
