@@ -2,8 +2,8 @@ import { useState } from "react"
 import { Loader2, MessageCircleQuestion, RefreshCw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { AskResults } from "@/components/AskResults"
 import { Card, CardContent } from "@/components/ui/card"
-import { fmtDate } from "@/lib/format"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
 import { saveProfile } from "@/lib/site"
@@ -73,7 +73,7 @@ function ProfileForm({ initial, busy, error, onSave }: {
 }
 
 /** The Ask AI tab: whether AI assistants name the business, and how that sits next to the audit. */
-export function AskerSection({ token, view, ask, onAsk, onView }: {
+export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
   token: string
   view: SiteView
   ask: AskState
@@ -82,7 +82,7 @@ export function AskerSection({ token, view, ask, onAsk, onView }: {
   goAudit?: () => void
 }) {
   const { t } = useI18n()
-  const { profile, latest, history } = view.asker
+  const { profile, latest } = view.asker
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState("")
@@ -112,8 +112,6 @@ export function AskerSection({ token, view, ask, onAsk, onView }: {
         : t("ask.error.failed")
       : ""
 
-  const first = history[0]
-  const lastRun = history.at(-1)
 
   return (
     <section className="space-y-3">
@@ -123,8 +121,8 @@ export function AskerSection({ token, view, ask, onAsk, onView }: {
         </h2>
         <p className="text-muted-foreground text-sm">{t("ask.sub")}</p>
       </div>
-      <Card>
-        <CardContent className="space-y-4 text-sm">
+      <Card className={latest && !needForm ? "border-0 bg-transparent py-0 shadow-none" : ""}>
+        <CardContent className={latest && !needForm ? "space-y-4 px-0 text-sm" : "space-y-4 text-sm"}>
           {needForm ? (
             <>
               {ask.kind === "need" && <p className="font-medium">{t("ask.needTitle")}</p>}
@@ -152,45 +150,7 @@ export function AskerSection({ token, view, ask, onAsk, onView }: {
 
               {latest && (
                 <div className="space-y-4">
-                  <div>
-                    <div className="text-2xl font-semibold">{t("ask.named", { named: latest.named, answered: latest.answered })}</div>
-                    <p className="text-muted-foreground text-xs">{t("ask.lastRun", { d: fmtDate(latest.ran_at.slice(0, 10)) })}</p>
-                  </div>
-                  {latest.named === 0 && <p>{t("ask.none")}</p>}
-
-                  <div className="space-y-2" data-testid="ask-bars">
-                    <div className="font-medium">{t("ask.rivals")}</div>
-                    {[{ name: t("ask.you"), count: latest.named, us: true }, ...latest.rivals.slice(0, 4).map((r) => ({ ...r, us: false }))].map((r) => (
-                      <div key={r.name} className="grid grid-cols-[8rem_minmax(0,1fr)_auto] items-center gap-2 text-xs">
-                        <span className={r.us ? "font-semibold" : "truncate"}>{r.name}</span>
-                        <span className="bg-muted block h-3 rounded">
-                          <i className={`block h-3 rounded ${r.us ? "bg-primary" : "bg-destructive/70"}`} style={{ width: `${latest.answered ? Math.max(2, Math.round((100 * r.count) / latest.answered)) : 0}%` }} />
-                        </span>
-                        <b className="tabular-nums">{r.count}/{latest.answered}</b>
-                      </div>
-                    ))}
-                    {latest.rivals.length === 0 && !latest.readOthers && <p className="text-muted-foreground text-xs">{t("ask.noRivals")}</p>}
-                  </div>
-
-                  {history.length > 1 && (
-                  <div className="space-y-2 rounded-lg border p-3">
-                    <div className="font-medium">{t("ask.link.title")}</div>
-                    <ul className="space-y-1">
-                      {history.map((h, i) => (
-                        <li key={h.ran_at} className={i === history.length - 1 ? "font-medium" : "text-muted-foreground"}>
-                          {t("ask.link.row", { d: fmtDate(h.ran_at.slice(0, 10)), s: h.audit_score ?? "–", n: h.named, a: h.answered })}
-                        </li>
-                      ))}
-                    </ul>
-                    {history.length > 1 && first && lastRun && first.audit_score !== null && lastRun.audit_score !== null && (
-                      <p>{t("ask.link.sum", { s1: first.audit_score, n1: first.named, s2: lastRun.audit_score, n2: lastRun.named })}</p>
-                    )}
-                    <p className="text-muted-foreground text-xs">{t("ask.link.caveat")}</p>
-                  </div>
-                  )}
-
-                  <p className="text-muted-foreground text-xs">{t("ask.vary")}</p>
-
+                  <AskResults view={view} latest={latest} goAudit={goAudit} />
                   <details className="rounded-lg border">
                     <summary className="cursor-pointer px-3 py-2 font-medium">{t("ask.answers")}</summary>
                     <ul className="divide-y border-t">
