@@ -47,7 +47,7 @@ export interface TaskBlock {
  * The Fixer's work for each task: a ready-made block (what it will do, you approve, undo) for a fix it can run,
  * and the probe. The page puts these inside the one task list.
  */
-export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteView) => void, onRecheck?: () => void) {
+export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteView) => void, onRecheck?: () => void | Promise<void>) {
   const { t } = useI18n()
   const connected = Boolean(view.shopify?.connected)
   const [card, setCard] = useState<CardState | null>(null)
@@ -333,59 +333,98 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
     ...(showTags && !tagsSaved ? [{ id: "tags", label: t("jobs.tags.title") }] : []),
     ...(showPages && !madeAny && !passes(PAGE_ID) && readyPages.length > 0 ? [{ id: "pages", label: t("jobs.pages.title") }] : []),
   ]
+  type RunStep = { id: string; label: string; state: "wait" | "run" | "ok" | "bad" }
+  const [runSteps, setRunSteps] = useState<RunStep[]>([])
   const approveAll = async () => {
     setWorking("all")
     setNote(null)
-    const ok: string[] = []
+    const todo = pendingAll.map((p) => ({ ...p, state: "wait" as RunStep["state"] }))
+    const steps: RunStep[] = [...todo, { id: "recheck", label: t("jobs.all.recheck"), state: "wait" }]
+    const mark = (id: string, state: RunStep["state"]) => {
+      const i = steps.findIndex((x) => x.id === id)
+      if (i >= 0) steps[i] = { ...steps[i], state }
+      setRunSteps([...steps])
+    }
+    setRunSteps([...steps])
+    let okCount = 0
     const bad: string[] = []
-    const step = async (label: string, job: () => Promise<void>) => {
+    for (const p of todo) {
+      mark(p.id, "run")
       try {
-        await job()
-        ok.push(label)
+        if (p.id === "card") {
+          if (hasForm) onView(await contactSet(token, form))
+          setCard(await shopifyPublishCard(token))
+        } else if (p.id === "tags") setTags(await shopifyPublishTags(token))
+        else setPg(await shopifyPublishPages(token, { about: plain(texts.about) >= MIN_CHARS ? texts.about : "", contact: plain(texts.contact) >= MIN_CHARS ? texts.contact : "" }))
+        okCount++
+        mark(p.id, "ok")
       } catch (err) {
-        bad.push(`${label}${err instanceof ScanFailure ? ` (${err.code})` : ""}`)
+        bad.push(`${p.label}${err instanceof ScanFailure ? ` (${err.code})` : ""}`)
+        mark(p.id, "bad")
       }
     }
-    for (const p of pendingAll) {
-      if (p.id === "card") await step(p.label, async () => { if (hasForm) onView(await contactSet(token, form)); setCard(await shopifyPublishCard(token)) })
-      if (p.id === "tags") await step(p.label, async () => setTags(await shopifyPublishTags(token)))
-      if (p.id === "pages") await step(p.label, async () => setPg(await shopifyPublishPages(token, { about: plain(texts.about) >= MIN_CHARS ? texts.about : "", contact: plain(texts.contact) >= MIN_CHARS ? texts.contact : "" })))
-    }
-    setNote({ id: "all", ok: bad.length === 0, text: bad.length === 0 ? t("jobs.all.done", { n: String(ok.length) }) : t("jobs.all.partial", { ok: String(ok.length), bad: bad.join(", ") }) })
+    if (okCount > 0 && onRecheck) {
+      mark("recheck", "run")
+      try {
+        await onRecheck()
+        mark("recheck", "ok")
+      } catch {
+        mark("recheck", "bad")
+      }
+    } else mark("recheck", "wait")
+    setNote({ id: "all", ok: bad.length === 0, text: bad.length === 0 ? t("jobs.all.done", { n: String(okCount) }) : t("jobs.all.partial", { ok: String(okCount), bad: bad.join(", ") }) })
     setWorking("")
-    if (ok.length > 0) onRecheck?.()
   }
+  const stepsList =
+    runSteps.length > 0 ? (
+      <ul className="space-y-1.5 text-sm" aria-live="polite">
+        {runSteps.map((x) => (
+          <li key={x.id} className="flex items-center gap-2">
+            <span className={cn("flex size-5 items-center justify-center rounded-full text-[11px] font-bold", x.state === "ok" ? "bg-emerald-600 text-white" : x.state === "bad" ? "bg-red-600 text-white" : "bg-muted text-muted-foreground")}>
+              {x.state === "run" ? <Loader2 className="size-3 animate-spin" aria-hidden="true" /> : x.state === "ok" ? "✓" : x.state === "bad" ? "!" : "·"}
+            </span>
+            <span className={x.state === "wait" ? "text-muted-foreground" : ""}>{x.label}</span>
+          </li>
+        ))}
+      </ul>
+    ) : null
   // after the run the list shrinks (everything is saved), so the result stays on screen on its own
   const allDone = note?.id === "all" && pendingAll.length < 1
   const allNode = connected && allDone ? (
-    <div className="space-y-2" data-testid="fixer-all">
+    <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid="fixer-all">
+      <div className="font-medium">{t("jobs.all.finished")}</div>
+      {stepsList}
       {noteOf("all")}
     </div>
   ) : connected && pendingAll.length >= 1 ? (
-      <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid="fixer-all">
-        <div className="font-medium">{t("jobs.all.title")}</div>
-        <p className="text-muted-foreground text-xs">{t("jobs.all.sub")}</p>
+    <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid="fixer-all">
+      <div className="font-medium">{t("jobs.all.title")}</div>
+      <p className="text-muted-foreground text-xs">{t("jobs.all.sub")}</p>
+      {runSteps.length > 0 ? (
+        stepsList
+      ) : (
         <ul className="list-disc pl-5 text-sm">
           {pendingAll.map((p) => (
             <li key={p.id}>{p.label}</li>
           ))}
         </ul>
-        {pendingAll.some((p) => p.id === "card") && contactLines.length > 0 && (
-          <div className="rounded-lg border bg-background p-3 text-xs">
-            <div className="text-muted-foreground mb-1">{t("jobs.all.prefilled")}</div>
-            {contactLines.map((l) => (
-              <div key={l}>{l}</div>
-            ))}
-          </div>
-        )}
-        <p className="text-muted-foreground text-xs">{t("jobs.all.note")}</p>
-        {noteOf("all")}
-        <Button disabled={working !== ""} onClick={() => void approveAll()}>
-          {spin("all")}
-          {t("jobs.all.run")}
-        </Button>
-      </div>
-    ) : null
+      )}
+      {pendingAll.some((p) => p.id === "card") && contactLines.length > 0 && working === "" && (
+        <div className="bg-background rounded-lg border p-3 text-xs">
+          <div className="text-muted-foreground mb-1">{t("jobs.all.prefilled")}</div>
+          {contactLines.map((l) => (
+            <div key={l}>{l}</div>
+          ))}
+        </div>
+      )}
+      <p className="text-muted-foreground text-xs">{t("jobs.all.note")}</p>
+      {noteOf("all")}
+      <Button disabled={working !== ""} onClick={() => void approveAll()}>
+        {spin("all")}
+        {t("jobs.all.run")}
+      </Button>
+    </div>
+  ) : null
 
   const blocks: Record<string, TaskBlock> = {}
   const merged = new Set<string>()

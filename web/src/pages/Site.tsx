@@ -197,10 +197,10 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
   )
 }
 
-const KIND_TONE = { dev: "bg-violet-100 text-violet-900", fixer: "bg-amber-100 text-amber-900", manual: "bg-muted text-foreground", shopify: "bg-violet-100 text-violet-900" } as const
+const KIND_TONE = { dev: "bg-violet-100 text-violet-900", fixer: "bg-amber-100 text-amber-900", manual: "bg-muted text-foreground", prepared: "bg-sky-100 text-sky-900", shopify: "bg-violet-100 text-violet-900" } as const
 
 /** One list of everything to do, most important first. Each task shows its own way: the Fixer button, or the steps to do it by hand. */
-function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: string; onView: (v: SiteView) => void; onRecheck: () => void }) {
+function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: string; onView: (v: SiteView) => void; onRecheck: () => void | Promise<void> }) {
   const { t, pick } = useI18n()
   const fx = useFixerBlocks(view, token, onView, onRecheck)
   const fixes = view.latest.fixes ?? []
@@ -218,7 +218,7 @@ function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: s
   if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
-    const kind = isDev(r.fix.check_id) || (!b && view.guides[r.fix.check_id]?.owner === false) ? "dev" : b ? "fixer" : r.fix.check_id === SIGNAL_ID && view.site.platform_used === "shopify" ? "shopify" : "manual"
+    const kind = isDev(r.fix.check_id) || (!b && view.guides[r.fix.check_id]?.owner === false) ? "dev" : b ? "fixer" : r.fix.check_id === SIGNAL_ID && view.site.platform_used === "shopify" ? "shopify" : view.packages?.[r.fix.check_id]?.ready ? "prepared" : "manual"
     return (
       <details key={r.fix.check_id} open={open || undefined} className="group rounded-xl border">
         <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
@@ -872,7 +872,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
               <h2 className="text-lg font-semibold">{t("tasks.title")}</h2>
               <p className="text-muted-foreground text-sm">{t("tasks.sub")}</p>
             </div>
-            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => void recheck()} />
+            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => recheck()} />
           </section>
 
           <DailyReport view={view} next={ranked[0] ? pick<string>(ranked[0].fix, "title") : ""} />
