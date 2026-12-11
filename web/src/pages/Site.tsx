@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { ArrowDown, ArrowUp, Check, Copy, Loader2, Minus, RefreshCw, Store } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, Copy, Gauge, ListChecks, Loader2, Minus, RefreshCw, Store } from "lucide-react"
 
 import { AuditView, CopyButton } from "@/components/Audit"
 import { AskerSection, type AskState } from "@/components/AskerSection"
@@ -14,6 +14,7 @@ import type { BusinessCardPackage, Fix, Guide, SiteView } from "@/lib/types"
 import { mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
 import { ActivityLog, DailyReport, WorkStrip } from "@/components/Activity"
+import { BigStat, Panel, Pill, ZoneBar } from "@/components/Dash"
 import { SIGNAL_ID, THEME_TASK, useFixerBlocks } from "@/pages/FixerJobs"
 import { FLASH_KEY, PENDING_KEY } from "@/pages/ShopifyReturn"
 
@@ -22,7 +23,6 @@ type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "
 const PLATFORM_NAME: Record<string, string> = { wordpress: "WordPress", shopify: "Shopify", woocommerce: "WooCommerce", wix: "Wix", squarespace: "Squarespace" }
 /** failures the page shows in place instead of replacing itself with an error */
 const SOFT = ["password_wrong", "password_changed", "bad_password", "not_supported", "password_off", "too_many"]
-const SCORE_TONE = { strong: "text-success", needs_work: "text-warning", blockers: "text-destructive", none: "" } as const
 
 function Steps({ guide, lang, t }: { guide: Guide; lang: "en" | "id"; t: T }) {
   const say = (b: { en: string; id: string }) => (lang === "id" ? b.id : b.en)
@@ -200,7 +200,7 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
 const KIND_TONE = { dev: "bg-violet-100 text-violet-900", fixer: "bg-amber-100 text-amber-900", manual: "bg-muted text-foreground", prepared: "bg-sky-100 text-sky-900", shopify: "bg-violet-100 text-violet-900" } as const
 
 /** One list of everything to do, most important first. Each task shows its own way: the Fixer button, or the steps to do it by hand. */
-function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: string; onView: (v: SiteView) => void; onRecheck: () => void | Promise<void> }) {
+function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { view: SiteView; token: string; onView: (v: SiteView) => void; onRecheck: () => void | Promise<void>; onConnect: () => void; connecting: boolean }) {
   const { t, pick } = useI18n()
   const fx = useFixerBlocks(view, token, onView, onRecheck)
   const fixes = view.latest.fixes ?? []
@@ -235,8 +235,18 @@ function TaskList({ view, token, onView, onRecheck }: { view: SiteView; token: s
       </details>
     )
   }
+  const needsConnect = view.site.platform_used === "shopify" && Boolean(view.shopify?.enabled) && !view.shopify?.connected
   return (
     <div className="space-y-3">
+      {needsConnect && (
+        <div className="border-primary/40 bg-primary/5 space-y-2 rounded-xl border p-4" data-testid="fixer-connect">
+          <div className="font-medium">{t("tasks.connect.title")}</div>
+          <p className="text-muted-foreground text-xs">{t("tasks.connect.sub")}</p>
+          <Button onClick={onConnect} disabled={connecting}>
+            {connecting && <Loader2 className="animate-spin" />} {t("shopify.connect")}
+          </Button>
+        </div>
+      )}
       {fx.all}
       {head.map((r, i) => one(r, i + 1, i === 0))}
       {more.length > 0 && (
@@ -800,64 +810,70 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
         </Card>
       ) : (
         <>
-          <Card>
-            <CardContent className="space-y-5">
-              {justChecked && previous && previous.score !== null && audit.score !== null && (
-                <div className={`rounded-lg border p-3 text-sm ${audit.score > previous.score ? "border-emerald-300 bg-emerald-50 text-emerald-950" : audit.score < previous.score ? "border-red-300 bg-red-50 text-red-900" : "bg-muted"}`} role="status" data-testid="score-compare">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-medium">{t("site.cmp.title")}</span>
-                    <span className="tabular-nums">
-                      {t("site.cmp.before")} <b>{previous.score}</b> → {t("site.cmp.after")} <b>{audit.score}</b>
-                      {" "}({audit.score >= previous.score ? "+" : ""}{Math.round((audit.score - previous.score) * 10) / 10})
-                    </span>
-                    <button type="button" className="text-muted-foreground ml-auto text-xs underline" onClick={() => setJustChecked(false)}>{t("site.cmp.hide")}</button>
-                  </div>
-                  <p className="mt-1 text-xs">{audit.score > previous.score ? t("site.cmp.up") : audit.score < previous.score ? t("site.cmp.down") : t("site.cmp.same")}</p>
+          <div className="space-y-4" data-testid="audit-score">
+            {justChecked && previous && previous.score !== null && audit.score !== null && (
+              <div className={`rounded-xl border p-3 text-sm ${audit.score > previous.score ? "border-emerald-300 bg-emerald-50 text-emerald-950" : audit.score < previous.score ? "border-red-300 bg-red-50 text-red-900" : "bg-muted"}`} role="status" data-testid="score-compare">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-medium">{t("site.cmp.title")}</span>
+                  <span className="tabular-nums">
+                    {t("site.cmp.before")} <b>{previous.score}</b> → {t("site.cmp.after")} <b>{audit.score}</b>
+                    {" "}({audit.score >= previous.score ? "+" : ""}{Math.round((audit.score - previous.score) * 10) / 10})
+                  </span>
+                  <button type="button" className="text-muted-foreground ml-auto text-xs underline" onClick={() => setJustChecked(false)}>{t("site.cmp.hide")}</button>
                 </div>
-              )}
-              <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
-                <div>
-                  <div className={`text-5xl font-semibold tabular-nums ${SCORE_TONE[audit.label]}`}>
-                    {audit.score ?? "–"}
-                    <span className="text-muted-foreground text-xl">/100</span>
-                  </div>
-                  <div className="mt-1 space-y-0.5">
-                    {first && first.score !== null && audit.score !== null && rechecked ? (
-                      <Delta now={audit.score} before={first.score} text={(d, b) => t("site.delta.first", { d, b })} same={t("site.delta.firstSame", { b: first.score })} />
-                    ) : (
-                      <p className="text-muted-foreground text-xs">{t("site.delta.none")}</p>
-                    )}
-                    {previous && previous.score !== null && audit.score !== null && view.history.length > 2 && (
-                      <Delta now={audit.score} before={previous.score} small text={(d, b) => t("site.delta.prev", { d, b })} same={t("site.delta.prevSame", { b: previous.score })} />
-                    )}
-                  </div>
-                </div>
-                <div className="min-w-56 flex-1 space-y-2">
-                  <Badge variant={audit.label === "strong" ? "success" : audit.label === "needs_work" ? "warning" : "destructive"}>{t(`site.chip.${audit.label}`)}</Badge>
-                  <p className="text-sm">{t("site.sum", { pass: sum.passing, total: sum.total, partial: sum.partial, failed: sum.failed })}</p>
-                  {ranked.length > 0 && <p className="text-muted-foreground text-sm">{t("site.verdict.easy", { e: easyLeft, n: ranked.length })}</p>}
-                  {rechecked && view.done.length > 0 && <p className="text-success text-sm">{t("site.doneSince", { n: view.done.length })}</p>}
-                </div>
+                <p className="mt-1 text-xs">{audit.score > previous.score ? t("site.cmp.up") : audit.score < previous.score ? t("site.cmp.down") : t("site.cmp.same")}</p>
               </div>
-
-              {audit.score !== null && (
-                <div className="space-y-1" aria-hidden="true">
-                  <div className="relative h-2 overflow-hidden rounded-full">
-                    <div className="absolute inset-y-0 left-0 w-[60%] bg-red-500/70" />
-                    <div className="absolute inset-y-0 left-[60%] w-[20%] bg-amber-400/80" />
-                    <div className="absolute inset-y-0 left-[80%] w-[20%] bg-emerald-500/70" />
-                    <div className="bg-foreground absolute top-[-2px] h-3 w-1 rounded-full" style={{ left: `calc(${score}% - 2px)` }} />
-                  </div>
-                  <div className="text-muted-foreground relative flex text-[11px]">
-                    <span className="w-[60%]">{t("site.scale.low")}</span>
-                    <span className="w-[20%]">{t("site.scale.mid")}</span>
-                    <span className="w-[20%]">{t("site.scale.high")}</span>
-                  </div>
+            )}
+            <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+              <Panel icon={Gauge} title={t("site.p.score")} aside={<span className="text-muted-foreground text-xs">{t("site.p.asOf", { d: fmtDate(audit.scanned_at.slice(0, 10)) })}</span>}>
+                <BigStat value={audit.score === null ? "–" : String(audit.score)} unit="/100" pill={<Pill tone={audit.label === "strong" ? "good" : audit.label === "needs_work" ? "mid" : "bad"}>{t(`site.chip.${audit.label}`)}</Pill>} />
+                <div className="space-y-0.5">
+                  {first && first.score !== null && audit.score !== null && rechecked ? (
+                    <Delta now={audit.score} before={first.score} text={(d, b) => t("site.delta.first", { d, b })} same={t("site.delta.firstSame", { b: first.score })} />
+                  ) : (
+                    <p className="text-muted-foreground text-xs">{t("site.delta.none")}</p>
+                  )}
+                  {previous && previous.score !== null && audit.score !== null && view.history.length > 2 && (
+                    <Delta now={audit.score} before={previous.score} small text={(d, b) => t("site.delta.prev", { d, b })} same={t("site.delta.prevSame", { b: previous.score })} />
+                  )}
                 </div>
-              )}
-              {audit.label !== "strong" && ranked.length > 0 && <p className="text-sm">{t("site.verdict.top", { names: topNames })}</p>}
-            </CardContent>
-          </Card>
+                {audit.score !== null && <ZoneBar share={score} cuts={[60, 80]} labels={[t("site.scale.low"), t("site.scale.mid"), t("site.scale.high")]} />}
+                <div className="grid grid-cols-2 divide-x divide-y rounded-xl border sm:grid-cols-4 sm:divide-y-0">
+                  {[
+                    [t("site.m.pass"), String(sum.passing), "text-emerald-700"],
+                    [t("site.m.partial"), String(sum.partial), "text-amber-700"],
+                    [t("site.m.failed"), String(sum.failed), "text-red-700"],
+                    [t("site.m.todo"), String(openLeft), ""],
+                  ].map(([label, value, tone]) => (
+                    <div key={label} className="px-3 py-2.5">
+                      <div className="text-muted-foreground text-xs">{label}</div>
+                      <div className={cn("text-xl font-semibold tabular-nums", tone)}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+                {rechecked && view.done.length > 0 && <p className="text-success text-sm">{t("site.doneSince", { n: view.done.length })}</p>}
+              </Panel>
+
+              <Panel icon={ListChecks} title={t("site.p.cats")}>
+                <div className="space-y-3">
+                  {tiers.map(([key, label, tier]) => (
+                    <div key={key} className="space-y-1">
+                      <div className="flex items-baseline justify-between text-xs">
+                        <span className="font-medium">{label}</span>
+                        <span className="text-muted-foreground tabular-nums">{tier.passing}/{tier.total}</span>
+                      </div>
+                      <div className="bg-muted flex h-3 overflow-hidden rounded-full">
+                        <i className="bg-emerald-500" style={{ width: `${tier.total ? (100 * tier.passing) / tier.total : 0}%` }} />
+                        <i className="bg-amber-400" style={{ width: `${tier.total ? (100 * tier.partial) / tier.total : 0}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {audit.label !== "strong" && ranked.length > 0 && <p className="text-sm">{t("site.verdict.top", { names: topNames })}</p>}
+                {ranked.length > 0 && <p className="text-muted-foreground text-xs">{t("site.verdict.easy", { e: easyLeft, n: ranked.length })}</p>}
+              </Panel>
+            </div>
+          </div>
 
           {flash && (
             <p className={cn("rounded-lg border p-3 text-sm", flash === "ok" ? "border-success text-success" : "border-destructive text-destructive")}>{t(`shopify.flash.${flash}`)}</p>
@@ -872,7 +888,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
               <h2 className="text-lg font-semibold">{t("tasks.title")}</h2>
               <p className="text-muted-foreground text-sm">{t("tasks.sub")}</p>
             </div>
-            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => recheck()} />
+            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => recheck()} onConnect={() => void connectNow()} connecting={connecting} />
           </section>
 
           <DailyReport view={view} next={ranked[0] ? pick<string>(ranked[0].fix, "title") : ""} />
