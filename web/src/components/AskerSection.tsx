@@ -1,11 +1,9 @@
 import { useState } from "react"
-import { Check, Loader2, MessageCircleQuestion, RefreshCw, X } from "lucide-react"
+import { Loader2, MessageCircleQuestion, RefreshCw } from "lucide-react"
 
-import { mostImportant } from "@/components/FixList"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { AskResults } from "@/components/AskResults"
 import { Card, CardContent } from "@/components/ui/card"
-import { fmtDate } from "@/lib/format"
 import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
 import { saveProfile } from "@/lib/site"
@@ -81,10 +79,10 @@ export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
   ask: AskState
   onAsk: () => void
   onView: (v: SiteView) => void
-  goAudit: () => void
+  goAudit?: () => void
 }) {
-  const { t, pick } = useI18n()
-  const { profile, latest, history } = view.asker
+  const { t } = useI18n()
+  const { profile, latest } = view.asker
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState("")
@@ -114,9 +112,6 @@ export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
         : t("ask.error.failed")
       : ""
 
-  const open = mostImportant(view.latest.fixes ?? [], view.latest.checks, (f) => view.done.includes(f.check_id)).filter((r) => r.meta.priority === "high")
-  const first = history[0]
-  const lastRun = history.at(-1)
 
   return (
     <section className="space-y-3">
@@ -126,8 +121,8 @@ export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
         </h2>
         <p className="text-muted-foreground text-sm">{t("ask.sub")}</p>
       </div>
-      <Card>
-        <CardContent className="space-y-4 text-sm">
+      <Card className={latest && !needForm ? "border-0 bg-transparent py-0 shadow-none" : ""}>
+        <CardContent className={latest && !needForm ? "space-y-4 px-0 text-sm" : "space-y-4 text-sm"}>
           {needForm ? (
             <>
               {ask.kind === "need" && <p className="font-medium">{t("ask.needTitle")}</p>}
@@ -155,74 +150,24 @@ export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
 
               {latest && (
                 <div className="space-y-4">
-                  <div>
-                    <div className="text-2xl font-semibold">{t("ask.named", { named: latest.named, answered: latest.answered })}</div>
-                    <p className="text-muted-foreground text-xs">{t("ask.lastRun", { d: fmtDate(latest.ran_at.slice(0, 10)) })}</p>
-                  </div>
-                  {latest.named === 0 && <p>{t("ask.none")}</p>}
-
-                  <div className="space-y-1">
-                    <div className="font-medium">{t("ask.rivals")}</div>
-                    {latest.rivals.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {latest.rivals.map((r) => (
-                          <Badge key={r.name} variant="outline">
-                            {r.name} · {r.count}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : (
-                      !latest.readOthers && <p className="text-muted-foreground">{t("ask.noRivals")}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2 rounded-lg border p-3">
-                    <div className="font-medium">{t("ask.link.title")}</div>
-                    <ul className="space-y-1">
-                      {history.map((h, i) => (
-                        <li key={h.ran_at} className={i === history.length - 1 ? "font-medium" : "text-muted-foreground"}>
-                          {t("ask.link.row", { d: fmtDate(h.ran_at.slice(0, 10)), s: h.audit_score ?? "–", n: h.named, a: h.answered })}
-                        </li>
-                      ))}
-                    </ul>
-                    {history.length > 1 && first && lastRun && first.audit_score !== null && lastRun.audit_score !== null && (
-                      <p>{t("ask.link.sum", { s1: first.audit_score, n1: first.named, s2: lastRun.audit_score, n2: lastRun.named })}</p>
-                    )}
-                    <p className="text-muted-foreground text-xs">{t("ask.link.caveat")}</p>
-                  </div>
-
-                  <div className="space-y-1 rounded-lg border p-3">
-                    <div className="font-medium">{t("ask.hint.title")}</div>
-                    {open.length > 0 ? (
-                      <p>
-                        {t("ask.hint.todo", { n: open.length, names: open.slice(0, 3).map((r) => pick<string>(r.fix, "title")).join(", ") })}{" "}
-                        <button type="button" className="text-chart-1 underline" onClick={goAudit}>
-                          {t("ask.hint.open")}
-                        </button>
-                      </p>
-                    ) : (
-                      <p>{t("ask.hint.clear")}</p>
-                    )}
-                    <p className="text-muted-foreground text-xs">{t("ask.vary")}</p>
-                  </div>
-
+                  <AskResults view={view} latest={latest} goAudit={goAudit} />
                   <details className="rounded-lg border">
                     <summary className="cursor-pointer px-3 py-2 font-medium">{t("ask.answers")}</summary>
                     <ul className="divide-y border-t">
                       {latest.items.map((i) => (
-                        <li key={i.question} className="space-y-1 p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-medium">{i.question}</span>
-                            {i.failed ? (
-                              <Badge variant="outline">{t("ask.failed")}</Badge>
-                            ) : i.named ? (
-                              <Badge variant="success"><Check className="size-3" /> {t("ask.yes")}</Badge>
-                            ) : (
-                              <Badge variant="outline"><X className="size-3" /> {t("ask.no")}</Badge>
-                            )}
-                          </div>
-                          {!i.failed && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{i.answer}</p>}
-                          {i.others.length > 0 && <p className="text-xs">{t("ask.othersIn", { names: i.others.map((o) => o.name).join(", ") })}</p>}
+                        <li key={i.question}>
+                          <details className="group">
+                            <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm">
+                              <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${i.failed ? "bg-muted text-muted-foreground" : i.named ? "bg-emerald-600 text-white" : "bg-red-100 text-red-800"}`} aria-label={i.failed ? t("ask.failed") : i.named ? t("ask.yes") : t("ask.no")}>
+                                {i.failed ? "–" : i.named ? "✓" : "✕"}
+                              </span>
+                              <span className="min-w-0 flex-1">{i.question}</span>
+                            </summary>
+                            <div className="space-y-1 border-t px-3 py-2">
+                              {!i.failed && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{i.answer}</p>}
+                              {i.others.length > 0 && <p className="text-xs">{t("ask.othersIn", { names: i.others.map((o) => o.name).join(", ") })}</p>}
+                            </div>
+                          </details>
                         </li>
                       ))}
                     </ul>

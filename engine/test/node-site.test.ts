@@ -11,7 +11,7 @@ describe("what the service reads from its environment", () => {
   it("allows one run a day by default, so a key shared with the daily shift is not used up", () => {
     const d = depsFromEnv({ ...base, GEMINI_API_KEY: "g" })
     expect(d.asker).not.toBeNull()
-    expect(d.askerLimits).toEqual({ perSiteHours: 12, dailyRuns: 1 })
+    expect(d.askerLimits).toEqual({ perSiteHours: 24, dailyRuns: 1 })
   })
   it.each([["5", 5], ["", 1], ["abc", 1], ["-2", 1], ["1.5", 1], [" 3 ", 3]])("reads ASKER_DAILY_RUNS=%j as %i", (raw, runs) => {
     expect(depsFromEnv({ ...base, GEMINI_API_KEY: "g", ASKER_DAILY_RUNS: raw }).askerLimits?.dailyRuns).toBe(runs)
