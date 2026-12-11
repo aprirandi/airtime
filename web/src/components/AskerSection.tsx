@@ -1,8 +1,6 @@
 import { useState } from "react"
-import { Check, Loader2, MessageCircleQuestion, RefreshCw, X } from "lucide-react"
+import { Loader2, MessageCircleQuestion, RefreshCw } from "lucide-react"
 
-import { mostImportant } from "@/components/FixList"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
@@ -75,15 +73,15 @@ function ProfileForm({ initial, busy, error, onSave }: {
 }
 
 /** The Ask AI tab: whether AI assistants name the business, and how that sits next to the audit. */
-export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
+export function AskerSection({ token, view, ask, onAsk, onView }: {
   token: string
   view: SiteView
   ask: AskState
   onAsk: () => void
   onView: (v: SiteView) => void
-  goAudit: () => void
+  goAudit?: () => void
 }) {
-  const { t, pick } = useI18n()
+  const { t } = useI18n()
   const { profile, latest, history } = view.asker
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -114,7 +112,6 @@ export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
         : t("ask.error.failed")
       : ""
 
-  const open = mostImportant(view.latest.fixes ?? [], view.latest.checks, (f) => view.done.includes(f.check_id)).filter((r) => r.meta.priority === "high")
   const first = history[0]
   const lastRun = history.at(-1)
 
@@ -161,21 +158,21 @@ export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
                   </div>
                   {latest.named === 0 && <p>{t("ask.none")}</p>}
 
-                  <div className="space-y-1">
+                  <div className="space-y-2" data-testid="ask-bars">
                     <div className="font-medium">{t("ask.rivals")}</div>
-                    {latest.rivals.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {latest.rivals.map((r) => (
-                          <Badge key={r.name} variant="outline">
-                            {r.name} · {r.count}
-                          </Badge>
-                        ))}
+                    {[{ name: t("ask.you"), count: latest.named, us: true }, ...latest.rivals.slice(0, 4).map((r) => ({ ...r, us: false }))].map((r) => (
+                      <div key={r.name} className="grid grid-cols-[8rem_minmax(0,1fr)_auto] items-center gap-2 text-xs">
+                        <span className={r.us ? "font-semibold" : "truncate"}>{r.name}</span>
+                        <span className="bg-muted block h-3 rounded">
+                          <i className={`block h-3 rounded ${r.us ? "bg-primary" : "bg-destructive/70"}`} style={{ width: `${latest.answered ? Math.max(2, Math.round((100 * r.count) / latest.answered)) : 0}%` }} />
+                        </span>
+                        <b className="tabular-nums">{r.count}/{latest.answered}</b>
                       </div>
-                    ) : (
-                      !latest.readOthers && <p className="text-muted-foreground">{t("ask.noRivals")}</p>
-                    )}
+                    ))}
+                    {latest.rivals.length === 0 && !latest.readOthers && <p className="text-muted-foreground text-xs">{t("ask.noRivals")}</p>}
                   </div>
 
+                  {history.length > 1 && (
                   <div className="space-y-2 rounded-lg border p-3">
                     <div className="font-medium">{t("ask.link.title")}</div>
                     <ul className="space-y-1">
@@ -190,39 +187,27 @@ export function AskerSection({ token, view, ask, onAsk, onView, goAudit }: {
                     )}
                     <p className="text-muted-foreground text-xs">{t("ask.link.caveat")}</p>
                   </div>
+                  )}
 
-                  <div className="space-y-1 rounded-lg border p-3">
-                    <div className="font-medium">{t("ask.hint.title")}</div>
-                    {open.length > 0 ? (
-                      <p>
-                        {t("ask.hint.todo", { n: open.length, names: open.slice(0, 3).map((r) => pick<string>(r.fix, "title")).join(", ") })}{" "}
-                        <button type="button" className="text-chart-1 underline" onClick={goAudit}>
-                          {t("ask.hint.open")}
-                        </button>
-                      </p>
-                    ) : (
-                      <p>{t("ask.hint.clear")}</p>
-                    )}
-                    <p className="text-muted-foreground text-xs">{t("ask.vary")}</p>
-                  </div>
+                  <p className="text-muted-foreground text-xs">{t("ask.vary")}</p>
 
                   <details className="rounded-lg border">
                     <summary className="cursor-pointer px-3 py-2 font-medium">{t("ask.answers")}</summary>
                     <ul className="divide-y border-t">
                       {latest.items.map((i) => (
-                        <li key={i.question} className="space-y-1 p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-medium">{i.question}</span>
-                            {i.failed ? (
-                              <Badge variant="outline">{t("ask.failed")}</Badge>
-                            ) : i.named ? (
-                              <Badge variant="success"><Check className="size-3" /> {t("ask.yes")}</Badge>
-                            ) : (
-                              <Badge variant="outline"><X className="size-3" /> {t("ask.no")}</Badge>
-                            )}
-                          </div>
-                          {!i.failed && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{i.answer}</p>}
-                          {i.others.length > 0 && <p className="text-xs">{t("ask.othersIn", { names: i.others.map((o) => o.name).join(", ") })}</p>}
+                        <li key={i.question}>
+                          <details className="group">
+                            <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm">
+                              <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${i.failed ? "bg-muted text-muted-foreground" : i.named ? "bg-emerald-600 text-white" : "bg-red-100 text-red-800"}`} aria-label={i.failed ? t("ask.failed") : i.named ? t("ask.yes") : t("ask.no")}>
+                                {i.failed ? "–" : i.named ? "✓" : "✕"}
+                              </span>
+                              <span className="min-w-0 flex-1">{i.question}</span>
+                            </summary>
+                            <div className="space-y-1 border-t px-3 py-2">
+                              {!i.failed && <p className="text-muted-foreground text-xs whitespace-pre-wrap">{i.answer}</p>}
+                              {i.others.length > 0 && <p className="text-xs">{t("ask.othersIn", { names: i.others.map((o) => o.name).join(", ") })}</p>}
+                            </div>
+                          </details>
                         </li>
                       ))}
                     </ul>

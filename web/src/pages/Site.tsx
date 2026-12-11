@@ -13,6 +13,7 @@ import { getSite, passwordClear, passwordSet, rescanSite, runAsk, shopifyApply, 
 import type { BusinessCardPackage, Fix, Guide, SiteView } from "@/lib/types"
 import { mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
+import { ActivityLog, DailyReport, WorkStrip } from "@/components/Activity"
 import { SIGNAL_ID, THEME_TASK, useFixerBlocks } from "@/pages/FixerJobs"
 import { FLASH_KEY, PENDING_KEY } from "@/pages/ShopifyReturn"
 
@@ -873,6 +874,11 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
             </div>
             <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => void recheck()} />
           </section>
+
+          <DailyReport view={view} next={ranked[0] ? pick<string>(ranked[0].fix, "title") : ""} />
+          <WorkStrip view={view} openTasks={ranked.length} />
+
+          <ActivityLog view={view} />
 
           <details className="rounded-lg border">
             <summary className="cursor-pointer px-4 py-3 font-medium">
