@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from "react"
 import { ArrowDown, ArrowUp, Check, Copy, Gauge, ListChecks, Loader2, Minus, RefreshCw, Store } from "lucide-react"
 
-import { CopyButton } from "@/components/Audit"
 import { AskerSection, type AskState } from "@/components/AskerSection"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
-import { useI18n, type T } from "@/lib/i18n"
+import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
 import { getSite, passwordClear, passwordSet, rescanSite, runAsk, shopifyApply, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyThemes, type ThemesAnswer } from "@/lib/site"
-import type { BusinessCardPackage, Fix, Guide, SiteView } from "@/lib/types"
+import type { Fix, SiteView } from "@/lib/types"
 import { mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
 import { BigStat, Panel, Pill, ZoneBar } from "@/components/Dash"
@@ -23,31 +22,6 @@ type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "
 const PLATFORM_NAME: Record<string, string> = { wordpress: "WordPress", shopify: "Shopify", woocommerce: "WooCommerce", wix: "Wix", squarespace: "Squarespace" }
 /** failures the page shows in place instead of replacing itself with an error */
 const SOFT = ["password_wrong", "password_changed", "bad_password", "not_supported", "password_off", "too_many"]
-
-function Steps({ guide, lang, t }: { guide: Guide; lang: "en" | "id"; t: T }) {
-  const say = (b: { en: string; id: string }) => (lang === "id" ? b.id : b.en)
-  return (
-    <div className="space-y-3">
-      <ol className="space-y-2">
-        {guide.steps.map((s, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="bg-secondary text-muted-foreground grid size-6 shrink-0 place-items-center rounded-full text-xs font-medium">{i + 1}</span>
-            <span>{say(s)}</span>
-          </li>
-        ))}
-      </ol>
-      {guide.code && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted-foreground text-xs font-medium">{say(guide.code.label)}</span>
-            <CopyButton text={guide.code.text} label={t("site.copyCode")} t={t} />
-          </div>
-          <pre className="bg-muted max-h-64 overflow-auto rounded-lg p-3 text-xs whitespace-pre-wrap break-all">{guide.code.text}</pre>
-        </div>
-      )}
-    </div>
-  )
-}
 
 /** Up, down or the same, with the number and what it is measured from. */
 function Delta({ now, before, text, same, small }: { now: number; before: number; text: (d: string, b: number) => string; same: string; small?: boolean }) {
@@ -62,140 +36,15 @@ function Delta({ now, before, text, same, small }: { now: number; before: number
   )
 }
 
-function PackageCard({ pkg, lang, t }: { pkg: BusinessCardPackage; lang: "en" | "id"; t: T }) {
-  const say = (b: { en: string; id: string }) => (lang === "id" ? b.id : b.en)
-  const [answers, setAnswers] = useState<Record<string, string>>({})
-  const choices = pkg.choices ?? []
-  // a file with questions in it is complete only when the owner has answered every one; nothing is chosen for them
-  const answered = choices.every((c) => answers[c.key])
-  const base = pkg.files[0]
-  const file = base && choices.length && pkg.placeholder ? (answered ? { ...base, content: base.content.split(pkg.placeholder).join(choices.map((c) => `${c.key}=${answers[c.key]}`).join(", ")) } : undefined) : base
-  const missing = pkg.missing.map((m) => ({ description: lang === "id" ? "deskripsi" : "description", contactPoint: lang === "id" ? "kontak" : "contact", address: lang === "id" ? "alamat" : "address" })[m] ?? m)
-  const download = () => {
-    if (!file) return
-    const zip = pkg.download
-    const blob = zip ? new Blob([Uint8Array.from(atob(zip.base64), (c) => c.charCodeAt(0))], { type: zip.type }) : new Blob([file.content], { type: "text/plain" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = zip ? zip.name : file.name
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-  return (
-    <div className="space-y-3 rounded-lg border p-3">
-      <div className="text-sm font-medium">{t("site.pkg.title")}</div>
-      <p className="text-muted-foreground text-xs">{t("site.pkg.intro")}</p>
-      {pkg.facts.length > 0 && (
-        <div className="space-y-1 text-xs">
-          <div className="font-medium">{t("site.pkg.facts")}</div>
-          <ul className="list-disc pl-5">
-            {pkg.facts.map((f, i) => (
-              <li key={i}>{lang === "id" ? f.label_id : f.label}: {f.value}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {missing.length > 0 && <p className="text-warning text-xs">{t("site.pkg.missing", { m: missing.join(", ") })}</p>}
-      {choices.length > 0 && (
-        <div className="bg-muted/50 space-y-3 rounded-lg p-3">
-          {choices.map((c) => (
-            <label key={c.key} className="block space-y-1 text-sm">
-              <span className="font-medium">{say(c.label)}</span>
-              <select
-                value={answers[c.key] ?? ""}
-                onChange={(e) => setAnswers((a) => ({ ...a, [c.key]: e.target.value }))}
-                className="border-input bg-background mt-1 block h-9 w-full max-w-xs rounded-md border px-2 text-sm"
-              >
-                <option value="">{t("site.pkg.choose")}</option>
-                {c.options.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {say(o.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <p className="text-muted-foreground text-xs">{t("site.pkg.chooseHint")}</p>
-        </div>
-      )}
-      <ol className="space-y-2 text-sm">
-        {pkg.steps.map((s, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="bg-secondary text-muted-foreground grid size-6 shrink-0 place-items-center rounded-full text-xs font-medium">{i + 1}</span>
-            <span>{say(s)}</span>
-          </li>
-        ))}
-      </ol>
-      {!file && choices.length > 0 && <p className="text-warning text-xs">{t("site.pkg.answerFirst")}</p>}
-      {file && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted-foreground text-xs font-medium">{t("site.pkg.code")} ({file.name})</span>
-            <span className="flex gap-2">
-              <CopyButton text={file.content} label={t("site.copyCode")} t={t} />
-              <Button type="button" size="sm" variant="outline" onClick={download}>{pkg.download ? t("site.pkg.downloadZip") : t("site.pkg.download")}</Button>
-            </span>
-          </div>
-          <pre className="bg-muted max-h-64 overflow-auto rounded-lg p-3 text-xs whitespace-pre-wrap break-all">{file.content}</pre>
-        </div>
-      )}
-      <details>
-        <summary className="text-muted-foreground cursor-pointer text-xs">{t("site.pkg.undo")}</summary>
-        <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
-          {pkg.undo.map((u, i) => (
-            <li key={i}>{say(u)}</li>
-          ))}
-        </ul>
-      </details>
-    </div>
-  )
-}
-
-/** A task the person does by hand: why, and how, open from the start. Shows the ready-made file when there is one. */
+/** The task opened: only why AI cannot use it today, and that the Fixer takes care of it. The owner has nothing to do. */
 function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
   const { t, lang } = useI18n()
   const guide = view.guides[fix.check_id]
-  const pack = view.packages?.[fix.check_id]
-  const check = view.latest.checks.find((c) => c.id === fix.check_id)
-  const prompt = check?.[lang === "id" ? "prompt_id" : "prompt"]
-  const partial = check?.result === "partial" ? check : undefined
+  const why = guide && !guide.owner ? (lang === "id" ? guide.steps[0]?.id : guide.steps[0]?.en)?.replace(/^(Yang ini (perlu developer|teknis dan tidak wajib)|This one (needs a developer|is technical and optional))\.\s*/, "") : ""
   return (
     <div className="space-y-3">
-      {guide && !guide.owner ? (
-        // not something the store owner does: only say, in plain words, why AI cannot read or use it today
-        <p className="text-sm leading-relaxed">{(lang === "id" ? guide.steps[0]?.id : guide.steps[0]?.en)?.replace(/^(Yang ini (perlu developer|teknis dan tidak wajib)|This one (needs a developer|is technical and optional))\.\s*/, "")}</p>
-      ) : null}
-      {partial && guide?.owner !== false && <p className="text-muted-foreground text-xs">{t("site.lastCheck", { e: partial.evidence })}</p>}
-      {pack?.ready && <PackageCard pkg={pack.package} lang={lang} t={t} />}
-      {guide && guide.owner !== false && (
-        <details open={!pack?.ready || undefined} className="group rounded-lg border">
-          <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t("site.how")}</summary>
-          <div className="space-y-4 border-t p-3">
-            <Steps guide={guide} lang={lang} t={t} />
-            {guide.owner && <p className="text-muted-foreground text-xs">{t("site.menuNote")}</p>}
-            {prompt && (
-              <div className="space-y-2">
-                <div className="text-muted-foreground text-xs font-medium">{t("site.promptTitle")}</div>
-                <CopyButton text={prompt} label={t("audit.copy")} t={t} />
-              </div>
-            )}
-            {(guide.developer || guide.verify) && (
-              <details>
-                <summary className="text-muted-foreground cursor-pointer text-xs">{t("site.devTitle")}</summary>
-                {guide.developer && <p className="mt-1 text-xs">{lang === "id" ? guide.developer.id : guide.developer.en}</p>}
-                {guide.verify && <p className="mt-2 text-xs font-medium">{t("site.verify")}</p>}
-                {guide.verify && <p className="mt-1 text-xs">{lang === "id" ? guide.verify.id : guide.verify.en}</p>}
-                {guide.verify && (
-                  <pre className="bg-muted mt-1 overflow-auto rounded p-2 text-xs whitespace-pre-wrap break-all">
-                    {guide.verify.command.split("{site}").join(view.site.url)}
-                  </pre>
-                )}
-              </details>
-            )}
-          </div>
-        </details>
-      )}
+      {why && <p className="text-sm leading-relaxed">{why}</p>}
+      <p className="bg-primary/5 border-primary/30 rounded-lg border p-3 text-sm font-medium">{t("tasks.fixerHandles")}</p>
     </div>
   )
 }
