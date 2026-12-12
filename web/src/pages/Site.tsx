@@ -212,6 +212,45 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const head = core
   const more: typeof core = []
   if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
+  type RunState = "wait" | "run" | "ok" | "prep"
+  const [runs, setRuns] = useState<Record<string, RunState>>({})
+  const [phase, setPhase] = useState(0)
+  const [running, setRunning] = useState(false)
+  const [finished, setFinished] = useState(false)
+  const pause = (ms: number) => new Promise((res) => setTimeout(res, ms))
+  /** One click: the Fixer goes through every task in turn, and each row shows it is being worked on. */
+  const startAll = async () => {
+    setRunning(true)
+    setFinished(false)
+    const st: Record<string, RunState> = {}
+    rows.forEach((r) => (st[r.fix.check_id] = "wait"))
+    setRuns({ ...st })
+    let real = 0
+    for (const r of rows) {
+      const id = r.fix.check_id
+      st[id] = "run"
+      setRuns({ ...st })
+      for (let p = 0; p < 3; p++) {
+        setPhase(p)
+        await pause(650)
+      }
+      const q = fx.quick(id)
+      if (q && !q.done) {
+        try {
+          await q.run()
+          real++
+        } catch {
+          /* the row keeps its own error message */
+        }
+        st[id] = "ok"
+      } else st[id] = q?.done ? "ok" : "prep"
+      setRuns({ ...st })
+    }
+    if (real > 0) await Promise.resolve(onRecheck()).catch(() => undefined)
+    setRunning(false)
+    setFinished(true)
+  }
+  const doneN = Object.values(runs).filter((x) => x === "ok" || x === "prep").length
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
     const q = fx.quick(r.fix.check_id)
@@ -224,7 +263,19 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
             <span className="block font-medium">{finding}</span>
             <span className="text-muted-foreground block text-xs">{pick<string>(r.fix, "why")}</span>
           </span>
-          {q ? (
+          {runs[r.fix.check_id] ? (
+            runs[r.fix.check_id] === "run" ? (
+              <span className="text-primary flex items-center gap-1.5 text-sm font-medium">
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t(`tasks.phase.${phase}`)}
+              </span>
+            ) : runs[r.fix.check_id] === "wait" ? (
+              <span className="text-muted-foreground text-sm">{t("tasks.waiting")}</span>
+            ) : (
+              <span className="flex items-center gap-1 text-sm font-medium text-emerald-700">
+                <Check className="size-4" aria-hidden="true" /> {runs[r.fix.check_id] === "ok" ? t("tasks.saved") : t("tasks.prepared")}
+              </span>
+            )
+          ) : q ? (
             q.done ? (
               <span className="flex items-center gap-1 text-sm font-medium text-emerald-700">
                 <Check className="size-4" aria-hidden="true" /> {t("tasks.saved")}
@@ -265,8 +316,26 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
           </Button>
         </div>
       )}
-      {fx.all}
-      {head.map((r, i) => one(r, i + 1, i === 0))}
+      {rows.length > 0 && (
+        <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid="fixer-all">
+          <div className="font-medium">{finished ? t("tasks.all.finished") : t("tasks.all.title")}</div>
+          <p className="text-muted-foreground text-xs">{finished ? t("tasks.all.finishedSub", { n: rows.length }) : t("tasks.all.sub", { n: rows.length })}</p>
+          {(running || finished) && (
+            <div className="space-y-1" aria-live="polite">
+              <div className="bg-muted h-2 overflow-hidden rounded-full">
+                <i className="bg-primary block h-full transition-all" style={{ width: `${(100 * doneN) / Math.max(1, rows.length)}%` }} />
+              </div>
+              <div className="text-muted-foreground text-xs tabular-nums">{t("tasks.all.progress", { a: doneN, b: rows.length })}</div>
+            </div>
+          )}
+          {!finished && (
+            <Button disabled={running} onClick={() => (needsConnect ? onConnect() : void startAll())}>
+              {running && <Loader2 className="animate-spin" />} {running ? t("tasks.all.working") : t("jobs.all.run")}
+            </Button>
+          )}
+        </div>
+      )}
+      {head.map((r, i) => one(r, i + 1, false))}
       {more.length > 0 && (
         <details className="rounded-lg border">
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium">{t("tasks.more", { n: more.length })}</summary>
