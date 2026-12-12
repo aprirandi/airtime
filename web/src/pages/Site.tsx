@@ -71,7 +71,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const [finished, setFinished] = useState(false)
   const fxRef = useRef(fx)
   fxRef.current = fx
-  const goOn = useRef<(() => void) | null>(null)
+  const goOn = useRef<Record<string, () => void>>({})
   const pause = (ms: number) => new Promise((res) => setTimeout(res, ms))
   /** One click: for each task the Fixer looks, works, audits, and finishes. Real where it can be, shown where it cannot yet. */
   const startAll = async () => {
@@ -86,15 +86,24 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
     }
     setRuns({ ...st })
     let real = 0
-    for (const r of rows) {
+    // the Fixer works on all tasks at the same time; only the saves into the store take turns, so they never collide
+    let chain: Promise<unknown> = Promise.resolve()
+    const alone = <T,>(fn: () => Promise<T>): Promise<T> => {
+      const p = chain.then(fn)
+      chain = p.catch(() => undefined)
+      return p
+    }
+    const waitForUser = (id: string) => new Promise<void>((res) => (goOn.current[id] = res))
+    const work = async (r: (typeof rows)[number], i: number) => {
       const id = r.fix.check_id
+      await pause(i * 300)
       put(id, "see")
-      await pause(900)
+      await pause(900 + (i % 3) * 300)
       // the business card: the Fixer stops until it has the details it needs, then carries on
       if (fxRef.current.quick(id)?.needsInput) {
         put(id, "ask")
-        await new Promise<void>((res) => (goOn.current = res))
-        goOn.current = null
+        await waitForUser(id)
+        delete goOn.current[id]
         put(id, "see")
         await pause(400)
       }
@@ -104,12 +113,15 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
       if (q && !q.done) {
         // it saves for real; when the store refuses (say the address is incomplete) the Fixer stops and asks, then tries again
         for (;;) {
-          try {
-            await q.run()
-          } catch {
-            /* shown on the row */
-          }
-          await pause(200)
+          const run = q
+          await alone(async () => {
+            try {
+              await run.run()
+            } catch {
+              /* shown on the row */
+            }
+            await pause(200)
+          })
           const after = fxRef.current.quick(id)
           if (after?.done) {
             saved = true
@@ -118,20 +130,21 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
           }
           if (!after?.error) break
           put(id, "ask")
-          await new Promise<void>((res) => (goOn.current = res))
-          goOn.current = null
+          await waitForUser(id)
+          delete goOn.current[id]
           put(id, "do")
           await pause(400)
           q = fxRef.current.quick(id)
           if (!q) break
         }
-      } else if (!q) await pause(1200)
+      } else if (!q) await pause(1200 + (i % 4) * 400)
       if (saved) {
         put(id, "audit")
         await pause(900)
         put(id, "ok")
       } else put(id, "prep")
     }
+    await Promise.all(rows.map((r, i) => work(r, i)))
     if (real > 0) await Promise.resolve(onRecheck()).catch(() => undefined)
     setRunning(false)
     setFinished(true)
@@ -215,7 +228,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
           {runs[r.fix.check_id] === "ask" && (
             <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
               <p className="text-sm font-medium">{t("tasks.askHelp")}</p>
-              <Button size="sm" disabled={Boolean(q?.needsInput)} onClick={() => goOn.current?.()}>
+              <Button size="sm" disabled={Boolean(q?.needsInput)} onClick={() => goOn.current[r.fix.check_id]?.()}>
                 {t("tasks.continue")}
               </Button>
             </div>
