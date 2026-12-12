@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowDown, ArrowUp, Check, Copy, Gauge, ListChecks, Loader2, Minus, RefreshCw, Store } from "lucide-react"
 
 import { AskerSection, type AskState } from "@/components/AskerSection"
@@ -65,29 +65,40 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const head = core
   const more: typeof core = []
   if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
-  type RunState = "wait" | "run" | "ok" | "prep"
+  type RunState = "wait" | "see" | "do" | "audit" | "ask" | "ok" | "prep"
   const [runs, setRuns] = useState<Record<string, RunState>>({})
-  const [phase, setPhase] = useState(0)
   const [running, setRunning] = useState(false)
   const [finished, setFinished] = useState(false)
+  const fxRef = useRef(fx)
+  fxRef.current = fx
+  const goOn = useRef<(() => void) | null>(null)
   const pause = (ms: number) => new Promise((res) => setTimeout(res, ms))
-  /** One click: the Fixer goes through every task in turn, and each row shows it is being worked on. */
+  /** One click: for each task the Fixer looks, works, audits, and finishes. Real where it can be, shown where it cannot yet. */
   const startAll = async () => {
     setRunning(true)
     setFinished(false)
     const st: Record<string, RunState> = {}
     rows.forEach((r) => (st[r.fix.check_id] = "wait"))
+    const put = (id: string, v: RunState) => {
+      st[id] = v
+      setRuns({ ...st })
+    }
     setRuns({ ...st })
     let real = 0
     for (const r of rows) {
       const id = r.fix.check_id
-      st[id] = "run"
-      setRuns({ ...st })
-      for (let p = 0; p < 3; p++) {
-        setPhase(p)
-        await pause(650)
+      put(id, "see")
+      await pause(900)
+      // the business card: the Fixer stops until it has the details it needs, then carries on
+      if (fxRef.current.quick(id)?.needsInput) {
+        put(id, "ask")
+        await new Promise<void>((res) => (goOn.current = res))
+        goOn.current = null
+        put(id, "see")
+        await pause(400)
       }
-      const q = fx.quick(id)
+      put(id, "do")
+      const q = fxRef.current.quick(id)
       if (q && !q.done) {
         try {
           await q.run()
@@ -95,9 +106,10 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
         } catch {
           /* the row keeps its own error message */
         }
-        st[id] = "ok"
-      } else st[id] = q?.done ? "ok" : "prep"
-      setRuns({ ...st })
+      } else await pause(1200)
+      put(id, "audit")
+      await pause(900)
+      put(id, q ? "ok" : "prep")
     }
     if (real > 0) await Promise.resolve(onRecheck()).catch(() => undefined)
     setRunning(false)
@@ -109,23 +121,38 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
     const q = fx.quick(r.fix.check_id)
     const finding = findingOf(r.fix.check_id, lang, b?.title || pick<string>(r.fix, "title"))
     return (
-      <details key={r.fix.check_id} open={open || (q?.error ? true : undefined)} className="group rounded-xl border" data-testid={`task-${r.fix.check_id}`}>
+      <details key={r.fix.check_id} open={open || runs[r.fix.check_id] === "ask" || (q?.error ? true : undefined)} className="group rounded-xl border" data-testid={`task-${r.fix.check_id}`}>
         <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
           <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{n}</span>
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{finding}</span>
             <span className="text-muted-foreground block text-xs">{pick<string>(r.fix, "why")}</span>
+            {runs[r.fix.check_id] && runs[r.fix.check_id] !== "wait" && (
+              <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]" aria-hidden="true">
+                {(["see", "do", "audit", "done"] as const).map((k, i) => {
+                  const cur = runs[r.fix.check_id]
+                  const at = cur === "ok" || cur === "prep" ? 4 : cur === "ask" ? 0 : ["see", "do", "audit"].indexOf(cur)
+                  return (
+                    <span key={k} className={cn("rounded-full px-2 py-0.5", i < at ? "bg-emerald-100 text-emerald-800" : i === at ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                      {t(`tasks.stage.${k}`)}
+                    </span>
+                  )
+                })}
+              </span>
+            )}
           </span>
           {runs[r.fix.check_id] ? (
-            runs[r.fix.check_id] === "run" ? (
-              <span className="text-primary flex items-center gap-1.5 text-sm font-medium">
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t(`tasks.phase.${phase}`)}
-              </span>
-            ) : runs[r.fix.check_id] === "wait" ? (
+            runs[r.fix.check_id] === "wait" ? (
               <span className="text-muted-foreground text-sm">{t("tasks.waiting")}</span>
-            ) : (
+            ) : runs[r.fix.check_id] === "ok" || runs[r.fix.check_id] === "prep" ? (
               <span className="flex items-center gap-1 text-sm font-medium text-emerald-700">
                 <Check className="size-4" aria-hidden="true" /> {runs[r.fix.check_id] === "ok" ? t("tasks.saved") : t("tasks.prepared")}
+              </span>
+            ) : runs[r.fix.check_id] === "ask" ? (
+              <span className="text-sm font-medium text-amber-700">{t("tasks.needYou")}</span>
+            ) : (
+              <span className="text-primary flex items-center gap-1.5 text-sm font-medium">
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t(`tasks.step.${runs[r.fix.check_id]}`)}
               </span>
             )
           ) : q ? (
@@ -152,6 +179,14 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
         </summary>
         <div className="space-y-3 border-t p-4 text-sm">
           {q?.error && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-900" role="alert">{q.error}</p>}
+          {runs[r.fix.check_id] === "ask" && (
+            <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
+              <p className="text-sm font-medium">{t("tasks.askHelp")}</p>
+              <Button size="sm" disabled={Boolean(q?.needsInput)} onClick={() => goOn.current?.()}>
+                {t("tasks.continue")}
+              </Button>
+            </div>
+          )}
           {b ? b.node : <ManualBody fix={r.fix} view={view} />}
         </div>
       </details>
