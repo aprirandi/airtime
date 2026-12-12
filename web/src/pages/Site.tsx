@@ -64,11 +64,28 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const later: typeof rows = []
   const head = core
   const more: typeof core = []
-  if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   type RunState = "wait" | "see" | "do" | "audit" | "ask" | "ok" | "prep"
-  const [runs, setRuns] = useState<Record<string, RunState>>({})
+  // what the Fixer did for this website is kept, so coming back to the same link shows it again; a new link starts clean
+  const memKey = `airtime.fixer.${view.site.url.replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase()}`
+  const recall = (): Record<string, RunState> => {
+    try {
+      const o = JSON.parse(localStorage.getItem(memKey) ?? "{}") as Record<string, RunState>
+      return Object.fromEntries(Object.entries(o).filter(([id, v]) => (v === "ok" || v === "prep") && rows.some((r) => r.fix.check_id === id)))
+    } catch {
+      return {}
+    }
+  }
+  const [runs, setRuns] = useState<Record<string, RunState>>(recall)
   const [running, setRunning] = useState(false)
-  const [finished, setFinished] = useState(false)
+  const [finished, setFinished] = useState(() => rows.length > 0 && rows.every((r) => Boolean(recall()[r.fix.check_id])))
+  useEffect(() => {
+    if (running) return
+    try {
+      localStorage.setItem(memKey, JSON.stringify(Object.fromEntries(Object.entries(runs).filter(([, v]) => v === "ok" || v === "prep"))))
+    } catch {
+      /* the page works without it */
+    }
+  }, [runs, running, memKey])
   const fxRef = useRef(fx)
   fxRef.current = fx
   const goOn = useRef<Record<string, () => void>>({})
@@ -149,6 +166,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
     setRunning(false)
     setFinished(true)
   }
+  if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
     const q = fx.quick(r.fix.check_id)
