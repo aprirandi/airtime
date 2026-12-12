@@ -139,6 +139,15 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
     const q = fx.quick(r.fix.check_id)
+    // one check can hold two problems: say which part the Fixer can fix and which it is still working on
+    const ev = r.fix.check_id === "raw_html_content" ? view.latest.checks.find((c) => c.id === "raw_html_content")?.evidence ?? "" : ""
+    const parts =
+      r.fix.check_id === "raw_html_content" && ev
+        ? [
+            ...(/headings? in order/i.test(ev) ? [{ k: "headings", can: true }] : []),
+            ...(/text is at least/i.test(ev) ? [{ k: "text", can: false }] : []),
+          ]
+        : []
     const finding = findingOf(r.fix.check_id, lang, b?.title || pick<string>(r.fix, "title"))
     return (
       <details key={r.fix.check_id} open={open || runs[r.fix.check_id] === "ask" || (q?.error ? true : undefined)} className="group rounded-xl border" data-testid={`task-${r.fix.check_id}`}>
@@ -210,6 +219,19 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
                 {t("tasks.continue")}
               </Button>
             </div>
+          )}
+          {parts.length > 1 && (
+            <ul className="space-y-2">
+              {parts.map((p) => (
+                <li key={p.k} className="flex items-start gap-3 rounded-lg border p-3">
+                  <span className={cn("mt-1 size-2 shrink-0 rounded-full", p.can ? "bg-emerald-500" : "bg-primary animate-pulse")} aria-hidden="true" />
+                  <span>
+                    <span className="block font-medium">{t(`tasks.part.${p.k}`)}</span>
+                    <span className="text-muted-foreground block text-xs">{t(`tasks.part.${p.k}.note`)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
           {b ? b.node : <ManualBody fix={r.fix} view={view} />}
         </div>
