@@ -64,14 +64,31 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const later: typeof rows = []
   const head = core
   const more: typeof core = []
-  if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   type RunState = "wait" | "see" | "do" | "audit" | "ask" | "ok" | "prep"
-  const [runs, setRuns] = useState<Record<string, RunState>>({})
+  // what the Fixer did for this website is kept, so coming back to the same link shows it again; a new link starts clean
+  const memKey = `airtime.fixer.${view.site.url.replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase()}`
+  const recall = (): Record<string, RunState> => {
+    try {
+      const o = JSON.parse(localStorage.getItem(memKey) ?? "{}") as Record<string, RunState>
+      return Object.fromEntries(Object.entries(o).filter(([id, v]) => (v === "ok" || v === "prep") && rows.some((r) => r.fix.check_id === id)))
+    } catch {
+      return {}
+    }
+  }
+  const [runs, setRuns] = useState<Record<string, RunState>>(recall)
   const [running, setRunning] = useState(false)
-  const [finished, setFinished] = useState(false)
+  const [finished, setFinished] = useState(() => rows.length > 0 && rows.every((r) => Boolean(recall()[r.fix.check_id])))
+  useEffect(() => {
+    if (running) return
+    try {
+      localStorage.setItem(memKey, JSON.stringify(Object.fromEntries(Object.entries(runs).filter(([, v]) => v === "ok" || v === "prep"))))
+    } catch {
+      /* the page works without it */
+    }
+  }, [runs, running, memKey])
   const fxRef = useRef(fx)
   fxRef.current = fx
-  const goOn = useRef<(() => void) | null>(null)
+  const goOn = useRef<Record<string, () => void>>({})
   const pause = (ms: number) => new Promise((res) => setTimeout(res, ms))
   /** One click: for each task the Fixer looks, works, audits, and finishes. Real where it can be, shown where it cannot yet. */
   const startAll = async () => {
@@ -86,15 +103,24 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
     }
     setRuns({ ...st })
     let real = 0
-    for (const r of rows) {
+    // the Fixer works on all tasks at the same time; only the saves into the store take turns, so they never collide
+    let chain: Promise<unknown> = Promise.resolve()
+    const alone = <T,>(fn: () => Promise<T>): Promise<T> => {
+      const p = chain.then(fn)
+      chain = p.catch(() => undefined)
+      return p
+    }
+    const waitForUser = (id: string) => new Promise<void>((res) => (goOn.current[id] = res))
+    const work = async (r: (typeof rows)[number], i: number) => {
       const id = r.fix.check_id
+      await pause(i * 300)
       put(id, "see")
-      await pause(900)
+      await pause(900 + (i % 3) * 300)
       // the business card: the Fixer stops until it has the details it needs, then carries on
       if (fxRef.current.quick(id)?.needsInput) {
         put(id, "ask")
-        await new Promise<void>((res) => (goOn.current = res))
-        goOn.current = null
+        await waitForUser(id)
+        delete goOn.current[id]
         put(id, "see")
         await pause(400)
       }
@@ -104,12 +130,15 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
       if (q && !q.done) {
         // it saves for real; when the store refuses (say the address is incomplete) the Fixer stops and asks, then tries again
         for (;;) {
-          try {
-            await q.run()
-          } catch {
-            /* shown on the row */
-          }
-          await pause(200)
+          const run = q
+          await alone(async () => {
+            try {
+              await run.run()
+            } catch {
+              /* shown on the row */
+            }
+            await pause(200)
+          })
           const after = fxRef.current.quick(id)
           if (after?.done) {
             saved = true
@@ -118,25 +147,26 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
           }
           if (!after?.error) break
           put(id, "ask")
-          await new Promise<void>((res) => (goOn.current = res))
-          goOn.current = null
+          await waitForUser(id)
+          delete goOn.current[id]
           put(id, "do")
           await pause(400)
           q = fxRef.current.quick(id)
           if (!q) break
         }
-      } else if (!q) await pause(1200)
+      } else if (!q) await pause(1200 + (i % 4) * 400)
       if (saved) {
         put(id, "audit")
         await pause(900)
         put(id, "ok")
       } else put(id, "prep")
     }
+    await Promise.all(rows.map((r, i) => work(r, i)))
     if (real > 0) await Promise.resolve(onRecheck()).catch(() => undefined)
     setRunning(false)
     setFinished(true)
   }
-  const doneN = Object.values(runs).filter((x) => x === "ok" || x === "prep").length
+  if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
     const q = fx.quick(r.fix.check_id)
@@ -216,7 +246,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
           {runs[r.fix.check_id] === "ask" && (
             <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
               <p className="text-sm font-medium">{t("tasks.askHelp")}</p>
-              <Button size="sm" disabled={Boolean(q?.needsInput)} onClick={() => goOn.current?.()}>
+              <Button size="sm" disabled={Boolean(q?.needsInput)} onClick={() => goOn.current[r.fix.check_id]?.()}>
                 {t("tasks.continue")}
               </Button>
             </div>
@@ -246,14 +276,6 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
         <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid={needsConnect ? "fixer-connect" : "fixer-all"}>
           <div className="font-medium">{needsConnect ? t("tasks.connect.title") : finished ? t("tasks.all.finished") : t("tasks.all.title")}</div>
           <p className="text-muted-foreground text-xs">{needsConnect ? t("tasks.connect.sub") : finished ? t("tasks.all.finishedSub", { a: Object.values(runs).filter((x) => x === "ok").length, b: Object.values(runs).filter((x) => x === "prep").length }) : t("tasks.all.sub", { n: rows.length })}</p>
-          {(running || finished) && (
-            <div className="space-y-1" aria-live="polite">
-              <div className="bg-muted h-2 overflow-hidden rounded-full">
-                <i className="bg-primary block h-full transition-all" style={{ width: `${(100 * doneN) / Math.max(1, rows.length)}%` }} />
-              </div>
-              <div className="text-muted-foreground text-xs tabular-nums">{t("tasks.all.progress", { a: doneN, b: rows.length })}</div>
-            </div>
-          )}
           {needsConnect ? (
             <Button disabled={connecting} onClick={onConnect}>
               {connecting && <Loader2 className="animate-spin" />} {t("shopify.connect")}
