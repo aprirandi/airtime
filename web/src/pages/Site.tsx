@@ -136,7 +136,6 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
     setRunning(false)
     setFinished(true)
   }
-  const doneN = Object.values(runs).filter((x) => x === "ok" || x === "prep").length
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
     const q = fx.quick(r.fix.check_id)
@@ -246,14 +245,6 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
         <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid={needsConnect ? "fixer-connect" : "fixer-all"}>
           <div className="font-medium">{needsConnect ? t("tasks.connect.title") : finished ? t("tasks.all.finished") : t("tasks.all.title")}</div>
           <p className="text-muted-foreground text-xs">{needsConnect ? t("tasks.connect.sub") : finished ? t("tasks.all.finishedSub", { a: Object.values(runs).filter((x) => x === "ok").length, b: Object.values(runs).filter((x) => x === "prep").length }) : t("tasks.all.sub", { n: rows.length })}</p>
-          {(running || finished) && (
-            <div className="space-y-1" aria-live="polite">
-              <div className="bg-muted h-2 overflow-hidden rounded-full">
-                <i className="bg-primary block h-full transition-all" style={{ width: `${(100 * doneN) / Math.max(1, rows.length)}%` }} />
-              </div>
-              <div className="text-muted-foreground text-xs tabular-nums">{t("tasks.all.progress", { a: doneN, b: rows.length })}</div>
-            </div>
-          )}
           {needsConnect ? (
             <Button disabled={connecting} onClick={onConnect}>
               {connecting && <Loader2 className="animate-spin" />} {t("shopify.connect")}
