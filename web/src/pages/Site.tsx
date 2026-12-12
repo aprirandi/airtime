@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { ArrowDown, ArrowUp, Check, Copy, Gauge, ListChecks, Loader2, Minus, RefreshCw, Store } from "lucide-react"
 
-import { AuditView, CopyButton } from "@/components/Audit"
+import { CopyButton } from "@/components/Audit"
 import { AskerSection, type AskState } from "@/components/AskerSection"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,9 +13,9 @@ import { getSite, passwordClear, passwordSet, rescanSite, runAsk, shopifyApply, 
 import type { BusinessCardPackage, Fix, Guide, SiteView } from "@/lib/types"
 import { mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
-import { ActivityLog, DailyReport, WorkStrip } from "@/components/Activity"
 import { BigStat, Panel, Pill, ZoneBar } from "@/components/Dash"
-import { SIGNAL_ID, THEME_TASK, useFixerBlocks } from "@/pages/FixerJobs"
+import { findingOf } from "@/lib/findings"
+import { THEME_TASK, useFixerBlocks } from "@/pages/FixerJobs"
 import { FLASH_KEY, PENDING_KEY } from "@/pages/ShopifyReturn"
 
 type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "error"; code: string; message: string }
@@ -168,7 +168,6 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
         <details open={!pack?.ready || undefined} className="group rounded-lg border">
           <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t("site.how")}</summary>
           <div className="space-y-4 border-t p-3">
-            <Badge variant={guide.owner ? "success" : "secondary"}>{guide.owner ? t("site.owner.yes") : t("site.owner.no")}</Badge>
             <Steps guide={guide} lang={lang} t={t} />
             {guide.owner && <p className="text-muted-foreground text-xs">{t("site.menuNote")}</p>}
             {prompt && (
@@ -197,11 +196,9 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
   )
 }
 
-const KIND_TONE = { dev: "bg-violet-100 text-violet-900", fixer: "bg-amber-100 text-amber-900", manual: "bg-muted text-foreground", prepared: "bg-sky-100 text-sky-900", shopify: "bg-violet-100 text-violet-900" } as const
-
 /** One list of everything to do, most important first. Each task shows its own way: the Fixer button, or the steps to do it by hand. */
 function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { view: SiteView; token: string; onView: (v: SiteView) => void; onRecheck: () => void | Promise<void>; onConnect: () => void; connecting: boolean }) {
-  const { t, pick } = useI18n()
+  const { t, pick, lang } = useI18n()
   const fx = useFixerBlocks(view, token, onView, onRecheck)
   const fixes = view.latest.fixes ?? []
   const isDev = (id: string) => id === THEME_TASK && Boolean(fx.block(id))
@@ -218,18 +215,40 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
-    const kind = isDev(r.fix.check_id) || (!b && view.guides[r.fix.check_id]?.owner === false) ? "dev" : b ? "fixer" : r.fix.check_id === SIGNAL_ID && view.site.platform_used === "shopify" ? "shopify" : view.packages?.[r.fix.check_id]?.ready ? "prepared" : "manual"
+    const q = fx.quick(r.fix.check_id)
+    const finding = findingOf(r.fix.check_id, lang, b?.title || pick<string>(r.fix, "title"))
     return (
-      <details key={r.fix.check_id} open={open || undefined} className="group rounded-xl border">
-        <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+      <details key={r.fix.check_id} open={open || (q?.error ? true : undefined)} className="group rounded-xl border" data-testid={`task-${r.fix.check_id}`}>
+        <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
           <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{n}</span>
-          <span className="min-w-0 flex-1 font-medium">{b?.title || pick<string>(r.fix, "title")}</span>
-          {b && b.chip}
-          <span className={cn("rounded px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase", KIND_TONE[kind])}>{t(`tasks.kind.${kind}`)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{finding}</span>
+            <span className="text-muted-foreground block text-xs">{pick<string>(r.fix, "why")}</span>
+          </span>
+          {q ? (
+            q.done ? (
+              <span className="flex items-center gap-1 text-sm font-medium text-emerald-700">
+                <Check className="size-4" aria-hidden="true" /> {t("tasks.saved")}
+              </span>
+            ) : (
+              <Button
+                size="sm"
+                disabled={q.working}
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  q.run()
+                }}
+              >
+                {q.working && <Loader2 className="animate-spin" />} {t("tasks.fixNow")}
+              </Button>
+            )
+          ) : (
+            <span className="text-primary text-sm underline">{t("tasks.see")}</span>
+          )}
         </summary>
         <div className="space-y-3 border-t p-4 text-sm">
-          <p className="text-muted-foreground">{pick<string>(r.fix, "why")}</p>
-          {isDev(r.fix.check_id) && <p className="rounded-lg bg-violet-50 p-3 text-xs text-violet-900">{t("tasks.devNote")}</p>}
+          {q?.error && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-900" role="alert">{q.error}</p>}
           {b ? b.node : <ManualBody fix={r.fix} view={view} />}
         </div>
       </details>
@@ -891,31 +910,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
             <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => recheck()} onConnect={() => void connectNow()} connecting={connecting} />
           </section>
 
-          <DailyReport view={view} next={ranked[0] ? pick<string>(ranked[0].fix, "title") : ""} />
-          <WorkStrip view={view} openTasks={ranked.length} />
 
-          <ActivityLog view={view} />
-
-          <details className="rounded-lg border">
-            <summary className="cursor-pointer px-4 py-3 font-medium">
-              {t("site.technical")} <span className="text-muted-foreground text-sm font-normal">· {t("site.technicalSub")}</span>
-            </summary>
-            <div className="space-y-4 border-t p-3">
-              <div className="grid gap-2 sm:grid-cols-3">
-                {tiers.map(([key, label, tier]) => (
-                  <div key={key} className="rounded-lg border p-3">
-                    <div className="text-muted-foreground text-xs">{label}</div>
-                    <div className="mt-0.5 text-lg font-semibold tabular-nums">
-                      {tier.passing}
-                      <span className="text-muted-foreground text-sm font-normal"> / {tier.total} {t("site.passed")}</span>
-                    </div>
-                    <div className="text-muted-foreground mt-0.5 text-xs">{t("site.tierRest", { partial: tier.partial, failed: tier.failed })}</div>
-                  </div>
-                ))}
-              </div>
-              <AuditView audit={audit} name={view.site.host} variant="public" />
-            </div>
-          </details>
         </>
       )}
 
