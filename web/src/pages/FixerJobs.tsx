@@ -460,11 +460,11 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
   ) : null
 
   /** One click per task: what runs it right in the list, and how it stands. Only for tasks the Fixer can save by itself. */
-  type Quick = { done: boolean; working: boolean; error: string; run: () => unknown }
+  type Quick = { needsInput?: boolean; done: boolean; working: boolean; error: string; run: () => unknown }
   const quick: Record<string, Quick> = {}
   const errOf = (id: string) => (note?.id === id && !note.ok ? note.text : "")
   if (connected) {
-    if (cardIds.length > 0) quick[cardIds[0]] = { done: cardSaved, working: working === "approve", error: errOf("card"), run: () => approve() }
+    if (cardIds.length > 0) quick[cardIds[0]] = { needsInput: !cardSaved && !form.phone.trim() && !form.email.trim(), done: cardSaved, working: working === "approve", error: errOf("card"), run: () => approve() }
     if (showTags && tagIds.length > 0) quick[tagIds[0]] = { done: tagsSaved, working: working === "tags", error: errOf("tags"), run: () => approveTags() }
     if (showPages && inList(PAGE_ID) && (madeAny || readyPages.length > 0)) quick[PAGE_ID] = { done: madeAny || passes(PAGE_ID), working: working === "pages", error: errOf("pages"), run: () => approvePages() }
   }

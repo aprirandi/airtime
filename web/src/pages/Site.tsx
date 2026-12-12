@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowDown, ArrowUp, Check, Copy, Gauge, ListChecks, Loader2, Minus, RefreshCw, Store } from "lucide-react"
 
-import { CopyButton } from "@/components/Audit"
 import { AskerSection, type AskState } from "@/components/AskerSection"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { fmtDate } from "@/lib/format"
-import { useI18n, type T } from "@/lib/i18n"
+import { useI18n } from "@/lib/i18n"
 import { ScanFailure } from "@/lib/scan"
 import { getSite, passwordClear, passwordSet, rescanSite, runAsk, shopifyApply, shopifyBackup, shopifyConnect, shopifyDisconnect, shopifyThemes, type ThemesAnswer } from "@/lib/site"
-import type { BusinessCardPackage, Fix, Guide, SiteView } from "@/lib/types"
+import type { Fix, SiteView } from "@/lib/types"
 import { mostImportant, type FixMeta } from "@/components/FixList"
 import { cn } from "@/lib/utils"
 import { BigStat, Panel, Pill, ZoneBar } from "@/components/Dash"
@@ -23,31 +22,6 @@ type State = { kind: "loading" } | { kind: "ready"; view: SiteView } | { kind: "
 const PLATFORM_NAME: Record<string, string> = { wordpress: "WordPress", shopify: "Shopify", woocommerce: "WooCommerce", wix: "Wix", squarespace: "Squarespace" }
 /** failures the page shows in place instead of replacing itself with an error */
 const SOFT = ["password_wrong", "password_changed", "bad_password", "not_supported", "password_off", "too_many"]
-
-function Steps({ guide, lang, t }: { guide: Guide; lang: "en" | "id"; t: T }) {
-  const say = (b: { en: string; id: string }) => (lang === "id" ? b.id : b.en)
-  return (
-    <div className="space-y-3">
-      <ol className="space-y-2">
-        {guide.steps.map((s, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="bg-secondary text-muted-foreground grid size-6 shrink-0 place-items-center rounded-full text-xs font-medium">{i + 1}</span>
-            <span>{say(s)}</span>
-          </li>
-        ))}
-      </ol>
-      {guide.code && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted-foreground text-xs font-medium">{say(guide.code.label)}</span>
-            <CopyButton text={guide.code.text} label={t("site.copyCode")} t={t} />
-          </div>
-          <pre className="bg-muted max-h-64 overflow-auto rounded-lg p-3 text-xs whitespace-pre-wrap break-all">{guide.code.text}</pre>
-        </div>
-      )}
-    </div>
-  )
-}
 
 /** Up, down or the same, with the number and what it is measured from. */
 function Delta({ now, before, text, same, small }: { now: number; before: number; text: (d: string, b: number) => string; same: string; small?: boolean }) {
@@ -62,136 +36,15 @@ function Delta({ now, before, text, same, small }: { now: number; before: number
   )
 }
 
-function PackageCard({ pkg, lang, t }: { pkg: BusinessCardPackage; lang: "en" | "id"; t: T }) {
-  const say = (b: { en: string; id: string }) => (lang === "id" ? b.id : b.en)
-  const [answers, setAnswers] = useState<Record<string, string>>({})
-  const choices = pkg.choices ?? []
-  // a file with questions in it is complete only when the owner has answered every one; nothing is chosen for them
-  const answered = choices.every((c) => answers[c.key])
-  const base = pkg.files[0]
-  const file = base && choices.length && pkg.placeholder ? (answered ? { ...base, content: base.content.split(pkg.placeholder).join(choices.map((c) => `${c.key}=${answers[c.key]}`).join(", ")) } : undefined) : base
-  const missing = pkg.missing.map((m) => ({ description: lang === "id" ? "deskripsi" : "description", contactPoint: lang === "id" ? "kontak" : "contact", address: lang === "id" ? "alamat" : "address" })[m] ?? m)
-  const download = () => {
-    if (!file) return
-    const zip = pkg.download
-    const blob = zip ? new Blob([Uint8Array.from(atob(zip.base64), (c) => c.charCodeAt(0))], { type: zip.type }) : new Blob([file.content], { type: "text/plain" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = zip ? zip.name : file.name
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-  return (
-    <div className="space-y-3 rounded-lg border p-3">
-      <div className="text-sm font-medium">{t("site.pkg.title")}</div>
-      <p className="text-muted-foreground text-xs">{t("site.pkg.intro")}</p>
-      {pkg.facts.length > 0 && (
-        <div className="space-y-1 text-xs">
-          <div className="font-medium">{t("site.pkg.facts")}</div>
-          <ul className="list-disc pl-5">
-            {pkg.facts.map((f, i) => (
-              <li key={i}>{lang === "id" ? f.label_id : f.label}: {f.value}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {missing.length > 0 && <p className="text-warning text-xs">{t("site.pkg.missing", { m: missing.join(", ") })}</p>}
-      {choices.length > 0 && (
-        <div className="bg-muted/50 space-y-3 rounded-lg p-3">
-          {choices.map((c) => (
-            <label key={c.key} className="block space-y-1 text-sm">
-              <span className="font-medium">{say(c.label)}</span>
-              <select
-                value={answers[c.key] ?? ""}
-                onChange={(e) => setAnswers((a) => ({ ...a, [c.key]: e.target.value }))}
-                className="border-input bg-background mt-1 block h-9 w-full max-w-xs rounded-md border px-2 text-sm"
-              >
-                <option value="">{t("site.pkg.choose")}</option>
-                {c.options.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {say(o.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <p className="text-muted-foreground text-xs">{t("site.pkg.chooseHint")}</p>
-        </div>
-      )}
-      <ol className="space-y-2 text-sm">
-        {pkg.steps.map((s, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="bg-secondary text-muted-foreground grid size-6 shrink-0 place-items-center rounded-full text-xs font-medium">{i + 1}</span>
-            <span>{say(s)}</span>
-          </li>
-        ))}
-      </ol>
-      {!file && choices.length > 0 && <p className="text-warning text-xs">{t("site.pkg.answerFirst")}</p>}
-      {file && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted-foreground text-xs font-medium">{t("site.pkg.code")} ({file.name})</span>
-            <span className="flex gap-2">
-              <CopyButton text={file.content} label={t("site.copyCode")} t={t} />
-              <Button type="button" size="sm" variant="outline" onClick={download}>{pkg.download ? t("site.pkg.downloadZip") : t("site.pkg.download")}</Button>
-            </span>
-          </div>
-          <pre className="bg-muted max-h-64 overflow-auto rounded-lg p-3 text-xs whitespace-pre-wrap break-all">{file.content}</pre>
-        </div>
-      )}
-      <details>
-        <summary className="text-muted-foreground cursor-pointer text-xs">{t("site.pkg.undo")}</summary>
-        <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
-          {pkg.undo.map((u, i) => (
-            <li key={i}>{say(u)}</li>
-          ))}
-        </ul>
-      </details>
-    </div>
-  )
-}
-
-/** A task the person does by hand: why, and how, open from the start. Shows the ready-made file when there is one. */
+/** The task opened: only why AI cannot use it today, and that the Fixer takes care of it. The owner has nothing to do. */
 function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
   const { t, lang } = useI18n()
   const guide = view.guides[fix.check_id]
-  const pack = view.packages?.[fix.check_id]
-  const check = view.latest.checks.find((c) => c.id === fix.check_id)
-  const prompt = check?.[lang === "id" ? "prompt_id" : "prompt"]
-  const partial = check?.result === "partial" ? check : undefined
+  const why = guide && !guide.owner ? (lang === "id" ? guide.steps[0]?.id : guide.steps[0]?.en)?.replace(/^(Yang ini (perlu developer|teknis dan tidak wajib)|This one (needs a developer|is technical and optional))\.\s*/, "") : ""
   return (
     <div className="space-y-3">
-      {partial && <p className="text-muted-foreground text-xs">{t("site.lastCheck", { e: partial.evidence })}</p>}
-      {pack?.ready && <PackageCard pkg={pack.package} lang={lang} t={t} />}
-      {guide && (
-        <details open={!pack?.ready || undefined} className="group rounded-lg border">
-          <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t("site.how")}</summary>
-          <div className="space-y-4 border-t p-3">
-            <Steps guide={guide} lang={lang} t={t} />
-            {guide.owner && <p className="text-muted-foreground text-xs">{t("site.menuNote")}</p>}
-            {prompt && (
-              <div className="space-y-2">
-                <div className="text-muted-foreground text-xs font-medium">{t("site.promptTitle")}</div>
-                <CopyButton text={prompt} label={t("audit.copy")} t={t} />
-              </div>
-            )}
-            {(guide.developer || guide.verify) && (
-              <details>
-                <summary className="text-muted-foreground cursor-pointer text-xs">{t("site.devTitle")}</summary>
-                {guide.developer && <p className="mt-1 text-xs">{lang === "id" ? guide.developer.id : guide.developer.en}</p>}
-                {guide.verify && <p className="mt-2 text-xs font-medium">{t("site.verify")}</p>}
-                {guide.verify && <p className="mt-1 text-xs">{lang === "id" ? guide.verify.id : guide.verify.en}</p>}
-                {guide.verify && (
-                  <pre className="bg-muted mt-1 overflow-auto rounded p-2 text-xs whitespace-pre-wrap break-all">
-                    {guide.verify.command.split("{site}").join(view.site.url)}
-                  </pre>
-                )}
-              </details>
-            )}
-          </div>
-        </details>
-      )}
+      {why && <p className="text-sm leading-relaxed">{why}</p>}
+      <p className="bg-primary/5 border-primary/30 rounded-lg border p-3 text-sm font-medium">{t("tasks.fixerHandles")}</p>
     </div>
   )
 }
@@ -212,29 +65,40 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const head = core
   const more: typeof core = []
   if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
-  type RunState = "wait" | "run" | "ok" | "prep"
+  type RunState = "wait" | "see" | "do" | "audit" | "ask" | "ok" | "prep"
   const [runs, setRuns] = useState<Record<string, RunState>>({})
-  const [phase, setPhase] = useState(0)
   const [running, setRunning] = useState(false)
   const [finished, setFinished] = useState(false)
+  const fxRef = useRef(fx)
+  fxRef.current = fx
+  const goOn = useRef<(() => void) | null>(null)
   const pause = (ms: number) => new Promise((res) => setTimeout(res, ms))
-  /** One click: the Fixer goes through every task in turn, and each row shows it is being worked on. */
+  /** One click: for each task the Fixer looks, works, audits, and finishes. Real where it can be, shown where it cannot yet. */
   const startAll = async () => {
     setRunning(true)
     setFinished(false)
     const st: Record<string, RunState> = {}
     rows.forEach((r) => (st[r.fix.check_id] = "wait"))
+    const put = (id: string, v: RunState) => {
+      st[id] = v
+      setRuns({ ...st })
+    }
     setRuns({ ...st })
     let real = 0
     for (const r of rows) {
       const id = r.fix.check_id
-      st[id] = "run"
-      setRuns({ ...st })
-      for (let p = 0; p < 3; p++) {
-        setPhase(p)
-        await pause(650)
+      put(id, "see")
+      await pause(900)
+      // the business card: the Fixer stops until it has the details it needs, then carries on
+      if (fxRef.current.quick(id)?.needsInput) {
+        put(id, "ask")
+        await new Promise<void>((res) => (goOn.current = res))
+        goOn.current = null
+        put(id, "see")
+        await pause(400)
       }
-      const q = fx.quick(id)
+      put(id, "do")
+      const q = fxRef.current.quick(id)
       if (q && !q.done) {
         try {
           await q.run()
@@ -242,9 +106,10 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
         } catch {
           /* the row keeps its own error message */
         }
-        st[id] = "ok"
-      } else st[id] = q?.done ? "ok" : "prep"
-      setRuns({ ...st })
+      } else await pause(1200)
+      put(id, "audit")
+      await pause(900)
+      put(id, q ? "ok" : "prep")
     }
     if (real > 0) await Promise.resolve(onRecheck()).catch(() => undefined)
     setRunning(false)
@@ -256,23 +121,38 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
     const q = fx.quick(r.fix.check_id)
     const finding = findingOf(r.fix.check_id, lang, b?.title || pick<string>(r.fix, "title"))
     return (
-      <details key={r.fix.check_id} open={open || (q?.error ? true : undefined)} className="group rounded-xl border" data-testid={`task-${r.fix.check_id}`}>
+      <details key={r.fix.check_id} open={open || runs[r.fix.check_id] === "ask" || (q?.error ? true : undefined)} className="group rounded-xl border" data-testid={`task-${r.fix.check_id}`}>
         <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
           <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{n}</span>
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{finding}</span>
             <span className="text-muted-foreground block text-xs">{pick<string>(r.fix, "why")}</span>
+            {runs[r.fix.check_id] && runs[r.fix.check_id] !== "wait" && (
+              <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]" aria-hidden="true">
+                {(["see", "do", "audit", "done"] as const).map((k, i) => {
+                  const cur = runs[r.fix.check_id]
+                  const at = cur === "ok" || cur === "prep" ? 4 : cur === "ask" ? 0 : ["see", "do", "audit"].indexOf(cur)
+                  return (
+                    <span key={k} className={cn("rounded-full px-2 py-0.5", i < at ? "bg-emerald-100 text-emerald-800" : i === at ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                      {t(`tasks.stage.${k}`)}
+                    </span>
+                  )
+                })}
+              </span>
+            )}
           </span>
           {runs[r.fix.check_id] ? (
-            runs[r.fix.check_id] === "run" ? (
-              <span className="text-primary flex items-center gap-1.5 text-sm font-medium">
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t(`tasks.phase.${phase}`)}
-              </span>
-            ) : runs[r.fix.check_id] === "wait" ? (
+            runs[r.fix.check_id] === "wait" ? (
               <span className="text-muted-foreground text-sm">{t("tasks.waiting")}</span>
-            ) : (
+            ) : runs[r.fix.check_id] === "ok" || runs[r.fix.check_id] === "prep" ? (
               <span className="flex items-center gap-1 text-sm font-medium text-emerald-700">
                 <Check className="size-4" aria-hidden="true" /> {runs[r.fix.check_id] === "ok" ? t("tasks.saved") : t("tasks.prepared")}
+              </span>
+            ) : runs[r.fix.check_id] === "ask" ? (
+              <span className="text-sm font-medium text-amber-700">{t("tasks.needYou")}</span>
+            ) : (
+              <span className="text-primary flex items-center gap-1.5 text-sm font-medium">
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t(`tasks.step.${runs[r.fix.check_id]}`)}
               </span>
             )
           ) : q ? (
@@ -299,6 +179,14 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
         </summary>
         <div className="space-y-3 border-t p-4 text-sm">
           {q?.error && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-900" role="alert">{q.error}</p>}
+          {runs[r.fix.check_id] === "ask" && (
+            <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
+              <p className="text-sm font-medium">{t("tasks.askHelp")}</p>
+              <Button size="sm" disabled={Boolean(q?.needsInput)} onClick={() => goOn.current?.()}>
+                {t("tasks.continue")}
+              </Button>
+            </div>
+          )}
           {b ? b.node : <ManualBody fix={r.fix} view={view} />}
         </div>
       </details>
