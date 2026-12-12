@@ -5,7 +5,7 @@
  "run_date": "2026-12-12",
  "run_id": 132,
  "started_at": "2026-12-12T10:31:22+00:00",
- "updated_at": "2026-12-12T10:36:42+00:00",
+ "updated_at": "2026-12-12T10:42:54+00:00",
  "steps": [
   {
    "step": 1,
@@ -73,12 +73,12 @@
  ],
  "current": "extract_mentions",
  "progress": {
-  "done": 0,
+  "done": 10,
   "total": 12,
   "unit": "answers read"
  },
- "last_event": "Reading the answer to \"Best stationery shops in Melbourne\".",
- "last_event_id": "Membaca jawaban untuk \"Best stationery shops in Melbourne\".",
+ "last_event": "Reading the answer to \"Where can I buy greeting cards and wrapping paper in Melbourne?\".",
+ "last_event_id": "Membaca jawaban untuk \"Where can I buy greeting cards and wrapping paper in Melbourne?\".",
  "agents": [
   "asker",
   "analyst"
