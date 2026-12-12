@@ -46,9 +46,9 @@ export function BigStat({ value, unit, pill, note }: { value: string; unit?: str
 }
 
 /** A bar in three zones with a marker: where a share sits between not yet, needs work and good. */
-export function ZoneBar({ share, labels }: { share: number; labels: [string, string, string] }) {
+export function ZoneBar({ share, labels, cuts = [34, 67] }: { share: number; labels: [string, string, string]; cuts?: [number, number] }) {
   const at = Math.max(0, Math.min(100, share))
-  const tone = at < 34 ? "bg-red-500" : at < 67 ? "bg-amber-500" : "bg-emerald-500"
+  const tone = at < cuts[0] ? "bg-red-500" : at < cuts[1] ? "bg-amber-500" : "bg-emerald-500"
   return (
     <div className="space-y-1.5">
       <div className="relative">
@@ -57,10 +57,10 @@ export function ZoneBar({ share, labels }: { share: number; labels: [string, str
         </div>
         <span className="border-background bg-foreground absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 shadow" style={{ left: `${Math.max(3, Math.min(97, at))}%` }} aria-hidden="true" />
       </div>
-      <div className="text-muted-foreground grid grid-cols-3 text-[11px]">
-        <span>{labels[0]}</span>
-        <span className="text-center">{labels[1]}</span>
-        <span className="text-right">{labels[2]}</span>
+      <div className="text-muted-foreground relative flex text-[11px]">
+        <span style={{ width: `${cuts[0]}%` }}>{labels[0]}</span>
+        <span style={{ width: `${cuts[1] - cuts[0]}%` }}>{labels[1]}</span>
+        <span className="flex-1 text-right">{labels[2]}</span>
       </div>
     </div>
   )
