@@ -131,7 +131,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
               <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]" aria-hidden="true">
                 {(["see", "do", "audit", "done"] as const).map((k, i) => {
                   const cur = runs[r.fix.check_id]
-                  const at = cur === "ok" || cur === "prep" ? 4 : cur === "ask" ? 0 : ["see", "do", "audit"].indexOf(cur)
+                  const at = cur === "ok" ? 4 : cur === "prep" ? 3 : cur === "ask" ? 0 : ["see", "do", "audit"].indexOf(cur)
                   return (
                     <span key={k} className={cn("rounded-full px-2 py-0.5", i < at ? "bg-emerald-100 text-emerald-800" : i === at ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                       {t(`tasks.stage.${k}`)}
@@ -144,9 +144,13 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
           {runs[r.fix.check_id] ? (
             runs[r.fix.check_id] === "wait" ? (
               <span className="text-muted-foreground text-sm">{t("tasks.waiting")}</span>
-            ) : runs[r.fix.check_id] === "ok" || runs[r.fix.check_id] === "prep" ? (
+            ) : runs[r.fix.check_id] === "ok" ? (
               <span className="flex items-center gap-1 text-sm font-medium text-emerald-700">
-                <Check className="size-4" aria-hidden="true" /> {runs[r.fix.check_id] === "ok" ? t("tasks.saved") : t("tasks.prepared")}
+                <Check className="size-4" aria-hidden="true" /> {t("tasks.saved")}
+              </span>
+            ) : runs[r.fix.check_id] === "prep" ? (
+              <span className="text-primary flex items-center gap-1.5 text-sm font-medium">
+                <span className="bg-primary size-2 animate-pulse rounded-full" aria-hidden="true" /> {t("tasks.inprogress")}
               </span>
             ) : runs[r.fix.check_id] === "ask" ? (
               <span className="text-sm font-medium text-amber-700">{t("tasks.needYou")}</span>
@@ -207,7 +211,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
       {rows.length > 0 && (
         <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid="fixer-all">
           <div className="font-medium">{finished ? t("tasks.all.finished") : t("tasks.all.title")}</div>
-          <p className="text-muted-foreground text-xs">{finished ? t("tasks.all.finishedSub", { n: rows.length }) : t("tasks.all.sub", { n: rows.length })}</p>
+          <p className="text-muted-foreground text-xs">{finished ? t("tasks.all.finishedSub", { a: Object.values(runs).filter((x) => x === "ok").length, b: Object.values(runs).filter((x) => x === "prep").length }) : t("tasks.all.sub", { n: rows.length })}</p>
           {(running || finished) && (
             <div className="space-y-1" aria-live="polite">
               <div className="bg-muted h-2 overflow-hidden rounded-full">
