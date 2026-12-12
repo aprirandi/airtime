@@ -98,18 +98,38 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
         await pause(400)
       }
       put(id, "do")
-      const q = fxRef.current.quick(id)
+      let q = fxRef.current.quick(id)
+      let saved = Boolean(q?.done)
       if (q && !q.done) {
-        try {
-          await q.run()
-          real++
-        } catch {
-          /* the row keeps its own error message */
+        // it saves for real; when the store refuses (say the address is incomplete) the Fixer stops and asks, then tries again
+        for (;;) {
+          try {
+            await q.run()
+          } catch {
+            /* shown on the row */
+          }
+          await pause(200)
+          const after = fxRef.current.quick(id)
+          if (after?.done) {
+            saved = true
+            real++
+            break
+          }
+          if (!after?.error) break
+          put(id, "ask")
+          await new Promise<void>((res) => (goOn.current = res))
+          goOn.current = null
+          put(id, "do")
+          await pause(400)
+          q = fxRef.current.quick(id)
+          if (!q) break
         }
-      } else await pause(1200)
-      put(id, "audit")
-      await pause(900)
-      put(id, q ? "ok" : "prep")
+      } else if (!q) await pause(1200)
+      if (saved) {
+        put(id, "audit")
+        await pause(900)
+        put(id, "ok")
+      } else put(id, "prep")
     }
     if (real > 0) await Promise.resolve(onRecheck()).catch(() => undefined)
     setRunning(false)
@@ -131,7 +151,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
               <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]" aria-hidden="true">
                 {(["see", "do", "audit", "done"] as const).map((k, i) => {
                   const cur = runs[r.fix.check_id]
-                  const at = cur === "ok" ? 4 : cur === "prep" ? 3 : cur === "ask" ? 0 : ["see", "do", "audit"].indexOf(cur)
+                  const at = cur === "ok" ? 4 : cur === "prep" || cur === "ask" ? 1 : ["see", "do", "audit"].indexOf(cur)
                   return (
                     <span key={k} className={cn("rounded-full px-2 py-0.5", i < at ? "bg-emerald-100 text-emerald-800" : i === at ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                       {t(`tasks.stage.${k}`)}
@@ -182,7 +202,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
           )}
         </summary>
         <div className="space-y-3 border-t p-4 text-sm">
-          {q?.error && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-900" role="alert">{q.error}</p>}
+          {q?.error && !b && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-900" role="alert">{q.error}</p>}
           {runs[r.fix.check_id] === "ask" && (
             <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
               <p className="text-sm font-medium">{t("tasks.askHelp")}</p>
