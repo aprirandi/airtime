@@ -162,9 +162,13 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
   const partial = check?.result === "partial" ? check : undefined
   return (
     <div className="space-y-3">
-      {partial && <p className="text-muted-foreground text-xs">{t("site.lastCheck", { e: partial.evidence })}</p>}
+      {guide && !guide.owner ? (
+        // not something the store owner does: only say, in plain words, why AI cannot read or use it today
+        <p className="text-sm leading-relaxed">{(lang === "id" ? guide.steps[0]?.id : guide.steps[0]?.en)?.replace(/^(Yang ini (perlu developer|teknis dan tidak wajib)|This one (needs a developer|is technical and optional))\.\s*/, "")}</p>
+      ) : null}
+      {partial && guide?.owner !== false && <p className="text-muted-foreground text-xs">{t("site.lastCheck", { e: partial.evidence })}</p>}
       {pack?.ready && <PackageCard pkg={pack.package} lang={lang} t={t} />}
-      {guide && (
+      {guide && guide.owner !== false && (
         <details open={!pack?.ready || undefined} className="group rounded-lg border">
           <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t("site.how")}</summary>
           <div className="space-y-4 border-t p-3">
