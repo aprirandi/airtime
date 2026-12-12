@@ -98,18 +98,38 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
         await pause(400)
       }
       put(id, "do")
-      const q = fxRef.current.quick(id)
+      let q = fxRef.current.quick(id)
+      let saved = Boolean(q?.done)
       if (q && !q.done) {
-        try {
-          await q.run()
-          real++
-        } catch {
-          /* the row keeps its own error message */
+        // it saves for real; when the store refuses (say the address is incomplete) the Fixer stops and asks, then tries again
+        for (;;) {
+          try {
+            await q.run()
+          } catch {
+            /* shown on the row */
+          }
+          await pause(200)
+          const after = fxRef.current.quick(id)
+          if (after?.done) {
+            saved = true
+            real++
+            break
+          }
+          if (!after?.error) break
+          put(id, "ask")
+          await new Promise<void>((res) => (goOn.current = res))
+          goOn.current = null
+          put(id, "do")
+          await pause(400)
+          q = fxRef.current.quick(id)
+          if (!q) break
         }
-      } else await pause(1200)
-      put(id, "audit")
-      await pause(900)
-      put(id, q ? "ok" : "prep")
+      } else if (!q) await pause(1200)
+      if (saved) {
+        put(id, "audit")
+        await pause(900)
+        put(id, "ok")
+      } else put(id, "prep")
     }
     if (real > 0) await Promise.resolve(onRecheck()).catch(() => undefined)
     setRunning(false)
@@ -119,6 +139,15 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
     const q = fx.quick(r.fix.check_id)
+    // one check can hold two problems: say which part the Fixer can fix and which it is still working on
+    const ev = r.fix.check_id === "raw_html_content" ? view.latest.checks.find((c) => c.id === "raw_html_content")?.evidence ?? "" : ""
+    const parts =
+      r.fix.check_id === "raw_html_content" && ev
+        ? [
+            ...(/headings? in order/i.test(ev) ? [{ k: "headings", can: true }] : []),
+            ...(/text is at least/i.test(ev) ? [{ k: "text", can: false }] : []),
+          ]
+        : []
     const finding = findingOf(r.fix.check_id, lang, b?.title || pick<string>(r.fix, "title"))
     return (
       <details key={r.fix.check_id} open={open || runs[r.fix.check_id] === "ask" || (q?.error ? true : undefined)} className="group rounded-xl border" data-testid={`task-${r.fix.check_id}`}>
@@ -131,7 +160,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
               <span className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]" aria-hidden="true">
                 {(["see", "do", "audit", "done"] as const).map((k, i) => {
                   const cur = runs[r.fix.check_id]
-                  const at = cur === "ok" ? 4 : cur === "prep" ? 3 : cur === "ask" ? 0 : ["see", "do", "audit"].indexOf(cur)
+                  const at = cur === "ok" ? 4 : cur === "prep" || cur === "ask" ? 1 : ["see", "do", "audit"].indexOf(cur)
                   return (
                     <span key={k} className={cn("rounded-full px-2 py-0.5", i < at ? "bg-emerald-100 text-emerald-800" : i === at ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                       {t(`tasks.stage.${k}`)}
@@ -182,7 +211,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
           )}
         </summary>
         <div className="space-y-3 border-t p-4 text-sm">
-          {q?.error && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-900" role="alert">{q.error}</p>}
+          {q?.error && !b && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-900" role="alert">{q.error}</p>}
           {runs[r.fix.check_id] === "ask" && (
             <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
               <p className="text-sm font-medium">{t("tasks.askHelp")}</p>
@@ -190,6 +219,19 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
                 {t("tasks.continue")}
               </Button>
             </div>
+          )}
+          {parts.length > 1 && (
+            <ul className="space-y-2">
+              {parts.map((p) => (
+                <li key={p.k} className="flex items-start gap-3 rounded-lg border p-3">
+                  <span className={cn("mt-1 size-2 shrink-0 rounded-full", p.can ? "bg-emerald-500" : "bg-primary animate-pulse")} aria-hidden="true" />
+                  <span>
+                    <span className="block font-medium">{t(`tasks.part.${p.k}`)}</span>
+                    <span className="text-muted-foreground block text-xs">{t(`tasks.part.${p.k}.note`)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
           {b ? b.node : <ManualBody fix={r.fix} view={view} />}
         </div>
