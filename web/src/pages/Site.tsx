@@ -158,12 +158,6 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
               <span className="text-primary flex items-center gap-1.5 text-sm font-medium">
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t(`tasks.step.${runs[r.fix.check_id]}`)}
               </span>
-            ) : runs[r.fix.check_id] === "ask" ? (
-              <span className="text-sm font-medium text-amber-700">{t("tasks.needYou")}</span>
-            ) : (
-              <span className="text-primary flex items-center gap-1.5 text-sm font-medium">
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t(`tasks.step.${runs[r.fix.check_id]}`)}
-              </span>
             )
           ) : q ? (
             q.done ? (
