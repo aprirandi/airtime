@@ -50,7 +50,7 @@ function ManualBody({ fix, view }: { fix: Fix; view: SiteView }) {
 }
 
 /** One list of everything to do, most important first. Each task shows its own way: the Fixer button, or the steps to do it by hand. */
-function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { view: SiteView; token: string; onView: (v: SiteView) => void; onRecheck: () => void | Promise<void>; onConnect: () => void; connecting: boolean }) {
+function TaskList({ view, token, onView, onRecheck, onConnect, connecting, onCount }: { onCount?: (n: number) => void; view: SiteView; token: string; onView: (v: SiteView) => void; onRecheck: () => void | Promise<void>; onConnect: () => void; connecting: boolean }) {
   const { t, pick, lang } = useI18n()
   const fx = useFixerBlocks(view, token, onView, onRecheck)
   const fixes = view.latest.fixes ?? []
@@ -59,6 +59,10 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const sorted = mostImportant(fixes, view.latest.checks, (f) => view.done.includes(f.check_id) || fx.merged(f.check_id))
   const rows = [...sorted.filter((r) => !isDev(r.fix.check_id)), ...sorted.filter((r) => isDev(r.fix.check_id))]
   const held = fixes.filter((f) => f.status === "platform_held")
+  const rowCount = rows.length
+  useEffect(() => {
+    onCount?.(rowCount)
+  }, [rowCount, onCount])
   // the first few matter most; the rest wait in a fold so a long list never greets the owner, and bonus items are for later or a developer
   const core = rows
   const later: typeof rows = []
@@ -708,6 +712,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
     }
   }
   const [justChecked, setJustChecked] = useState(false)
+  const [taskCount, setTaskCount] = useState<number | null>(null)
   const recheck = async () => {
     await act(() => rescanSite(token), "recheck")
     setJustChecked(true)
@@ -825,7 +830,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
         </div>
         {askerOn && (
           <nav className="flex flex-wrap border-b" aria-label={view.site.host}>
-            {tabLink("audit", t("site.tab.audit"), openLeft > 0 ? t("site.tab.todo", { n: openLeft }) : "")}
+            {tabLink("audit", t("site.tab.audit"), (taskCount ?? openLeft) > 0 ? t("site.tab.todo", { n: taskCount ?? openLeft }) : "")}
             {tabLink(
               "ask",
               t("site.tab.ask"),
@@ -883,7 +888,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
                   {[
                     [t("site.m.pass"), String(sum.passing), "text-emerald-700"],
                     [t("site.m.held"), String(fixes.filter((f) => f.status === "platform_held").length), "text-sky-700"],
-                    [t("site.m.todo"), String(openLeft), "text-red-700"],
+                    [t("site.m.todo"), String(taskCount ?? openLeft), "text-red-700"],
                   ].map(([label, value, tone]) => (
                     <div key={label} className="px-3 py-2.5">
                       <div className="text-muted-foreground text-xs">{label}</div>
@@ -928,7 +933,7 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
               <h2 className="text-lg font-semibold">{t("tasks.title")}</h2>
               <p className="text-muted-foreground text-sm">{t("tasks.sub")}</p>
             </div>
-            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => recheck()} onConnect={() => void connectNow()} connecting={connecting} />
+            <TaskList view={view} token={token} onView={(v) => setState({ kind: "ready", view: v })} onRecheck={() => recheck()} onConnect={() => void connectNow()} connecting={connecting} onCount={setTaskCount} />
           </section>
 
 

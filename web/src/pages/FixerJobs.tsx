@@ -103,8 +103,10 @@ export function useFixerBlocks(view: SiteView, token: string, onView: (v: SiteVi
       setEditing("")
     } catch (err) {
       const code = err instanceof ScanFailure ? err.code : ""
-      const why = code === "bad_contact" && err instanceof ScanFailure ? err.message : code === "reconnect" ? t("themes.reconnect") : code === "no_permission" ? t("themes.apply.nopermission") : t("jobs.failed")
-      setNote({ id, ok: false, text: code ? `${why} (${code})` : why })
+      const say = (m: string) =>
+        /^Enter a phone number with at least 6/.test(m) ? t("jobs.err.phone") : /^Enter a valid email/.test(m) ? t("jobs.err.email") : /^For the address/.test(m) ? t("jobs.err.address") : /^Enter a phone number, an email/.test(m) ? t("jobs.err.empty") : m
+      const why = code === "bad_contact" && err instanceof ScanFailure ? say(err.message) : code === "reconnect" ? t("themes.reconnect") : code === "no_permission" ? t("themes.apply.nopermission") : t("jobs.failed")
+      setNote({ id, ok: false, text: why })
     }
     setWorking("")
   }
