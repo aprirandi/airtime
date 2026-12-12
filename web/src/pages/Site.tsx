@@ -207,11 +207,10 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const rows = [...sorted.filter((r) => !isDev(r.fix.check_id)), ...sorted.filter((r) => isDev(r.fix.check_id))]
   const held = fixes.filter((f) => f.status === "platform_held")
   // the first few matter most; the rest wait in a fold so a long list never greets the owner, and bonus items are for later or a developer
-  const SHOWN = 5
-  const core = rows.filter((r) => r.fix.tier !== "bonus")
-  const later = rows.filter((r) => r.fix.tier === "bonus")
-  const head = core.slice(0, SHOWN)
-  const more = core.slice(SHOWN)
+  const core = rows
+  const later: typeof rows = []
+  const head = core
+  const more: typeof core = []
   if (rows.length === 0 && held.length === 0 && view.done.length === 0) return <p className="text-muted-foreground text-sm">{t("site.nothing")}</p>
   const one = (r: { fix: Fix; meta: FixMeta }, n: number, open: boolean) => {
     const b = fx.block(r.fix.check_id)
@@ -857,12 +856,11 @@ export function SitePage({ token, tab, go }: { token: string; tab: "audit" | "as
                   )}
                 </div>
                 {audit.score !== null && <ZoneBar share={score} cuts={[60, 80]} labels={[t("site.scale.low"), t("site.scale.mid"), t("site.scale.high")]} />}
-                <div className="grid grid-cols-2 divide-x divide-y rounded-xl border sm:grid-cols-4 sm:divide-y-0">
+                <div className="grid grid-cols-2 divide-x divide-y rounded-xl border sm:grid-cols-3 sm:divide-y-0">
                   {[
                     [t("site.m.pass"), String(sum.passing), "text-emerald-700"],
-                    [t("site.m.partial"), String(sum.partial), "text-amber-700"],
-                    [t("site.m.failed"), String(sum.failed), "text-red-700"],
-                    [t("site.m.todo"), String(openLeft), ""],
+                    [t("site.m.held"), String(fixes.filter((f) => f.status === "platform_held").length), "text-sky-700"],
+                    [t("site.m.todo"), String(openLeft), "text-red-700"],
                   ].map(([label, value, tone]) => (
                     <div key={label} className="px-3 py-2.5">
                       <div className="text-muted-foreground text-xs">{label}</div>
