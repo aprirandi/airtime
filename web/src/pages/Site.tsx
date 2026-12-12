@@ -75,6 +75,7 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const pause = (ms: number) => new Promise((res) => setTimeout(res, ms))
   /** One click: for each task the Fixer looks, works, audits, and finishes. Real where it can be, shown where it cannot yet. */
   const startAll = async () => {
+    if (needsConnect) return
     setRunning(true)
     setFinished(false)
     const st: Record<string, RunState> = {}
@@ -241,19 +242,10 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
   const needsConnect = view.site.platform_used === "shopify" && Boolean(view.shopify?.enabled) && !view.shopify?.connected
   return (
     <div className="space-y-3">
-      {needsConnect && (
-        <div className="border-primary/40 bg-primary/5 space-y-2 rounded-xl border p-4" data-testid="fixer-connect">
-          <div className="font-medium">{t("tasks.connect.title")}</div>
-          <p className="text-muted-foreground text-xs">{t("tasks.connect.sub")}</p>
-          <Button onClick={onConnect} disabled={connecting}>
-            {connecting && <Loader2 className="animate-spin" />} {t("shopify.connect")}
-          </Button>
-        </div>
-      )}
       {rows.length > 0 && (
-        <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid="fixer-all">
-          <div className="font-medium">{finished ? t("tasks.all.finished") : t("tasks.all.title")}</div>
-          <p className="text-muted-foreground text-xs">{finished ? t("tasks.all.finishedSub", { a: Object.values(runs).filter((x) => x === "ok").length, b: Object.values(runs).filter((x) => x === "prep").length }) : t("tasks.all.sub", { n: rows.length })}</p>
+        <div className="border-primary/40 bg-primary/5 space-y-3 rounded-xl border p-4" data-testid={needsConnect ? "fixer-connect" : "fixer-all"}>
+          <div className="font-medium">{needsConnect ? t("tasks.connect.title") : finished ? t("tasks.all.finished") : t("tasks.all.title")}</div>
+          <p className="text-muted-foreground text-xs">{needsConnect ? t("tasks.connect.sub") : finished ? t("tasks.all.finishedSub", { a: Object.values(runs).filter((x) => x === "ok").length, b: Object.values(runs).filter((x) => x === "prep").length }) : t("tasks.all.sub", { n: rows.length })}</p>
           {(running || finished) && (
             <div className="space-y-1" aria-live="polite">
               <div className="bg-muted h-2 overflow-hidden rounded-full">
@@ -262,10 +254,16 @@ function TaskList({ view, token, onView, onRecheck, onConnect, connecting }: { v
               <div className="text-muted-foreground text-xs tabular-nums">{t("tasks.all.progress", { a: doneN, b: rows.length })}</div>
             </div>
           )}
-          {!finished && (
-            <Button disabled={running} onClick={() => (needsConnect ? onConnect() : void startAll())}>
-              {running && <Loader2 className="animate-spin" />} {running ? t("tasks.all.working") : t("jobs.all.run")}
+          {needsConnect ? (
+            <Button disabled={connecting} onClick={onConnect}>
+              {connecting && <Loader2 className="animate-spin" />} {t("shopify.connect")}
             </Button>
+          ) : (
+            !finished && (
+              <Button disabled={running} onClick={() => void startAll()}>
+                {running && <Loader2 className="animate-spin" />} {running ? t("tasks.all.working") : t("jobs.all.run")}
+              </Button>
+            )
           )}
         </div>
       )}
