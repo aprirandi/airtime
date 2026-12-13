@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-12T10:46:55+00:00",
+ "generated_at": "2026-12-13T08:47:16+00:00",
  "schedule": {
   "cron": "17 20 * * *",
   "utc_hour": 20,
@@ -25934,6 +25934,989 @@
      "daily_mentions": 0,
      "daily_answers": 6,
      "label": "Gemini (API)"
+    },
+    {
+     "id": 47,
+     "store_id": 1,
+     "date": "2026-12-13",
+     "provider": "gemini",
+     "channel": "api",
+     "run_id": 133,
+     "asked": 12,
+     "no_answer": 0,
+     "needs_review": 0,
+     "our_mentions": 0,
+     "total_answers": 12,
+     "top_competitor": "Milligram",
+     "top_competitor_mentions": 7,
+     "area_mentions": 0,
+     "area_answers": 5,
+     "area_rate": 0.0,
+     "no_area_mentions": 0,
+     "no_area_answers": 7,
+     "no_area_rate": 0.0,
+     "web_search_answers": 0,
+     "competitors": [
+      {
+       "key": "milligram",
+       "name": "Milligram",
+       "mentions": 7,
+       "answer_ids": [
+        483,
+        484,
+        487,
+        488,
+        490,
+        492,
+        493
+       ],
+       "spellings": [
+        "Milligram"
+       ]
+      },
+      {
+       "key": "deans art",
+       "name": "Deans Art",
+       "mentions": 6,
+       "answer_ids": [
+        483,
+        484,
+        486,
+        487,
+        492,
+        493
+       ],
+       "spellings": [
+        "Deans Art"
+       ]
+      },
+      {
+       "key": "il papiro",
+       "name": "Il Papiro",
+       "mentions": 6,
+       "answer_ids": [
+        483,
+        484,
+        488,
+        490,
+        492,
+        493
+       ],
+       "spellings": [
+        "Il Papiro"
+       ]
+      },
+      {
+       "key": "eckersley s art and craft",
+       "name": "Eckersley\u2019s Art & Craft",
+       "mentions": 4,
+       "answer_ids": [
+        486,
+        490,
+        491,
+        493
+       ],
+       "spellings": [
+        "Eckersley's Art & Craft",
+        "Eckersley\u2019s Art & Craft"
+       ]
+      },
+      {
+       "key": "third drawer down",
+       "name": "Third Drawer Down",
+       "mentions": 4,
+       "answer_ids": [
+        485,
+        492,
+        493,
+        494
+       ],
+       "spellings": [
+        "Third Drawer Down"
+       ]
+      },
+      {
+       "key": "bookbinders design",
+       "name": "Bookbinders Design",
+       "mentions": 3,
+       "answer_ids": [
+        483,
+        492,
+        493
+       ],
+       "spellings": [
+        "Bookbinders Design"
+       ]
+      },
+      {
+       "key": "muji",
+       "name": "MUJI",
+       "mentions": 3,
+       "answer_ids": [
+        483,
+        486,
+        492
+       ],
+       "spellings": [
+        "MUJI"
+       ]
+      },
+      {
+       "key": "officeworks",
+       "name": "Officeworks",
+       "mentions": 3,
+       "answer_ids": [
+        486,
+        488,
+        490
+       ],
+       "spellings": [
+        "Officeworks"
+       ]
+      },
+      {
+       "key": "readings",
+       "name": "Readings",
+       "mentions": 3,
+       "answer_ids": [
+        484,
+        488,
+        493
+       ],
+       "spellings": [
+        "Readings"
+       ]
+      },
+      {
+       "key": "target",
+       "name": "Target",
+       "mentions": 3,
+       "answer_ids": [
+        488,
+        491,
+        493
+       ],
+       "spellings": [
+        "Target"
+       ]
+      },
+      {
+       "key": "typo",
+       "name": "Typo",
+       "mentions": 3,
+       "answer_ids": [
+        484,
+        491,
+        493
+       ],
+       "spellings": [
+        "Typo"
+       ]
+      },
+      {
+       "key": "daiso",
+       "name": "Daiso",
+       "mentions": 2,
+       "answer_ids": [
+        492,
+        493
+       ],
+       "spellings": [
+        "Daiso"
+       ]
+      },
+      {
+       "key": "dinosaur designs",
+       "name": "Dinosaur Designs",
+       "mentions": 2,
+       "answer_ids": [
+        485,
+        494
+       ],
+       "spellings": [
+        "Dinosaur Designs"
+       ]
+      },
+      {
+       "key": "dymocks",
+       "name": "Dymocks",
+       "mentions": 2,
+       "answer_ids": [
+        484,
+        488
+       ],
+       "spellings": [
+        "Dymocks"
+       ]
+      },
+      {
+       "key": "fenton and fenton",
+       "name": "Fenton & Fenton",
+       "mentions": 2,
+       "answer_ids": [
+        486,
+        494
+       ],
+       "spellings": [
+        "Fenton & Fenton"
+       ]
+      },
+      {
+       "key": "kmart",
+       "name": "Kmart",
+       "mentions": 2,
+       "answer_ids": [
+        488,
+        493
+       ],
+       "spellings": [
+        "Kmart"
+       ]
+      },
+      {
+       "key": "lincraft",
+       "name": "Lincraft",
+       "mentions": 2,
+       "answer_ids": [
+        490,
+        493
+       ],
+       "spellings": [
+        "Lincraft"
+       ]
+      },
+      {
+       "key": "melbournalia",
+       "name": "Melbournalia",
+       "mentions": 2,
+       "answer_ids": [
+        484,
+        493
+       ],
+       "spellings": [
+        "Melbournalia"
+       ]
+      },
+      {
+       "key": "monsterthreads",
+       "name": "Monsterthreads",
+       "mentions": 2,
+       "answer_ids": [
+        484,
+        493
+       ],
+       "spellings": [
+        "Monsterthreads"
+       ]
+      },
+      {
+       "key": "oliver birch",
+       "name": "Oliver Birch",
+       "mentions": 2,
+       "answer_ids": [
+        485,
+        494
+       ],
+       "spellings": [
+        "Oliver Birch"
+       ]
+      },
+      {
+       "key": "pen city",
+       "name": "Pen City",
+       "mentions": 2,
+       "answer_ids": [
+        483,
+        492
+       ],
+       "spellings": [
+        "Pen City"
+       ]
+      },
+      {
+       "key": "senior art supplies",
+       "name": "Senior Art Supplies",
+       "mentions": 2,
+       "answer_ids": [
+        487,
+        492
+       ],
+       "spellings": [
+        "Senior Art Supplies"
+       ]
+      },
+      {
+       "key": "spoilt gift and homewares",
+       "name": "Spoilt Gift & Homewares",
+       "mentions": 2,
+       "answer_ids": [
+        484,
+        493
+       ],
+       "spellings": [
+        "Spoilt Gift & Homewares"
+       ]
+      },
+      {
+       "key": "spotlight",
+       "name": "Spotlight",
+       "mentions": 2,
+       "answer_ids": [
+        490,
+        493
+       ],
+       "spellings": [
+        "Spotlight"
+       ]
+      },
+      {
+       "key": "abode",
+       "name": "Abode",
+       "mentions": 1,
+       "answer_ids": [
+        489
+       ],
+       "spellings": [
+        "Abode"
+       ]
+      },
+      {
+       "key": "australia post",
+       "name": "Australia Post",
+       "mentions": 1,
+       "answer_ids": [
+        493
+       ],
+       "spellings": [
+        "Australia Post"
+       ]
+      },
+      {
+       "key": "australia post and local newsagents",
+       "name": "Australia Post & Local Newsagents",
+       "mentions": 1,
+       "answer_ids": [
+        484
+       ],
+       "spellings": [
+        "Australia Post & Local Newsagents"
+       ]
+      },
+      {
+       "key": "avidiva avenue bookstore",
+       "name": "Avidiva / Avenue Bookstore",
+       "mentions": 1,
+       "answer_ids": [
+        484
+       ],
+       "spellings": [
+        "Avidiva / Avenue Bookstore"
+       ]
+      },
+      {
+       "key": "bazaar antique market",
+       "name": "Bazaar Antique Market",
+       "mentions": 1,
+       "answer_ids": [
+        485
+       ],
+       "spellings": [
+        "Bazaar Antique Market"
+       ]
+      },
+      {
+       "key": "bunbougu",
+       "name": "Bunbougu",
+       "mentions": 1,
+       "answer_ids": [
+        483
+       ],
+       "spellings": [
+        "Bunbougu"
+       ]
+      },
+      {
+       "key": "chapel street bazaar",
+       "name": "Chapel Street Bazaar",
+       "mentions": 1,
+       "answer_ids": [
+        486
+       ],
+       "spellings": [
+        "Chapel Street Bazaar"
+       ]
+      },
+      {
+       "key": "coles",
+       "name": "Coles",
+       "mentions": 1,
+       "answer_ids": [
+        491
+       ],
+       "spellings": [
+        "Coles"
+       ]
+      },
+      {
+       "key": "cottage industry",
+       "name": "Cottage Industry",
+       "mentions": 1,
+       "answer_ids": [
+        485
+       ],
+       "spellings": [
+        "Cottage Industry"
+       ]
+      },
+      {
+       "key": "country road",
+       "name": "Country Road",
+       "mentions": 1,
+       "answer_ids": [
+        486
+       ],
+       "spellings": [
+        "Country Road"
+       ]
+      },
+      {
+       "key": "crate day",
+       "name": "Crate Day",
+       "mentions": 1,
+       "answer_ids": [
+        494
+       ],
+       "spellings": [
+        "Crate Day"
+       ]
+      },
+      {
+       "key": "daisy daisy",
+       "name": "Daisy Daisy",
+       "mentions": 1,
+       "answer_ids": [
+        489
+       ],
+       "spellings": [
+        "Daisy Daisy"
+       ]
+      },
+      {
+       "key": "damian pike",
+       "name": "Damian Pike",
+       "mentions": 1,
+       "answer_ids": [
+        485
+       ],
+       "spellings": [
+        "Damian Pike"
+       ]
+      },
+      {
+       "key": "david jones and myer",
+       "name": "David Jones & Myer",
+       "mentions": 1,
+       "answer_ids": [
+        484
+       ],
+       "spellings": [
+        "David Jones & Myer"
+       ]
+      },
+      {
+       "key": "direct factory",
+       "name": "Direct Factory",
+       "mentions": 1,
+       "answer_ids": [
+        491
+       ],
+       "spellings": [
+        "Direct Factory"
+       ]
+      },
+      {
+       "key": "eckersley s",
+       "name": "Eckersley\u2019s",
+       "mentions": 1,
+       "answer_ids": [
+        484
+       ],
+       "spellings": [
+        "Eckersley\u2019s"
+       ]
+      },
+      {
+       "key": "essential ingredient",
+       "name": "Essential Ingredient",
+       "mentions": 1,
+       "answer_ids": [
+        494
+       ],
+       "spellings": [
+        "Essential Ingredient"
+       ]
+      },
+      {
+       "key": "hill of content",
+       "name": "Hill of Content",
+       "mentions": 1,
+       "answer_ids": [
+        493
+       ],
+       "spellings": [
+        "Hill of Content"
+       ]
+      },
+      {
+       "key": "hill of content bookshop",
+       "name": "Hill of Content Bookshop",
+       "mentions": 1,
+       "answer_ids": [
+        484
+       ],
+       "spellings": [
+        "Hill of Content Bookshop"
+       ]
+      },
+      {
+       "key": "husk",
+       "name": "Husk",
+       "mentions": 1,
+       "answer_ids": [
+        485
+       ],
+       "spellings": [
+        "Husk"
+       ]
+      },
+      {
+       "key": "kmart target or big w",
+       "name": "Kmart, Target, or Big W",
+       "mentions": 1,
+       "answer_ids": [
+        484
+       ],
+       "spellings": [
+        "Kmart, Target, or Big W"
+       ]
+      },
+      {
+       "key": "koch and co",
+       "name": "Koch & Co",
+       "mentions": 1,
+       "answer_ids": [
+        490
+       ],
+       "spellings": [
+        "Koch & Co"
+       ]
+      },
+      {
+       "key": "local bargain shops",
+       "name": "Local Bargain Shops",
+       "mentions": 1,
+       "answer_ids": [
+        491
+       ],
+       "spellings": [
+        "Local Bargain Shops"
+       ]
+      },
+      {
+       "key": "lombard",
+       "name": "Lombard",
+       "mentions": 1,
+       "answer_ids": [
+        491
+       ],
+       "spellings": [
+        "Lombard"
+       ]
+      },
+      {
+       "key": "lombard the paper people",
+       "name": "Lombard The Paper People",
+       "mentions": 1,
+       "answer_ids": [
+        491
+       ],
+       "spellings": [
+        "Lombard The Paper People"
+       ]
+      },
+      {
+       "key": "loveero",
+       "name": "Loveero",
+       "mentions": 1,
+       "answer_ids": [
+        494
+       ],
+       "spellings": [
+        "Loveero"
+       ]
+      },
+      {
+       "key": "make designed store",
+       "name": "Make Designed Store",
+       "mentions": 1,
+       "answer_ids": [
+        492
+       ],
+       "spellings": [
+        "Make Designed Store"
+       ]
+      },
+      {
+       "key": "marmalade brighton",
+       "name": "Marmalade Brighton",
+       "mentions": 1,
+       "answer_ids": [
+        485
+       ],
+       "spellings": [
+        "Marmalade Brighton"
+       ]
+      },
+      {
+       "key": "melbourne artists supplies",
+       "name": "Melbourne Artists\u2019 Supplies",
+       "mentions": 1,
+       "answer_ids": [
+        487
+       ],
+       "spellings": [
+        "Melbourne Artists\u2019 Supplies"
+       ]
+      },
+      {
+       "key": "melbourne pen depot",
+       "name": "Melbourne Pen Depot",
+       "mentions": 1,
+       "answer_ids": [
+        483
+       ],
+       "spellings": [
+        "Melbourne Pen Depot"
+       ]
+      },
+      {
+       "key": "metropolis bookshop",
+       "name": "Metropolis Bookshop",
+       "mentions": 1,
+       "answer_ids": [
+        493
+       ],
+       "spellings": [
+        "Metropolis Bookshop"
+       ]
+      },
+      {
+       "key": "neil wallace",
+       "name": "Neil Wallace",
+       "mentions": 1,
+       "answer_ids": [
+        487
+       ],
+       "spellings": [
+        "Neil Wallace"
+       ]
+      },
+      {
+       "key": "neil wallace printmaking supplies",
+       "name": "Neil Wallace Printmaking Supplies",
+       "mentions": 1,
+       "answer_ids": [
+        487
+       ],
+       "spellings": [
+        "Neil Wallace Printmaking Supplies"
+       ]
+      },
+      {
+       "key": "newsagents",
+       "name": "newsagents",
+       "mentions": 1,
+       "answer_ids": [
+        488
+       ],
+       "spellings": [
+        "newsagents"
+       ]
+      },
+      {
+       "key": "oliver bonas",
+       "name": "Oliver Bonas",
+       "mentions": 1,
+       "answer_ids": [
+        489
+       ],
+       "spellings": [
+        "Oliver Bonas"
+       ]
+      },
+      {
+       "key": "papilio",
+       "name": "Papilio",
+       "mentions": 1,
+       "answer_ids": [
+        489
+       ],
+       "spellings": [
+        "Papilio"
+       ]
+      },
+      {
+       "key": "pinky s",
+       "name": "Pinky\u2019s",
+       "mentions": 1,
+       "answer_ids": [
+        484
+       ],
+       "spellings": [
+        "Pinky\u2019s"
+       ]
+      },
+      {
+       "key": "present in the laine",
+       "name": "Present in the Laine",
+       "mentions": 1,
+       "answer_ids": [
+        489
+       ],
+       "spellings": [
+        "Present in the Laine"
+       ]
+      },
+      {
+       "key": "quirks brighton",
+       "name": "Quirks Brighton",
+       "mentions": 1,
+       "answer_ids": [
+        494
+       ],
+       "spellings": [
+        "Quirks Brighton"
+       ]
+      },
+      {
+       "key": "readings brighton",
+       "name": "Readings Brighton",
+       "mentions": 1,
+       "answer_ids": [
+        494
+       ],
+       "spellings": [
+        "Readings Brighton"
+       ]
+      },
+      {
+       "key": "riot art and craft",
+       "name": "Riot Art & Craft",
+       "mentions": 1,
+       "answer_ids": [
+        491
+       ],
+       "spellings": [
+        "Riot Art & Craft"
+       ]
+      },
+      {
+       "key": "scribbler",
+       "name": "Scribbler",
+       "mentions": 1,
+       "answer_ids": [
+        489
+       ],
+       "spellings": [
+        "Scribbler"
+       ]
+      },
+      {
+       "key": "tafts",
+       "name": "Tafts",
+       "mentions": 1,
+       "answer_ids": [
+        492
+       ],
+       "spellings": [
+        "Tafts"
+       ]
+      },
+      {
+       "key": "tessuti fabrics",
+       "name": "Tessuti Fabrics",
+       "mentions": 1,
+       "answer_ids": [
+        490
+       ],
+       "spellings": [
+        "Tessuti Fabrics"
+       ]
+      },
+      {
+       "key": "boroughs",
+       "name": "The Boroughs",
+       "mentions": 1,
+       "answer_ids": [
+        484
+       ],
+       "spellings": [
+        "The Boroughs"
+       ]
+      },
+      {
+       "key": "cheese shop deli",
+       "name": "The Cheese Shop Deli",
+       "mentions": 1,
+       "answer_ids": [
+        494
+       ],
+       "spellings": [
+        "The Cheese Shop Deli"
+       ]
+      },
+      {
+       "key": "cheese shop delphi",
+       "name": "The Cheese Shop Delphi",
+       "mentions": 1,
+       "answer_ids": [
+        485
+       ],
+       "spellings": [
+        "The Cheese Shop Delphi"
+       ]
+      },
+      {
+       "key": "grumpy swimmer",
+       "name": "The Grumpy Swimmer",
+       "mentions": 1,
+       "answer_ids": [
+        485
+       ],
+       "spellings": [
+        "The Grumpy Swimmer"
+       ]
+      },
+      {
+       "key": "melbourne packaging co",
+       "name": "The Melbourne Packaging Co.",
+       "mentions": 1,
+       "answer_ids": [
+        490
+       ],
+       "spellings": [
+        "The Melbourne Packaging Co."
+       ]
+      },
+      {
+       "key": "paper empire",
+       "name": "The Paper Empire",
+       "mentions": 1,
+       "answer_ids": [
+        490
+       ],
+       "spellings": [
+        "The Paper Empire"
+       ]
+      },
+      {
+       "key": "post room",
+       "name": "The Post Room",
+       "mentions": 1,
+       "answer_ids": [
+        489
+       ],
+       "spellings": [
+        "The Post Room"
+       ]
+      },
+      {
+       "key": "woodsfolk",
+       "name": "The Woodsfolk",
+       "mentions": 1,
+       "answer_ids": [
+        494
+       ],
+       "spellings": [
+        "The Woodsfolk"
+       ]
+      },
+      {
+       "key": "typo cotton on",
+       "name": "Typo / Cotton On",
+       "mentions": 1,
+       "answer_ids": [
+        486
+       ],
+       "spellings": [
+        "Typo / Cotton On"
+       ]
+      },
+      {
+       "key": "visy boxes and more",
+       "name": "Visy Boxes & More",
+       "mentions": 1,
+       "answer_ids": [
+        490
+       ],
+       "spellings": [
+        "Visy Boxes & More"
+       ]
+      },
+      {
+       "key": "waterstones",
+       "name": "Waterstones",
+       "mentions": 1,
+       "answer_ids": [
+        489
+       ],
+       "spellings": [
+        "Waterstones"
+       ]
+      },
+      {
+       "key": "willow and whisper",
+       "name": "Willow & Whisper",
+       "mentions": 1,
+       "answer_ids": [
+        485
+       ],
+       "spellings": [
+        "Willow & Whisper"
+       ]
+      },
+      {
+       "key": "woolworths",
+       "name": "Woolworths",
+       "mentions": 1,
+       "answer_ids": [
+        491
+       ],
+       "spellings": [
+        "Woolworths"
+       ]
+      },
+      {
+       "key": "zetta florence",
+       "name": "Zetta Florence",
+       "mentions": 1,
+       "answer_ids": [
+        493
+       ],
+       "spellings": [
+        "Zetta Florence"
+       ]
+      }
+     ],
+     "our_answer_ids": [],
+     "text": "Today, Handworks was named in 0 out of 12 total answers from Gemini (API). The top competitor Milligram appeared in 7 answers during the same period. Mention frequency remained unchanged compared to 2026-12-12.",
+     "text_source": "ai",
+     "note": null,
+     "core_mentions": 0,
+     "core_answers": 6,
+     "daily_mentions": 0,
+     "daily_answers": 6,
+     "label": "Gemini (API)"
     }
    ],
    "ranges": {
@@ -25946,13 +26929,391 @@
     },
     "gemini:api": {
      "runs": 7,
-     "from": "2026-11-30",
-     "to": "2026-12-12",
+     "from": "2026-12-05",
+     "to": "2026-12-13",
      "min_pct": 0,
      "max_pct": 0
     }
    },
    "runs": [
+    {
+     "id": 133,
+     "agent": "asker,analyst",
+     "kind": "shift",
+     "run_date": "2026-12-13",
+     "started_at": "2026-12-13T08:34:32+00:00",
+     "finished_at": "2026-12-13T08:47:16+00:00",
+     "status": "ok",
+     "error": null,
+     "steps": [
+      {
+       "step": 1,
+       "name": "write_questions",
+       "kind": "AI",
+       "agent": "asker",
+       "started_at": "2026-12-13T08:34:32+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:34:34+00:00",
+       "result": {
+        "core": {
+         "action": "reused",
+         "count": 3
+        },
+        "daily": {
+         "action": "created",
+         "mode": "explore",
+         "count": 6,
+         "topics": [
+          {
+           "topic": "Stationery",
+           "planned": 2,
+           "answers": 51,
+           "ours": 0,
+           "competitor": "Milligram"
+          },
+          {
+           "topic": "Greeting cards",
+           "planned": 2,
+           "answers": 39,
+           "ours": 0,
+           "competitor": "Readings"
+          },
+          {
+           "topic": "Wrapping paper",
+           "planned": 2,
+           "answers": 38,
+           "ours": 0,
+           "competitor": "Readings"
+          }
+         ],
+         "questions": [
+          "Where can I find charcoal pencils and a wooden desk accessory for my office in Prahran?",
+          "Looking for vibrant acrylic art supplies and a reliable ink pen in Melbourne.",
+          "Need a retirement card and an encouraging greeting card for my colleague in Melbourne today.",
+          "Where can I buy a newborn baby card and a sweet greeting card in Brighton this afternoon?",
+          "Where can I find kraft gift wrapping and cotton ribbon for a rustic birthday in Melbourne?",
+          "Shops in Prahran that sell metallic gift wrap and curly ribbon for graduation gifts."
+         ],
+         "dropped": []
+        }
+       },
+       "description": "Kept the same 3 core questions and wrote 6 new ones for the topics where Handworks is named least: Stationery, Greeting cards, Wrapping paper.",
+       "description_id": "Memakai 3 pertanyaan inti yang sama dan menulis 6 pertanyaan baru untuk topik di mana Handworks paling jarang disebut: Stationery, Greeting cards, Wrapping paper."
+      },
+      {
+       "step": 2,
+       "name": "validate_questions",
+       "kind": "CODE",
+       "agent": "asker",
+       "started_at": "2026-12-13T08:34:34+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:34:34+00:00",
+       "result": {
+        "count": 9,
+        "core": 3,
+        "daily": 6,
+        "naming_area": 4,
+        "removed_as_duplicate": 0
+       },
+       "description": "Checked the 9 questions: no empty or duplicate ones, 4 name a store area.",
+       "description_id": "Mengecek 9 pertanyaan: tidak ada yang kosong atau dobel, 4 menyebut area toko."
+      },
+      {
+       "step": 3,
+       "name": "ask_questions",
+       "kind": "CODE",
+       "agent": "asker",
+       "started_at": "2026-12-13T08:34:34+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:41:10+00:00",
+       "result": {
+        "asked": 12,
+        "ok": 12,
+        "no_answer": 0,
+        "retries": 0,
+        "calls_made": 12
+       },
+       "description": "Asked 12 questions: 12 answered, 0 no answer.",
+       "description_id": "Mengajukan 12 pertanyaan: 12 dijawab, 0 tanpa jawaban."
+      },
+      {
+       "step": "M",
+       "name": "master_answers_complete",
+       "kind": "CODE",
+       "agent": "master",
+       "checks": "asker",
+       "started_at": "2026-12-13T08:41:10+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:41:10+00:00",
+       "result": {
+        "recorded": 12,
+        "planned": 12,
+        "questions": 9,
+        "answered": 12,
+        "no_answer": 0,
+        "problems": []
+       },
+       "description": "Master checked the Asker's work: 12 of 12 answers recorded for 9 questions. Passed.",
+       "description_id": "Master mengecek hasil Asker: 12 dari 12 jawaban tercatat untuk 9 pertanyaan. Lolos."
+      },
+      {
+       "step": 4,
+       "name": "extract_mentions",
+       "kind": "AI",
+       "agent": "analyst",
+       "started_at": "2026-12-13T08:41:10+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:47:02+00:00",
+       "result": {
+        "extracted": 12,
+        "failed_calls": 0
+       },
+       "description": "Read 12 answers and listed every shop named.",
+       "description_id": "Membaca 12 jawaban dan mencatat setiap toko yang disebut."
+      },
+      {
+       "step": 5,
+       "name": "verify_and_count",
+       "kind": "CODE",
+       "agent": "analyst",
+       "started_at": "2026-12-13T08:47:02+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:47:10+00:00",
+       "result": {
+        "retried": 1,
+        "asked": 12,
+        "ok": 12,
+        "no_answer": 0,
+        "needs_review": 0,
+        "our_mentions": 0,
+        "top_competitor": "Milligram",
+        "top_competitor_mentions": 7
+       },
+       "description": "Checked every quote word for word: 12 answers counted, 0 set aside for review. Handworks named in 0 of 12.",
+       "description_id": "Mengecek setiap kutipan kata per kata: 12 jawaban dihitung, 0 disisihkan untuk dicek. Handworks disebut di 0 dari 12."
+      },
+      {
+       "step": 6,
+       "name": "compare_previous",
+       "kind": "CODE",
+       "agent": "analyst",
+       "started_at": "2026-12-13T08:47:10+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:47:10+00:00",
+       "result": {
+        "lines": [
+         "Compared with the previous run on 2026-12-12:",
+         "Handworks named in 0 of 12 answers (0%), previously 0 of 12 (0%): no change.",
+         "Top competitor Milligram in 7 of 12; previously Il Papiro in 5 of 12 (different store).",
+         "Questions naming an area: 0 of 5, previously 0 of 5: no change.",
+         "Questions not naming an area: 0 of 7, previously 0 of 7: no change.",
+         "No answer: 0 of 12 asked (previously 0 of 12); set aside for review: 0 (previously 0)."
+        ],
+        "previous_date": "2026-12-12",
+        "range": {
+         "runs": 7,
+         "from": "2026-12-05",
+         "to": "2026-12-13",
+         "min_pct": 0,
+         "max_pct": 0
+        }
+       },
+       "description": "Handworks named in 0 of 12 answers (0%), previously 0 of 12 (0%): no change.",
+       "description_id": "Membandingkan dengan shift sebelumnya."
+      },
+      {
+       "step": 7,
+       "name": "write_summary",
+       "kind": "AI",
+       "agent": "analyst",
+       "started_at": "2026-12-13T08:47:10+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:47:16+00:00",
+       "result": {
+        "source": "ai",
+        "rejected": [],
+        "text": "Today, Handworks was named in 0 out of 12 total answers from Gemini (API). The top competitor Milligram appeared in 7 answers during the same period. Mention frequency remained unchanged compared to 2026-12-12."
+       },
+       "description": "Wrote the summary; code checked every number in it against the counts.",
+       "description_id": "Menulis ringkasan; code mengecek setiap angkanya dengan hasil hitungan."
+      },
+      {
+       "step": "M",
+       "name": "master_numbers_match",
+       "kind": "CODE",
+       "agent": "master",
+       "checks": "analyst",
+       "started_at": "2026-12-13T08:47:16+00:00",
+       "status": "ok",
+       "finished_at": "2026-12-13T08:47:16+00:00",
+       "result": {
+        "quotes_checked": 129,
+        "fields_checked": 10,
+        "our_mentions": 0,
+        "total_answers": 12,
+        "problems": []
+       },
+       "description": "Master checked the Analyst's work: 10 numbers match the answers, 129 quotes still verbatim. Passed.",
+       "description_id": "Master mengecek hasil Analyst: 10 angka cocok dengan jawaban, 129 kutipan masih persis sama. Lolos."
+      }
+     ],
+     "quotes_verified": 129,
+     "questions": [
+      {
+       "text": "Best stationery shops in Melbourne",
+       "kind": "core",
+       "names_area": 0,
+       "reason": null,
+       "asked": 2,
+       "counted": 2,
+       "ours": 0,
+       "topics": [
+        "Stationery"
+       ]
+      },
+      {
+       "text": "Where can I buy greeting cards and wrapping paper in Melbourne?",
+       "kind": "core",
+       "names_area": 0,
+       "reason": null,
+       "asked": 2,
+       "counted": 2,
+       "ours": 0,
+       "topics": [
+        "Greeting cards",
+        "Wrapping paper"
+       ]
+      },
+      {
+       "text": "Unique gift shops in Prahran or Brighton Melbourne",
+       "kind": "core",
+       "names_area": 1,
+       "reason": null,
+       "asked": 2,
+       "counted": 2,
+       "ours": 0,
+       "topics": [
+        "Gifts"
+       ]
+      },
+      {
+       "text": "Where can I find charcoal pencils and a wooden desk accessory for my office in Prahran?",
+       "kind": "daily",
+       "names_area": 1,
+       "reason": {
+        "topic": "Stationery",
+        "answers": 51,
+        "ours": 0,
+        "competitor": "Milligram",
+        "competitor_mentions": 36,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Stationery"
+       ]
+      },
+      {
+       "text": "Looking for vibrant acrylic art supplies and a reliable ink pen in Melbourne.",
+       "kind": "daily",
+       "names_area": 0,
+       "reason": {
+        "topic": "Stationery",
+        "answers": 51,
+        "ours": 0,
+        "competitor": "Milligram",
+        "competitor_mentions": 36,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Stationery"
+       ]
+      },
+      {
+       "text": "Need a retirement card and an encouraging greeting card for my colleague in Melbourne today.",
+       "kind": "daily",
+       "names_area": 0,
+       "reason": {
+        "topic": "Greeting cards",
+        "answers": 39,
+        "ours": 0,
+        "competitor": "Readings",
+        "competitor_mentions": 28,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Greeting cards"
+       ]
+      },
+      {
+       "text": "Where can I buy a newborn baby card and a sweet greeting card in Brighton this afternoon?",
+       "kind": "daily",
+       "names_area": 1,
+       "reason": {
+        "topic": "Greeting cards",
+        "answers": 39,
+        "ours": 0,
+        "competitor": "Readings",
+        "competitor_mentions": 28,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Greeting cards"
+       ]
+      },
+      {
+       "text": "Where can I find kraft gift wrapping and cotton ribbon for a rustic birthday in Melbourne?",
+       "kind": "daily",
+       "names_area": 0,
+       "reason": {
+        "topic": "Wrapping paper",
+        "answers": 38,
+        "ours": 0,
+        "competitor": "Readings",
+        "competitor_mentions": 25,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Wrapping paper",
+        "Gifts"
+       ]
+      },
+      {
+       "text": "Shops in Prahran that sell metallic gift wrap and curly ribbon for graduation gifts.",
+       "kind": "daily",
+       "names_area": 1,
+       "reason": {
+        "topic": "Wrapping paper",
+        "answers": 38,
+        "ours": 0,
+        "competitor": "Readings",
+        "competitor_mentions": 25,
+        "window_days": 28
+       },
+       "asked": 1,
+       "counted": 1,
+       "ours": 0,
+       "topics": [
+        "Wrapping paper",
+        "Gifts"
+       ]
+      }
+     ]
+    },
     {
      "id": 132,
      "agent": "asker,analyst",
@@ -50774,12 +52135,12 @@
     {
      "topic": "Stationery",
      "weight": 1.0,
-     "answers": 51,
+     "answers": 53,
      "ours": 0,
      "rate": 0.0,
      "competitor": "Milligram",
-     "competitor_mentions": 36,
-     "question_count": 24,
+     "competitor_mentions": 38,
+     "question_count": 25,
      "terms": [
       "stationery",
       "pen",
@@ -50792,12 +52153,12 @@
     {
      "topic": "Greeting cards",
      "weight": 1.0,
-     "answers": 39,
+     "answers": 43,
      "ours": 0,
      "rate": 0.0,
      "competitor": "Readings",
-     "competitor_mentions": 28,
-     "question_count": 17,
+     "competitor_mentions": 31,
+     "question_count": 19,
      "terms": [
       "greeting card",
       "card",
@@ -50808,12 +52169,12 @@
     {
      "topic": "Wrapping paper",
      "weight": 1.0,
-     "answers": 38,
+     "answers": 42,
      "ours": 0,
      "rate": 0.0,
      "competitor": "Readings",
-     "competitor_mentions": 25,
-     "question_count": 16,
+     "competitor_mentions": 27,
+     "question_count": 18,
      "terms": [
       "wrapping paper",
       "gift wrap",
@@ -50828,7 +52189,7 @@
      "answers": 1,
      "ours": 0,
      "rate": 0.0,
-     "competitor": "Resident Store",
+     "competitor": "Present in the Laine",
      "competitor_mentions": 1,
      "question_count": 1,
      "terms": [
@@ -50842,12 +52203,12 @@
     {
      "topic": "Gifts",
      "weight": 1.0,
-     "answers": 36,
+     "answers": 40,
      "ours": 0,
      "rate": 0.0,
      "competitor": "Third Drawer Down",
-     "competitor_mentions": 20,
-     "question_count": 14,
+     "competitor_mentions": 22,
+     "question_count": 16,
      "terms": [
       "gift",
       "present",
@@ -52700,12 +54061,12 @@
    },
    "changes": [],
    "totals": {
-    "days_on_duty": 45,
+    "days_on_duty": 46,
     "first_day": "2026-10-24",
-    "questions_asked": 482,
-    "answers_read": 272,
-    "quotes_verified": 2840,
-    "shops_seen": 707
+    "questions_asked": 494,
+    "answers_read": 284,
+    "quotes_verified": 2969,
+    "shops_seen": 724
    }
   },
   {
