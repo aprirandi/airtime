@@ -5,7 +5,7 @@
  "run_date": "2026-12-14",
  "run_id": 134,
  "started_at": "2026-12-14T08:58:41+00:00",
- "updated_at": "2026-12-14T08:58:42+00:00",
+ "updated_at": "2026-12-14T09:06:25+00:00",
  "steps": [
   {
    "step": 1,
@@ -72,9 +72,15 @@
   }
  ],
  "current": "ask_questions",
- "progress": null,
- "last_event": "Asking Gemini.",
- "last_event_id": "Bertanya ke Gemini.",
+ "progress": {
+  "done": 4,
+  "total": 12,
+  "unit": "questions asked",
+  "ok": 4,
+  "no_answer": 0
+ },
+ "last_event": "Asked \"Where can I buy pastel colored pencils and a cute pencil case for school in Melbourne?\" (try 1): answered.",
+ "last_event_id": "Bertanya \"Where can I buy pastel colored pencils and a cute pencil case for school in Melbourne?\" (percobaan 1): dijawab.",
  "agents": [
   "asker",
   "analyst"
