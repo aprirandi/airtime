@@ -234,54 +234,9 @@
    }
   ]
  },
- "summary": {
-  "id": 49,
-  "store_id": 1,
-  "date": "2026-12-16",
-  "provider": "gemini",
-  "channel": "api",
-  "run_id": 135,
-  "asked": 6,
-  "no_answer": 6,
-  "needs_review": 0,
-  "our_mentions": 0,
-  "total_answers": 0,
-  "top_competitor": null,
-  "top_competitor_mentions": 0,
-  "area_mentions": 0,
-  "area_answers": 0,
-  "area_rate": null,
-  "no_area_mentions": 0,
-  "no_area_answers": 0,
-  "no_area_rate": null,
-  "web_search_answers": 0,
-  "competitors": [],
-  "our_answer_ids": [],
-  "text": "Today, Gemini (API) recorded 0 total responses. Among these, 0 answers explicitly named Handworks, representing 0 of the total count.",
-  "text_source": "ai",
-  "note": null,
-  "core_mentions": 0,
-  "core_answers": 0,
-  "daily_mentions": 0,
-  "daily_answers": 0,
-  "label": "Gemini (API)"
- },
- "comparison": [
-  "Compared with the previous run on 2026-12-14:",
-  "Handworks named in 0 of 0 answers (n/a), previously 0 of 12 (0%): not comparable (no counted answers on one of the days).",
-  "Top competitor none in 0 of 0; previously Milligram in 5 of 12 (different store).",
-  "Questions naming an area: 0 of 0, previously 0 of 5: not comparable (no counted answers on one of the days).",
-  "Questions not naming an area: 0 of 0, previously 0 of 7: not comparable (no counted answers on one of the days).",
-  "No answer: 6 of 6 asked (previously 0 of 12); set aside for review: 0 (previously 0)."
- ],
- "comparison_id": [
-  "Dibandingkan dengan shift sebelumnya (2026-12-14):",
-  "Handworks disebut di 0 dari 0 jawaban (n/a), sebelumnya 0 dari 12 (0%): tidak bisa dibandingkan (tidak ada jawaban terhitung di salah satu hari).",
-  "Kompetitor teratas tidak ada di 0 dari 0; sebelumnya Milligram di 5 dari 12 (toko berbeda).",
-  "Pertanyaan yang menyebut area: 0 dari 0, sebelumnya 0 dari 5: tidak bisa dibandingkan (tidak ada jawaban terhitung di salah satu hari).",
-  "Pertanyaan lain: 0 dari 0, sebelumnya 0 dari 7: tidak bisa dibandingkan (tidak ada jawaban terhitung di salah satu hari).",
-  "Tanpa jawaban: 6 dari 6 (sebelumnya 0 dari 12); disisihkan untuk dicek: 0 (sebelumnya 0)."
- ],
+ "summary": null,
+ "comparison": [],
+ "comparison_id": [],
  "answers": [
   {
    "id": 507,
