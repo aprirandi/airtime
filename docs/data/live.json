@@ -5,7 +5,7 @@
  "run_date": "2026-12-17",
  "run_id": 137,
  "started_at": "2026-12-17T01:24:51+00:00",
- "updated_at": "2026-12-17T01:25:03+00:00",
+ "updated_at": "2026-12-17T01:32:24+00:00",
  "steps": [
   {
    "step": 1,
@@ -32,7 +32,7 @@
    "agent": "asker",
    "title": "Asking Gemini",
    "title_id": "Bertanya ke Gemini",
-   "status": "working"
+   "status": "done"
   },
   {
    "step": 4,
@@ -41,7 +41,7 @@
    "agent": "analyst",
    "title": "Reading the answers",
    "title_id": "Membaca jawaban",
-   "status": "todo"
+   "status": "working"
   },
   {
    "step": 5,
@@ -71,13 +71,17 @@
    "status": "todo"
   }
  ],
- "current": "ask_questions",
- "progress": null,
- "last_event": "Asking Gemini.",
- "last_event_id": "Bertanya ke Gemini.",
+ "current": "extract_mentions",
+ "progress": {
+  "done": 0,
+  "total": 6,
+  "unit": "answers read"
+ },
+ "last_event": "Reading the answer to \"Best stationery shops in Melbourne\".",
+ "last_event_id": "Membaca jawaban untuk \"Best stationery shops in Melbourne\".",
  "agents": [
   "asker",
   "analyst"
  ],
- "agent_now": "asker"
+ "agent_now": "analyst"
 }
