@@ -5,7 +5,7 @@
  "run_date": "2026-12-20",
  "run_id": 140,
  "started_at": "2026-12-19T23:00:14+00:00",
- "updated_at": "2026-12-19T23:00:22+00:00",
+ "updated_at": "2026-12-19T23:08:09+00:00",
  "steps": [
   {
    "step": 1,
@@ -32,7 +32,7 @@
    "agent": "asker",
    "title": "Asking Gemini",
    "title_id": "Bertanya ke Gemini",
-   "status": "working"
+   "status": "done"
   },
   {
    "step": 4,
@@ -41,7 +41,7 @@
    "agent": "analyst",
    "title": "Reading the answers",
    "title_id": "Membaca jawaban",
-   "status": "todo"
+   "status": "working"
   },
   {
    "step": 5,
@@ -71,13 +71,17 @@
    "status": "todo"
   }
  ],
- "current": "ask_questions",
- "progress": null,
- "last_event": "Asking Gemini.",
- "last_event_id": "Bertanya ke Gemini.",
+ "current": "extract_mentions",
+ "progress": {
+  "done": 4,
+  "total": 11,
+  "unit": "answers read"
+ },
+ "last_event": "Reading the answer to \"Looking for beginner calligraphy sets and a modern desk accessory for studying in Brighton.\".",
+ "last_event_id": "Membaca jawaban untuk \"Looking for beginner calligraphy sets and a modern desk accessory for studying in Brighton.\".",
  "agents": [
   "asker",
   "analyst"
  ],
- "agent_now": "asker"
+ "agent_now": "analyst"
 }
