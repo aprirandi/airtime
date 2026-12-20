@@ -5,7 +5,7 @@
  "run_date": "2026-12-21",
  "run_id": 141,
  "started_at": "2026-12-20T23:33:06+00:00",
- "updated_at": "2026-12-20T23:33:35+00:00",
+ "updated_at": "2026-12-20T23:41:03+00:00",
  "steps": [
   {
    "step": 1,
@@ -73,14 +73,14 @@
  ],
  "current": "ask_questions",
  "progress": {
-  "done": 3,
+  "done": 7,
   "total": 12,
   "unit": "questions asked",
-  "ok": 3,
+  "ok": 7,
   "no_answer": 0
  },
- "last_event": "Asked \"Unique gift shops in Prahran or Brighton Melbourne\" (try 1): answered.",
- "last_event_id": "Bertanya \"Unique gift shops in Prahran or Brighton Melbourne\" (percobaan 1): dijawab.",
+ "last_event": "Asked \"Where can I find a thank you card and a cheerful greeting card in Australia for my teacher?\" (try 1): answered.",
+ "last_event_id": "Bertanya \"Where can I find a thank you card and a cheerful greeting card in Australia for my teacher?\" (percobaan 1): dijawab.",
  "agents": [
   "asker",
   "analyst"
