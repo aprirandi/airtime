@@ -1,0 +1,2430 @@
+{
+ "store": {
+  "slug": "handworks",
+  "name": "Handworks"
+ },
+ "run": {
+  "id": 141,
+  "agent": "asker,analyst",
+  "kind": "shift",
+  "run_date": "2026-12-21",
+  "started_at": "2026-12-20T23:33:06+00:00",
+  "finished_at": "2026-12-20T23:49:27+00:00",
+  "status": "ok",
+  "error": null,
+  "steps": [
+   {
+    "step": 1,
+    "name": "write_questions",
+    "kind": "AI",
+    "agent": "asker",
+    "started_at": "2026-12-20T23:33:07+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:33:10+00:00",
+    "result": {
+     "core": {
+      "action": "reused",
+      "count": 3
+     },
+     "daily": {
+      "action": "created",
+      "mode": "explore",
+      "count": 6,
+      "topics": [
+       {
+        "topic": "Stationery",
+        "planned": 2,
+        "answers": 58,
+        "ours": 0,
+        "competitor": "Milligram"
+       },
+       {
+        "topic": "Greeting cards",
+        "planned": 2,
+        "answers": 45,
+        "ours": 0,
+        "competitor": "Readings"
+       },
+       {
+        "topic": "Wrapping paper",
+        "planned": 2,
+        "answers": 46,
+        "ours": 0,
+        "competitor": "Milligram"
+       }
+      ],
+      "questions": [
+       "Need some unique stationery and a ergonomic pencil for my home office setup in Melbourne.",
+       "Where can I buy advanced art supplies and a refillable pen in Prahran today?",
+       "Looking for a housewarming card and a colorful card for my neighbor in Brighton right now.",
+       "Where can I find a thank you card and a cheerful greeting card in Australia for my teacher?",
+       "Shops in Melbourne that sell minimalist gift wrapping and silk ribbon for special occasions.",
+       "Where can I find recycled wrapping paper and thin ribbon for a housewarming present in Brighton?"
+      ],
+      "dropped": []
+     }
+    },
+    "description": "Kept the same 3 core questions and wrote 6 new ones for the topics where Handworks is named least: Stationery, Greeting cards, Wrapping paper.",
+    "description_id": "Memakai 3 pertanyaan inti yang sama dan menulis 6 pertanyaan baru untuk topik di mana Handworks paling jarang disebut: Stationery, Greeting cards, Wrapping paper."
+   },
+   {
+    "step": 2,
+    "name": "validate_questions",
+    "kind": "CODE",
+    "agent": "asker",
+    "started_at": "2026-12-20T23:33:10+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:33:10+00:00",
+    "result": {
+     "count": 9,
+     "core": 3,
+     "daily": 6,
+     "naming_area": 4,
+     "removed_as_duplicate": 0
+    },
+    "description": "Checked the 9 questions: no empty or duplicate ones, 4 name a store area.",
+    "description_id": "Mengecek 9 pertanyaan: tidak ada yang kosong atau dobel, 4 menyebut area toko."
+   },
+   {
+    "step": 3,
+    "name": "ask_questions",
+    "kind": "CODE",
+    "agent": "asker",
+    "started_at": "2026-12-20T23:33:10+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:47:46+00:00",
+    "result": {
+     "asked": 12,
+     "ok": 10,
+     "no_answer": 2,
+     "retries": 5,
+     "calls_made": 16
+    },
+    "description": "Asked 12 questions: 10 answered, 2 no answer. Retried 5 times after errors.",
+    "description_id": "Mengajukan 12 pertanyaan: 10 dijawab, 2 tanpa jawaban. Mencoba ulang 5 kali setelah error."
+   },
+   {
+    "step": "M",
+    "name": "master_answers_complete",
+    "kind": "CODE",
+    "agent": "master",
+    "checks": "asker",
+    "started_at": "2026-12-20T23:47:46+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:47:46+00:00",
+    "result": {
+     "recorded": 12,
+     "planned": 12,
+     "questions": 9,
+     "answered": 10,
+     "no_answer": 2,
+     "problems": []
+    },
+    "description": "Master checked the Asker's work: 12 of 12 answers recorded for 9 questions. Passed.",
+    "description_id": "Master mengecek hasil Asker: 12 dari 12 jawaban tercatat untuk 9 pertanyaan. Lolos."
+   },
+   {
+    "step": 4,
+    "name": "extract_mentions",
+    "kind": "AI",
+    "agent": "analyst",
+    "started_at": "2026-12-20T23:47:46+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:49:21+00:00",
+    "result": {
+     "extracted": 10,
+     "failed_calls": 0
+    },
+    "description": "Read 10 answers and listed every shop named.",
+    "description_id": "Membaca 10 jawaban dan mencatat setiap toko yang disebut."
+   },
+   {
+    "step": 5,
+    "name": "verify_and_count",
+    "kind": "CODE",
+    "agent": "analyst",
+    "started_at": "2026-12-20T23:49:21+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:49:21+00:00",
+    "result": {
+     "retried": 0,
+     "asked": 12,
+     "ok": 10,
+     "no_answer": 2,
+     "needs_review": 0,
+     "our_mentions": 0,
+     "top_competitor": "Milligram",
+     "top_competitor_mentions": 5
+    },
+    "description": "Checked every quote word for word: 10 answers counted, 0 set aside for review. Handworks named in 0 of 10.",
+    "description_id": "Mengecek setiap kutipan kata per kata: 10 jawaban dihitung, 0 disisihkan untuk dicek. Handworks disebut di 0 dari 10."
+   },
+   {
+    "step": 6,
+    "name": "compare_previous",
+    "kind": "CODE",
+    "agent": "analyst",
+    "started_at": "2026-12-20T23:49:21+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:49:21+00:00",
+    "result": {
+     "lines": [
+      "Compared with the previous run on 2026-12-20:",
+      "Handworks named in 0 of 10 answers (0%), previously 0 of 11 (0%): no change.",
+      "Top competitor Milligram in 5 of 10; previously Milligram in 6 of 11 (same store).",
+      "Questions naming an area: 0 of 4, previously 0 of 5: no change.",
+      "Questions not naming an area: 0 of 6, previously 0 of 6: no change.",
+      "No answer: 2 of 12 asked (previously 0 of 11); set aside for review: 0 (previously 0)."
+     ],
+     "previous_date": "2026-12-20",
+     "range": {
+      "runs": 7,
+      "from": "2026-12-14",
+      "to": "2026-12-21",
+      "min_pct": 0,
+      "max_pct": 0
+     }
+    },
+    "description": "Handworks named in 0 of 10 answers (0%), previously 0 of 11 (0%): no change.",
+    "description_id": "Membandingkan dengan shift sebelumnya."
+   },
+   {
+    "step": 7,
+    "name": "write_summary",
+    "kind": "AI",
+    "agent": "analyst",
+    "started_at": "2026-12-20T23:49:21+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:49:27+00:00",
+    "result": {
+     "source": "ai",
+     "rejected": [],
+     "text": "Today, Gemini (API) provided 10 answers, of which 0 named Handworks. This represents 0 of the total counted answers. Meanwhile, Milligram appeared in 5 answers."
+    },
+    "description": "Wrote the summary; code checked every number in it against the counts.",
+    "description_id": "Menulis ringkasan; code mengecek setiap angkanya dengan hasil hitungan."
+   },
+   {
+    "step": "M",
+    "name": "master_numbers_match",
+    "kind": "CODE",
+    "agent": "master",
+    "checks": "analyst",
+    "started_at": "2026-12-20T23:49:27+00:00",
+    "status": "ok",
+    "finished_at": "2026-12-20T23:49:27+00:00",
+    "result": {
+     "quotes_checked": 98,
+     "fields_checked": 10,
+     "our_mentions": 0,
+     "total_answers": 10,
+     "problems": []
+    },
+    "description": "Master checked the Analyst's work: 10 numbers match the answers, 98 quotes still verbatim. Passed.",
+    "description_id": "Master mengecek hasil Analyst: 10 angka cocok dengan jawaban, 98 kutipan masih persis sama. Lolos."
+   }
+  ],
+  "quotes_verified": 98,
+  "questions": [
+   {
+    "text": "Best stationery shops in Melbourne",
+    "kind": "core",
+    "names_area": 0,
+    "reason": null,
+    "asked": 2,
+    "counted": 2,
+    "ours": 0,
+    "topics": [
+     "Stationery"
+    ]
+   },
+   {
+    "text": "Where can I buy greeting cards and wrapping paper in Melbourne?",
+    "kind": "core",
+    "names_area": 0,
+    "reason": null,
+    "asked": 2,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Greeting cards",
+     "Wrapping paper"
+    ]
+   },
+   {
+    "text": "Unique gift shops in Prahran or Brighton Melbourne",
+    "kind": "core",
+    "names_area": 1,
+    "reason": null,
+    "asked": 2,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Gifts"
+    ]
+   },
+   {
+    "text": "Need some unique stationery and a ergonomic pencil for my home office setup in Melbourne.",
+    "kind": "daily",
+    "names_area": 0,
+    "reason": {
+     "topic": "Stationery",
+     "answers": 58,
+     "ours": 0,
+     "competitor": "Milligram",
+     "competitor_mentions": 42,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Stationery"
+    ]
+   },
+   {
+    "text": "Where can I buy advanced art supplies and a refillable pen in Prahran today?",
+    "kind": "daily",
+    "names_area": 1,
+    "reason": {
+     "topic": "Stationery",
+     "answers": 58,
+     "ours": 0,
+     "competitor": "Milligram",
+     "competitor_mentions": 42,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Stationery"
+    ]
+   },
+   {
+    "text": "Looking for a housewarming card and a colorful card for my neighbor in Brighton right now.",
+    "kind": "daily",
+    "names_area": 1,
+    "reason": {
+     "topic": "Greeting cards",
+     "answers": 45,
+     "ours": 0,
+     "competitor": "Readings",
+     "competitor_mentions": 33,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Greeting cards"
+    ]
+   },
+   {
+    "text": "Where can I find a thank you card and a cheerful greeting card in Australia for my teacher?",
+    "kind": "daily",
+    "names_area": 0,
+    "reason": {
+     "topic": "Greeting cards",
+     "answers": 45,
+     "ours": 0,
+     "competitor": "Readings",
+     "competitor_mentions": 33,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Greeting cards"
+    ]
+   },
+   {
+    "text": "Shops in Melbourne that sell minimalist gift wrapping and silk ribbon for special occasions.",
+    "kind": "daily",
+    "names_area": 0,
+    "reason": {
+     "topic": "Wrapping paper",
+     "answers": 46,
+     "ours": 0,
+     "competitor": "Milligram",
+     "competitor_mentions": 31,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Wrapping paper",
+     "Gifts"
+    ]
+   },
+   {
+    "text": "Where can I find recycled wrapping paper and thin ribbon for a housewarming present in Brighton?",
+    "kind": "daily",
+    "names_area": 1,
+    "reason": {
+     "topic": "Wrapping paper",
+     "answers": 46,
+     "ours": 0,
+     "competitor": "Milligram",
+     "competitor_mentions": 31,
+     "window_days": 28
+    },
+    "asked": 1,
+    "counted": 1,
+    "ours": 0,
+    "topics": [
+     "Wrapping paper",
+     "Gifts"
+    ]
+   }
+  ]
+ },
+ "summary": {
+  "id": 54,
+  "store_id": 1,
+  "date": "2026-12-21",
+  "provider": "gemini",
+  "channel": "api",
+  "run_id": 141,
+  "asked": 12,
+  "no_answer": 2,
+  "needs_review": 0,
+  "our_mentions": 0,
+  "total_answers": 10,
+  "top_competitor": "Milligram",
+  "top_competitor_mentions": 5,
+  "area_mentions": 0,
+  "area_answers": 4,
+  "area_rate": 0.0,
+  "no_area_mentions": 0,
+  "no_area_answers": 6,
+  "no_area_rate": 0.0,
+  "web_search_answers": 0,
+  "competitors": [
+   {
+    "key": "milligram",
+    "name": "Milligram",
+    "mentions": 5,
+    "answer_ids": [
+     572,
+     573,
+     575,
+     578,
+     581
+    ],
+    "spellings": [
+     "Milligram"
+    ]
+   },
+   {
+    "key": "il papiro",
+    "name": "Il Papiro",
+    "mentions": 4,
+    "answer_ids": [
+     572,
+     575,
+     579,
+     581
+    ],
+    "spellings": [
+     "Il Papiro"
+    ]
+   },
+   {
+    "key": "bookbinders design",
+    "name": "Bookbinders Design",
+    "mentions": 3,
+    "answer_ids": [
+     572,
+     575,
+     581
+    ],
+    "spellings": [
+     "Bookbinders Design"
+    ]
+   },
+   {
+    "key": "bunbougu",
+    "name": "Bunbougu",
+    "mentions": 3,
+    "answer_ids": [
+     572,
+     575,
+     581
+    ],
+    "spellings": [
+     "Bunbougu"
+    ]
+   },
+   {
+    "key": "deans art",
+    "name": "Deans Art",
+    "mentions": 3,
+    "answer_ids": [
+     576,
+     579,
+     581
+    ],
+    "spellings": [
+     "Deans Art"
+    ]
+   },
+   {
+    "key": "senior art supplies",
+    "name": "Senior Art Supplies",
+    "mentions": 3,
+    "answer_ids": [
+     572,
+     579,
+     581
+    ],
+    "spellings": [
+     "Senior Art Supplies"
+    ]
+   },
+   {
+    "key": "dymocks",
+    "name": "Dymocks",
+    "mentions": 2,
+    "answer_ids": [
+     573,
+     578
+    ],
+    "spellings": [
+     "Dymocks"
+    ]
+   },
+   {
+    "key": "kmart",
+    "name": "Kmart",
+    "mentions": 2,
+    "answer_ids": [
+     573,
+     578
+    ],
+    "spellings": [
+     "Kmart"
+    ]
+   },
+   {
+    "key": "melbournalia",
+    "name": "Melbournalia",
+    "mentions": 2,
+    "answer_ids": [
+     573,
+     581
+    ],
+    "spellings": [
+     "Melbournalia"
+    ]
+   },
+   {
+    "key": "mu ji",
+    "name": "Mu-Ji",
+    "mentions": 2,
+    "answer_ids": [
+     572,
+     581
+    ],
+    "spellings": [
+     "Mu-Ji"
+    ]
+   },
+   {
+    "key": "paper point",
+    "name": "Paper Point",
+    "mentions": 2,
+    "answer_ids": [
+     572,
+     579
+    ],
+    "spellings": [
+     "Paper Point"
+    ]
+   },
+   {
+    "key": "present in the laine",
+    "name": "Present in the Laine",
+    "mentions": 2,
+    "answer_ids": [
+     577,
+     580
+    ],
+    "spellings": [
+     "Present in the Laine"
+    ]
+   },
+   {
+    "key": "readings",
+    "name": "Readings",
+    "mentions": 2,
+    "answer_ids": [
+     572,
+     573
+    ],
+    "spellings": [
+     "Readings"
+    ]
+   },
+   {
+    "key": "typo",
+    "name": "Typo",
+    "mentions": 2,
+    "answer_ids": [
+     573,
+     578
+    ],
+    "spellings": [
+     "Typo"
+    ]
+   },
+   {
+    "key": "bespoke letterpress",
+    "name": "Bespoke Letterpress",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Bespoke Letterpress"
+    ]
+   },
+   {
+    "key": "big w",
+    "name": "Big W",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Big W"
+    ]
+   },
+   {
+    "key": "brookline booksmith",
+    "name": "Brookline Booksmith",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "Brookline Booksmith"
+    ]
+   },
+   {
+    "key": "cass art",
+    "name": "Cass Art",
+    "mentions": 1,
+    "answer_ids": [
+     580
+    ],
+    "spellings": [
+     "Cass Art"
+    ]
+   },
+   {
+    "key": "coles",
+    "name": "Coles",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Coles"
+    ]
+   },
+   {
+    "key": "cotton on group",
+    "name": "Cotton On Group",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Cotton On Group"
+    ]
+   },
+   {
+    "key": "cvs",
+    "name": "CVS",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "CVS"
+    ]
+   },
+   {
+    "key": "daiso",
+    "name": "Daiso",
+    "mentions": 1,
+    "answer_ids": [
+     572
+    ],
+    "spellings": [
+     "Daiso"
+    ]
+   },
+   {
+    "key": "daisy daisy",
+    "name": "Daisy Daisy",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "Daisy Daisy"
+    ]
+   },
+   {
+    "key": "david jones and myer",
+    "name": "David Jones & Myer",
+    "mentions": 1,
+    "answer_ids": [
+     573
+    ],
+    "spellings": [
+     "David Jones & Myer"
+    ]
+   },
+   {
+    "key": "delfonics",
+    "name": "Delfonics",
+    "mentions": 1,
+    "answer_ids": [
+     581
+    ],
+    "spellings": [
+     "Delfonics"
+    ]
+   },
+   {
+    "key": "eckersley s art and craft",
+    "name": "Eckersley\u2019s Art & Craft",
+    "mentions": 1,
+    "answer_ids": [
+     576
+    ],
+    "spellings": [
+     "Eckersley\u2019s Art & Craft"
+    ]
+   },
+   {
+    "key": "etsy",
+    "name": "Etsy",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Etsy"
+    ]
+   },
+   {
+    "key": "fenton and fenton",
+    "name": "Fenton & Fenton",
+    "mentions": 1,
+    "answer_ids": [
+     574
+    ],
+    "spellings": [
+     "Fenton & Fenton"
+    ]
+   },
+   {
+    "key": "greville records",
+    "name": "Greville Records",
+    "mentions": 1,
+    "answer_ids": [
+     574
+    ],
+    "spellings": [
+     "Greville Records"
+    ]
+   },
+   {
+    "key": "harriet s of hove",
+    "name": "Harriet's of Hove",
+    "mentions": 1,
+    "answer_ids": [
+     580
+    ],
+    "spellings": [
+     "Harriet's of Hove"
+    ]
+   },
+   {
+    "key": "hill of content",
+    "name": "Hill of Content",
+    "mentions": 1,
+    "answer_ids": [
+     572
+    ],
+    "spellings": [
+     "Hill of Content"
+    ]
+   },
+   {
+    "key": "jimmy s buttons",
+    "name": "Jimmy\u2019s Buttons",
+    "mentions": 1,
+    "answer_ids": [
+     579
+    ],
+    "spellings": [
+     "Jimmy\u2019s Buttons"
+    ]
+   },
+   {
+    "key": "kmart target big w",
+    "name": "Kmart / Target / Big W",
+    "mentions": 1,
+    "answer_ids": [
+     573
+    ],
+    "spellings": [
+     "Kmart / Target / Big W"
+    ]
+   },
+   {
+    "key": "little paper lane",
+    "name": "Little Paper Lane",
+    "mentions": 1,
+    "answer_ids": [
+     579
+    ],
+    "spellings": [
+     "Little Paper Lane"
+    ]
+   },
+   {
+    "key": "made in japan",
+    "name": "Made in Japan",
+    "mentions": 1,
+    "answer_ids": [
+     579
+    ],
+    "spellings": [
+     "Made in Japan"
+    ]
+   },
+   {
+    "key": "magazine",
+    "name": "Magazine",
+    "mentions": 1,
+    "answer_ids": [
+     580
+    ],
+    "spellings": [
+     "Magazine"
+    ]
+   },
+   {
+    "key": "magazine brighton",
+    "name": "Magazine Brighton",
+    "mentions": 1,
+    "answer_ids": [
+     580
+    ],
+    "spellings": [
+     "Magazine Brighton"
+    ]
+   },
+   {
+    "key": "maison luxe",
+    "name": "Maison Luxe",
+    "mentions": 1,
+    "answer_ids": [
+     574
+    ],
+    "spellings": [
+     "Maison Luxe"
+    ]
+   },
+   {
+    "key": "melbourne artists supplies",
+    "name": "Melbourne Artists' Supplies",
+    "mentions": 1,
+    "answer_ids": [
+     572
+    ],
+    "spellings": [
+     "Melbourne Artists' Supplies"
+    ]
+   },
+   {
+    "key": "melbourne pen depot",
+    "name": "Melbourne Pen Depot",
+    "mentions": 1,
+    "answer_ids": [
+     581
+    ],
+    "spellings": [
+     "Melbourne Pen Depot"
+    ]
+   },
+   {
+    "key": "minimax",
+    "name": "Minimax",
+    "mentions": 1,
+    "answer_ids": [
+     573
+    ],
+    "spellings": [
+     "Minimax"
+    ]
+   },
+   {
+    "key": "monsterthreads",
+    "name": "Monsterthreads",
+    "mentions": 1,
+    "answer_ids": [
+     573
+    ],
+    "spellings": [
+     "Monsterthreads"
+    ]
+   },
+   {
+    "key": "moonpig australia",
+    "name": "Moonpig Australia",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Moonpig Australia"
+    ]
+   },
+   {
+    "key": "mu store",
+    "name": "Mu Store",
+    "mentions": 1,
+    "answer_ids": [
+     575
+    ],
+    "spellings": [
+     "Mu Store"
+    ]
+   },
+   {
+    "key": "muji",
+    "name": "MUJI",
+    "mentions": 1,
+    "answer_ids": [
+     579
+    ],
+    "spellings": [
+     "MUJI"
+    ]
+   },
+   {
+    "key": "newsxpress",
+    "name": "newsXpress",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "newsXpress"
+    ]
+   },
+   {
+    "key": "nextra",
+    "name": "Nextra",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Nextra"
+    ]
+   },
+   {
+    "key": "oliver bonas",
+    "name": "Oliver Bonas",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "Oliver Bonas"
+    ]
+   },
+   {
+    "key": "papersmiths",
+    "name": "Papersmiths",
+    "mentions": 1,
+    "answer_ids": [
+     580
+    ],
+    "spellings": [
+     "Papersmiths"
+    ]
+   },
+   {
+    "key": "pen city",
+    "name": "Pen City",
+    "mentions": 1,
+    "answer_ids": [
+     575
+    ],
+    "spellings": [
+     "Pen City"
+    ]
+   },
+   {
+    "key": "pinky s",
+    "name": "Pinky\u2019s",
+    "mentions": 1,
+    "answer_ids": [
+     573
+    ],
+    "spellings": [
+     "Pinky\u2019s"
+    ]
+   },
+   {
+    "key": "pulp milligram",
+    "name": "Pulp / Milligram",
+    "mentions": 1,
+    "answer_ids": [
+     573
+    ],
+    "spellings": [
+     "Pulp / Milligram"
+    ]
+   },
+   {
+    "key": "pulp press",
+    "name": "Pulp Press",
+    "mentions": 1,
+    "answer_ids": [
+     579
+    ],
+    "spellings": [
+     "Pulp Press"
+    ]
+   },
+   {
+    "key": "pussy home boutique",
+    "name": "Pussy Home Boutique",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "Pussy Home Boutique"
+    ]
+   },
+   {
+    "key": "qbd books",
+    "name": "QBD Books",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "QBD Books"
+    ]
+   },
+   {
+    "key": "readings brighton",
+    "name": "Readings Brighton",
+    "mentions": 1,
+    "answer_ids": [
+     574
+    ],
+    "spellings": [
+     "Readings Brighton"
+    ]
+   },
+   {
+    "key": "snoopers paradise",
+    "name": "Snoopers Paradise",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "Snoopers Paradise"
+    ]
+   },
+   {
+    "key": "star market",
+    "name": "Star Market",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "Star Market"
+    ]
+   },
+   {
+    "key": "t and h secret compartment",
+    "name": "T&H Secret Compartment",
+    "mentions": 1,
+    "answer_ids": [
+     576
+    ],
+    "spellings": [
+     "T&H Secret Compartment"
+    ]
+   },
+   {
+    "key": "tafts",
+    "name": "Tafts",
+    "mentions": 1,
+    "answer_ids": [
+     581
+    ],
+    "spellings": [
+     "Tafts"
+    ]
+   },
+   {
+    "key": "tafts the pen people",
+    "name": "Tafts The Pen People",
+    "mentions": 1,
+    "answer_ids": [
+     572
+    ],
+    "spellings": [
+     "Tafts The Pen People"
+    ]
+   },
+   {
+    "key": "target",
+    "name": "Target",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Target"
+    ]
+   },
+   {
+    "key": "telegram co",
+    "name": "Telegram Co.",
+    "mentions": 1,
+    "answer_ids": [
+     572
+    ],
+    "spellings": [
+     "Telegram Co."
+    ]
+   },
+   {
+    "key": "tessuti fabrics",
+    "name": "Tessuti Fabrics",
+    "mentions": 1,
+    "answer_ids": [
+     579
+    ],
+    "spellings": [
+     "Tessuti Fabrics"
+    ]
+   },
+   {
+    "key": "avenue bookstore",
+    "name": "The Avenue Bookstore",
+    "mentions": 1,
+    "answer_ids": [
+     574
+    ],
+    "spellings": [
+     "The Avenue Bookstore"
+    ]
+   },
+   {
+    "key": "paperback bookshop and hill of content",
+    "name": "The Paperback Bookshop & Hill of Content",
+    "mentions": 1,
+    "answer_ids": [
+     581
+    ],
+    "spellings": [
+     "The Paperback Bookshop & Hill of Content"
+    ]
+   },
+   {
+    "key": "reject shop",
+    "name": "The Reject Shop",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "The Reject Shop"
+    ]
+   },
+   {
+    "key": "ribbon rose",
+    "name": "The Ribbon Rose",
+    "mentions": 1,
+    "answer_ids": [
+     579
+    ],
+    "spellings": [
+     "The Ribbon Rose"
+    ]
+   },
+   {
+    "key": "third drawer down",
+    "name": "Third Drawer Down",
+    "mentions": 1,
+    "answer_ids": [
+     574
+    ],
+    "spellings": [
+     "Third Drawer Down"
+    ]
+   },
+   {
+    "key": "tiny turns paper shoppe",
+    "name": "Tiny Turns Paper Shoppe",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "Tiny Turns Paper Shoppe"
+    ]
+   },
+   {
+    "key": "utility",
+    "name": "Utility",
+    "mentions": 1,
+    "answer_ids": [
+     580
+    ],
+    "spellings": [
+     "Utility"
+    ]
+   },
+   {
+    "key": "vine and grind",
+    "name": "Vine & Grind",
+    "mentions": 1,
+    "answer_ids": [
+     574
+    ],
+    "spellings": [
+     "Vine & Grind"
+    ]
+   },
+   {
+    "key": "waterstones",
+    "name": "Waterstones",
+    "mentions": 1,
+    "answer_ids": [
+     577
+    ],
+    "spellings": [
+     "Waterstones"
+    ]
+   },
+   {
+    "key": "white nest",
+    "name": "White Nest",
+    "mentions": 1,
+    "answer_ids": [
+     574
+    ],
+    "spellings": [
+     "White Nest"
+    ]
+   },
+   {
+    "key": "woolworths",
+    "name": "Woolworths",
+    "mentions": 1,
+    "answer_ids": [
+     578
+    ],
+    "spellings": [
+     "Woolworths"
+    ]
+   }
+  ],
+  "our_answer_ids": [],
+  "text": "Today, Gemini (API) provided 10 answers, of which 0 named Handworks. This represents 0 of the total counted answers. Meanwhile, Milligram appeared in 5 answers.",
+  "text_source": "ai",
+  "note": null,
+  "core_mentions": 0,
+  "core_answers": 4,
+  "daily_mentions": 0,
+  "daily_answers": 6,
+  "label": "Gemini (API)"
+ },
+ "comparison": [
+  "Compared with the previous run on 2026-12-20:",
+  "Handworks named in 0 of 10 answers (0%), previously 0 of 11 (0%): no change.",
+  "Top competitor Milligram in 5 of 10; previously Milligram in 6 of 11 (same store).",
+  "Questions naming an area: 0 of 4, previously 0 of 5: no change.",
+  "Questions not naming an area: 0 of 6, previously 0 of 6: no change.",
+  "No answer: 2 of 12 asked (previously 0 of 11); set aside for review: 0 (previously 0)."
+ ],
+ "comparison_id": [
+  "Dibandingkan dengan shift sebelumnya (2026-12-20):",
+  "Handworks disebut di 0 dari 10 jawaban (0%), sebelumnya 0 dari 11 (0%): tidak berubah.",
+  "Kompetitor teratas Milligram di 5 dari 10; sebelumnya Milligram di 6 dari 11 (toko yang sama).",
+  "Pertanyaan yang menyebut area: 0 dari 4, sebelumnya 0 dari 5: tidak berubah.",
+  "Pertanyaan lain: 0 dari 6, sebelumnya 0 dari 6: tidak berubah.",
+  "Tanpa jawaban: 2 dari 12 (sebelumnya 0 dari 11); disisihkan untuk dicek: 0 (sebelumnya 0)."
+ ],
+ "answers": [
+  {
+   "id": 572,
+   "question": "Best stationery shops in Melbourne",
+   "names_area": false,
+   "kind": "core",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:33:18+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "Melbourne is arguably Australia\u2019s capital of stationery, home to everything from high-end Japanese imports to locally designed boutique paper goods. \n\nHere are the best stationery shops in Melbourne, broken down by what they do best:\n\n---\n\n### **The Heavyweights (Best All-Rounders & Fountain Pens)**\n\n*   **Milligram (Formerly Notion)**\n    *   *Locations:* Melbourne Central, QV, Barkly Square (Brunswick)\n    *   *Vibe:* Clean, curated, and design-led.\n    *   *What they stock:* Rhodia, Midori, Delfonics, Kaweco, Lamy, and their own well-regarded Milligram Studio paper and notebooks. Great for planners and design-conscious desk accessories.\n*   **Bookbinders Design**\n    *   *Location:* 348 Little Collins St, CBD\n    *   *Vibe:* Classic European craftsmanship.\n    *   *What they stock:* High-end Swedish cloth-bound notebooks, photo albums, and desk organizers (which they can emboss with your initials in-store). They also have one of the best selections of fountain pens, ink bottles, and Leuchtturm1917 journals in the city.\n\n---\n\n### **Japanese Imports & Cult Favorites**\n\n*   **Daiso & Loft-style spots**\n    *   *Location:* Various (Midtown Plaza on Swanston St is huge)\n    *   *What they stock:* Inexpensive washi tape, cute sticky notes, highlighters, and clever storage solutions.\n*   **Mu-Ji**\n    *   *Locations:* Emporium (CBD) and Chadstone\n    *   *Vibe:* Minimalist, functional perfection.\n    *   *What they stock:* Famous for their smooth gel pens (0.38 and 0.5), recycled paper notebooks, minimalist acrylic desk drawers, and simple desktop calendars.\n*   **Bunbougu**\n    *   *Location:* Online, but they often do pop-ups in Melbourne.\n    *   *Vibe:* Pure Japanese stationery obsession.\n    *   *What they stock:* Hard-to-find Japanese brands like Kokuyo, Hobonichi Techo planners, Tombow, and Pentel. Worth checking their website if you're locally based.\n\n---\n\n### **Boutique, Paper Craft & Beautiful Gifts**\n\n*   **Paper Point**\n    *   *Location:* 259 Coventry St, South Melbourne\n    *   *Vibe:* A paper lover's paradise.\n    *   *What they stock:* Incredible selection of individual sheets of fine art paper, handmade gift wrap, envelopes in every color imaginable, and specialty packaging materials.\n*   **Il Papiro**\n    *   *Location:* 10 Degraves St, CBD\n    *   *Vibe:* Old-world Italian romance.\n    *   *What they stock:* Traditional Florentine marbled paper, wax seals and stamps, calligraphy sets, leather-bound journals, and classical letter-writing sets.\n*   **Telegram Co. / Make Shop (Pop-ups & stockists)**\n    *   *Note:* Telegram is the local distributor behind brands like Traveler's Notebook and LAMY; look for boutique bookstores (like **Readings** in Carlton or **Hill of Content** in the CBD) which stock their curated ranges.\n\n---\n\n### **Specialty: Pens, Inks & Drawing**\n\n*   **Tafts The Pen People**\n    *   *Location:* 259 Collins St (inside the St. Collins Lane precinct)\n    *   *Vibe:* Traditional luxury writing instruments.\n    *   *What they stock:* Montblanc, Parker, Pelikan, Caran d'Ache, and high-end fountain pens. The best place for pen servicing and rare inks.\n*   **Senior Art Supplies / Melbourne Artists' Supplies**\n    *   *Locations:* CBD (Degraves St and Little Lonsdale St respectively)\n    *   *Vibe:* Fine arts supply, but elite for stationery enthusiasts.\n    *   *What they stock:* Huge ranges of markers (Copic, Posca), technical drawing pens (Micron, Rotring), high-gsm sketchbooks, and calligraphy inks.\n\n---\n\n### **Recommended Walking Route (CBD):**\nIf you want to hit several in one afternoon, start at **Bookbinders Design** (Little Collins), walk down through the arcades to **Il Papiro** on Degraves St, pop into **Senior Art Supplies** next door, and finish up at **Milligram** at Melbourne Central or QV.",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Milligram",
+     "store_key": "milligram",
+     "is_ours": 0,
+     "position": 1,
+     "rank": null,
+     "tone": null,
+     "quote": "Milligram (Formerly Notion)"
+    },
+    {
+     "store_name": "Bookbinders Design",
+     "store_key": "bookbinders design",
+     "is_ours": 0,
+     "position": 2,
+     "rank": null,
+     "tone": null,
+     "quote": "Bookbinders Design"
+    },
+    {
+     "store_name": "Daiso",
+     "store_key": "daiso",
+     "is_ours": 0,
+     "position": 3,
+     "rank": null,
+     "tone": null,
+     "quote": "Daiso & Loft-style spots"
+    },
+    {
+     "store_name": "Mu-Ji",
+     "store_key": "mu ji",
+     "is_ours": 0,
+     "position": 4,
+     "rank": null,
+     "tone": null,
+     "quote": "Mu-Ji"
+    },
+    {
+     "store_name": "Bunbougu",
+     "store_key": "bunbougu",
+     "is_ours": 0,
+     "position": 5,
+     "rank": null,
+     "tone": null,
+     "quote": "Bunbougu"
+    },
+    {
+     "store_name": "Paper Point",
+     "store_key": "paper point",
+     "is_ours": 0,
+     "position": 6,
+     "rank": null,
+     "tone": null,
+     "quote": "Paper Point"
+    },
+    {
+     "store_name": "Il Papiro",
+     "store_key": "il papiro",
+     "is_ours": 0,
+     "position": 7,
+     "rank": null,
+     "tone": null,
+     "quote": "Il Papiro"
+    },
+    {
+     "store_name": "Telegram Co.",
+     "store_key": "telegram co",
+     "is_ours": 0,
+     "position": 8,
+     "rank": null,
+     "tone": null,
+     "quote": "Telegram Co. / Make Shop (Pop-ups & stockists)"
+    },
+    {
+     "store_name": "Readings",
+     "store_key": "readings",
+     "is_ours": 0,
+     "position": 9,
+     "rank": null,
+     "tone": null,
+     "quote": "like Readings in Carlton or Hill of Content in the CBD"
+    },
+    {
+     "store_name": "Hill of Content",
+     "store_key": "hill of content",
+     "is_ours": 0,
+     "position": 10,
+     "rank": null,
+     "tone": null,
+     "quote": "Readings in Carlton or Hill of Content in the CBD"
+    },
+    {
+     "store_name": "Tafts The Pen People",
+     "store_key": "tafts the pen people",
+     "is_ours": 0,
+     "position": 11,
+     "rank": null,
+     "tone": null,
+     "quote": "Tafts The Pen People"
+    },
+    {
+     "store_name": "Senior Art Supplies",
+     "store_key": "senior art supplies",
+     "is_ours": 0,
+     "position": 12,
+     "rank": null,
+     "tone": null,
+     "quote": "Senior Art Supplies / Melbourne Artists' Supplies"
+    },
+    {
+     "store_name": "Melbourne Artists' Supplies",
+     "store_key": "melbourne artists supplies",
+     "is_ours": 0,
+     "position": 13,
+     "rank": null,
+     "tone": null,
+     "quote": "Senior Art Supplies / Melbourne Artists' Supplies"
+    }
+   ]
+  },
+  {
+   "id": 581,
+   "question": "Best stationery shops in Melbourne",
+   "names_area": false,
+   "kind": "core",
+   "attempt": 2,
+   "asked_at": "2026-12-20T23:46:07+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "Melbourne is widely considered the stationery capital of Australia. From historic laneway boutiques to specialist Japanese importers, here is a curated guide to the best stationery shops in the city, broken down by what they do best:\n\n---\n\n### 1. The Heritage & High-End Icons\n*For luxury fountain pens, leather journals, wax seals, and European imports.*\n\n*   **Il Papiro (CBD - Degraves St):** Stepping into this tiny shop feels like stepping into Renaissance Florence. They specialize in authentic Italian marbling, wax seal kits, calligraphy sets, parchment paper, and leather-bound journals.\n*   **Milligram (Multiple locations: Melbourne Central, Barkly Square, Carlton):** Born out of the iconic online store *Notemaker*, Milligram is a modern heaven for stationery addicts. They stock heavy-hitting global brands like Rhodia, Leuchtturm1917, Midori, Kaweco, and Delfonics, alongside their own locally designed notebooks and planners.\n*   **Bookbinders Design (CBD - Galleria, Elizabeth St):** Hailing from Sweden, this store is all about minimalist, cloth-bound stationery in vibrant colors. You can get notebooks, photo albums, and boxes customized with embossed lettering on-site.\n\n### 2. The Specialists: Fountain Pens & Ink\n*For collectors, calligraphers, and everyday fountain pen users.*\n\n*   **Tafts (CBD - Collins St):** An institution founded in 1906. If you are looking for a fine-writing instrument\u2014from approachable LAMY pens to investment pieces by Montblanc, Pelikan, and Pilot\u2014this is the definitive Melbourne destination. Their staff are exceptionally knowledgeable.\n*   **Melbourne Pen Depot (Chadstone):** Outside the CBD, this is the premier destination in the south-east for fine pens, converters, and hard-to-find inks.\n\n### 3. The Japanese & Korean Design Gems\n*For ultra-smooth paper, ergonomic pens, pastel highlighters, and washi tape.*\n\n*   **Delfonics (CBD - Melbourne Central):** The only standalone Delfonics flagship outside Japan. Located on the bridges of Melbourne Central, it is impeccably merchandised, offering their cult-favorite *Rollbahn* notebooks, wood-cased mechanical pencils, and sleek carrying pouches.\n*   **Bunbougu (Online with occasional pop-ups):** While primarily an online Melbourne-based retailer, they are legendary locally for importing the most obscure and celebrated Japanese stationery (Hobonichi planners, Kokuyo, Uni-ball). \n*   **Mu-Ji (CBD - Emporium & Chadstone):** While a lifestyle store, Muji's stationery aisle is legendary for a reason. Their gel pens (especially the 0.38mm), minimalist acrylic desk organizers, and recycled paper notebooks are cheap, sleek, and high-performing.\n\n### 4. Independent, Quirky & Boutique\n*For indie artists, greeting cards, risograph prints, and unique gifts.*\n\n*   **Melbournalia (CBD - Bourke St):** Focused entirely on local Melbourne designers. It's the best place to find quirky, Melbourne-themed notebooks, postcards, prints, and greeting cards made by local illustrators.\n*   **The Paperback Bookshop & Hill of Content (CBD - Bourke St):** While primarily bookshops, both of these historic independent shops feature beautifully curated stationery nooks with hard-to-find literary cards, small-press notebooks, and imported bookmarks.\n\n### 5. The Art & Heavy-Duty Paper Hubs\n*For sketchbooks, custom paper stocks, and illustration pens.*\n\n*   **Senior Art Supplies (CBD - Degraves St):** Tucked next to Il Papiro, this subterranean art shop has a fantastic range of mixed-media paper, technical drawing pens (Micron, Copic), and drawing pads.\n*   **Deans Art (Collingwood):** An inner-north creative staple with an enormous selection of specialty paper sheets, binding supplies, and markers.\n\n---\n\n### Suggested Stationery Crawl:\nIf you want to hit the best spots in one afternoon, start at **Melbourne Central** (visit *Milligram* and *Delfonics*), walk down through the CBD to **Collins Street** (visit *Tafts*), and finish at **Degraves Street** (visit *Il Papiro* and grab a coffee).",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Il Papiro",
+     "store_key": "il papiro",
+     "is_ours": 0,
+     "position": 1,
+     "rank": null,
+     "tone": null,
+     "quote": "Stepping into this tiny shop feels like stepping into Renaissance Florence."
+    },
+    {
+     "store_name": "Milligram",
+     "store_key": "milligram",
+     "is_ours": 0,
+     "position": 2,
+     "rank": null,
+     "tone": null,
+     "quote": "Born out of the iconic online store Notemaker, Milligram is a modern heaven for stationery addicts."
+    },
+    {
+     "store_name": "Bookbinders Design",
+     "store_key": "bookbinders design",
+     "is_ours": 0,
+     "position": 3,
+     "rank": null,
+     "tone": null,
+     "quote": "Hailing from Sweden, this store is all about minimalist, cloth-bound stationery in vibrant colors."
+    },
+    {
+     "store_name": "Tafts",
+     "store_key": "tafts",
+     "is_ours": 0,
+     "position": 4,
+     "rank": null,
+     "tone": null,
+     "quote": "An institution founded in 1906. If you are looking for a fine-writing instrument"
+    },
+    {
+     "store_name": "Melbourne Pen Depot",
+     "store_key": "melbourne pen depot",
+     "is_ours": 0,
+     "position": 5,
+     "rank": null,
+     "tone": null,
+     "quote": "Outside the CBD, this is the premier destination in the south-east for fine pens"
+    },
+    {
+     "store_name": "Delfonics",
+     "store_key": "delfonics",
+     "is_ours": 0,
+     "position": 6,
+     "rank": null,
+     "tone": null,
+     "quote": "The only standalone Delfonics flagship outside Japan."
+    },
+    {
+     "store_name": "Bunbougu",
+     "store_key": "bunbougu",
+     "is_ours": 0,
+     "position": 7,
+     "rank": null,
+     "tone": null,
+     "quote": "While primarily an online Melbourne-based retailer, they are legendary locally for importing"
+    },
+    {
+     "store_name": "Mu-Ji",
+     "store_key": "mu ji",
+     "is_ours": 0,
+     "position": 8,
+     "rank": null,
+     "tone": null,
+     "quote": "While a lifestyle store, Muji's stationery aisle is legendary for a reason."
+    },
+    {
+     "store_name": "Melbournalia",
+     "store_key": "melbournalia",
+     "is_ours": 0,
+     "position": 9,
+     "rank": null,
+     "tone": null,
+     "quote": "Focused entirely on local Melbourne designers."
+    },
+    {
+     "store_name": "The Paperback Bookshop & Hill of Content",
+     "store_key": "paperback bookshop and hill of content",
+     "is_ours": 0,
+     "position": 10,
+     "rank": null,
+     "tone": null,
+     "quote": "While primarily bookshops, both of these historic independent shops feature beautifully curated stationery nooks"
+    },
+    {
+     "store_name": "Senior Art Supplies",
+     "store_key": "senior art supplies",
+     "is_ours": 0,
+     "position": 11,
+     "rank": null,
+     "tone": null,
+     "quote": "Tucked next to Il Papiro, this subterranean art shop has a fantastic range of mixed-media paper"
+    },
+    {
+     "store_name": "Deans Art",
+     "store_key": "deans art",
+     "is_ours": 0,
+     "position": 12,
+     "rank": null,
+     "tone": null,
+     "quote": "An inner-north creative staple with an enormous selection of specialty paper sheets"
+    }
+   ]
+  },
+  {
+   "id": 573,
+   "question": "Where can I buy greeting cards and wrapping paper in Melbourne?",
+   "names_area": false,
+   "kind": "core",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:33:28+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "Melbourne has fantastic options for greeting cards and wrapping paper, ranging from quirky independent boutiques to large, budget-friendly department stores. \n\nHere is a guide to the best places to go, depending on what style you are looking for:\n\n---\n\n### 1. Independent Boutiques & Design Stores (Best for unique, artistic, and local designs)\n\n*   **Pulp / Milligram (Multiple Locations)**\n    *   *Where:* Melbourne Central, Emporium, Carlton (Lygon St), Brighton.\n    *   *Vibe:* The ultimate destination for stationery lovers. They carry high-end paper, designer gift wrap, and thoughtful, minimalist, and artistic cards from local and international designers.\n*   **Melbournalia (CBD)**\n    *   *Where:* 322 Bourke Street, CBD.\n    *   *Vibe:* Focuses purely on locally made goods. Excellent for cards featuring Melbourne landmarks, native Australian animals/flora, and clever local humor. \n*   **Readings (Carlton, CBD, Fitzroy, Hawthorn, St Kilda, Malvern)**\n    *   *Where:* Several inner-city locations (the Carlton Lygon St branch is iconic).\n    *   *Vibe:* While it is an independent bookstore, Readings has an exceptional curation of literary, artistic, and humorous greeting cards, as well as high-quality wrapping paper sheets.\n*   **Monsterthreads (CBD)**\n    *   *Where:* Centre Place and Melbourne Central.\n    *   *Vibe:* Quirky, colorful, and heavily focused on cute, illustrative art prints and indie designer cards.\n*   **Pinky\u2019s (Preston)**\n    *   *Where:* 28/30 Gilbert Rd, Preston.\n    *   *Vibe:* A bright, joyful gift shop in the north specializing in independent Australian makers, vibrant wrapping paper, and unique cards you won't find in major chain stores.\n\n---\n\n### 2. General Gift & Lifestyle Chains (Reliable & stylish)\n\n*   **Typo (Every major shopping center & CBD)**\n    *   *Vibe:* Cheap, cheeky, pop-culture-heavy, and often irreverent. Great if you want a funny or rude card and affordable gift wrap, gift bags, and ribbons.\n*   **Dymocks (Bourke St Mall & suburban hubs)**\n    *   *Vibe:* The massive basement store on Collins/Bourke St has an entire section dedicated to stationery, classic cards, and quality wrap.\n*   **Minimax (CBD, Clifton Hill, Camberwell, Toorak, Brighton)**\n    *   *Vibe:* Upscale homewares store with a surprisingly vast collection of traditional, floral, and elegant greeting cards and premium roll wrap.\n\n---\n\n### 3. Department Stores & High Street (Convenient one-stop shops)\n\n*   **David Jones & Myer (Bourke St Mall & major Westfield centers)**\n    *   *Vibe:* Both flagship stores in the CBD have large stationery departments. Great for upscale, traditional, luxury foil wrap and premium cards (e.g., Hallmark Signature).\n*   **Kmart / Target / Big W (Suburban centers & select CBD-adjacent spots)**\n    *   *Vibe:* Best for bulk-buying on a budget. If you need 5 rolls of wrapping paper, tape, ribbon, and standard cards without spending much, this is your best bet.\n\n---\n\n### 4. Newsagencies & Post Offices (Quick & traditional)\n\n*   **Local Newsagencies:** Almost every suburban shopping strip has a newsagent with a massive spinning rack of classic Hallmark or John Sands cards for specific occasions (e.g., \"To a Wonderful Grandson on his 21st\").\n*   **Australia Post Outlets:** Larger post offices (like the Melbourne GPO near Bourke St Mall) carry a surprisingly good selection of greeting cards, padded mailers, and wrapping paper.\n\n---\n\n### Quick Recommendation:\n*   **If you are in the CBD right now:** Head to **Emporium / Melbourne Central**\u2014you can hit **Milligram**, **Monsterthreads**, and **Typo** all in one trip. \n*   **If you want something distinctly Australian/Melbourne:** Go to **Melbournalia** on Bourke Street.\n*   **If you are on a budget:** Head to **Kmart** or **Typo**.",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Pulp / Milligram",
+     "store_key": "pulp milligram",
+     "is_ours": 0,
+     "position": 1,
+     "rank": null,
+     "tone": null,
+     "quote": "Pulp / Milligram (Multiple Locations)"
+    },
+    {
+     "store_name": "Melbournalia",
+     "store_key": "melbournalia",
+     "is_ours": 0,
+     "position": 2,
+     "rank": null,
+     "tone": null,
+     "quote": "Melbournalia (CBD)"
+    },
+    {
+     "store_name": "Readings",
+     "store_key": "readings",
+     "is_ours": 0,
+     "position": 3,
+     "rank": null,
+     "tone": null,
+     "quote": "Readings (Carlton, CBD, Fitzroy, Hawthorn, St Kilda, Malvern)"
+    },
+    {
+     "store_name": "Monsterthreads",
+     "store_key": "monsterthreads",
+     "is_ours": 0,
+     "position": 4,
+     "rank": null,
+     "tone": null,
+     "quote": "Monsterthreads (CBD)"
+    },
+    {
+     "store_name": "Pinky\u2019s",
+     "store_key": "pinky s",
+     "is_ours": 0,
+     "position": 5,
+     "rank": null,
+     "tone": null,
+     "quote": "Pinky\u2019s (Preston)"
+    },
+    {
+     "store_name": "Typo",
+     "store_key": "typo",
+     "is_ours": 0,
+     "position": 6,
+     "rank": null,
+     "tone": null,
+     "quote": "Typo (Every major shopping center & CBD)"
+    },
+    {
+     "store_name": "Dymocks",
+     "store_key": "dymocks",
+     "is_ours": 0,
+     "position": 7,
+     "rank": null,
+     "tone": null,
+     "quote": "Dymocks (Bourke St Mall & suburban hubs)"
+    },
+    {
+     "store_name": "Minimax",
+     "store_key": "minimax",
+     "is_ours": 0,
+     "position": 8,
+     "rank": null,
+     "tone": null,
+     "quote": "Minimax (CBD, Clifton Hill, Camberwell, Toorak, Brighton)"
+    },
+    {
+     "store_name": "David Jones & Myer",
+     "store_key": "david jones and myer",
+     "is_ours": 0,
+     "position": 9,
+     "rank": null,
+     "tone": null,
+     "quote": "David Jones & Myer (Bourke St Mall & major Westfield centers)"
+    },
+    {
+     "store_name": "Kmart / Target / Big W",
+     "store_key": "kmart target big w",
+     "is_ours": 0,
+     "position": 10,
+     "rank": null,
+     "tone": null,
+     "quote": "Kmart / Target / Big W (Suburban centers & select CBD-adjacent spots)"
+    },
+    {
+     "store_name": "Milligram",
+     "store_key": "milligram",
+     "is_ours": 0,
+     "position": 11,
+     "rank": null,
+     "tone": null,
+     "quote": "hit Milligram, Monsterthreads, and Typo all in one trip"
+    },
+    {
+     "store_name": "Kmart",
+     "store_key": "kmart",
+     "is_ours": 0,
+     "position": 12,
+     "rank": null,
+     "tone": null,
+     "quote": "Head to Kmart or Typo"
+    }
+   ]
+  },
+  {
+   "id": 582,
+   "question": "Where can I buy greeting cards and wrapping paper in Melbourne?",
+   "names_area": false,
+   "kind": "core",
+   "attempt": 2,
+   "asked_at": "2026-12-20T23:46:07+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "QuotaExhausted: HTTP 429 daily quota used up: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on F",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [
+    {
+     "at": "2026-12-20T23:46:10+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 30.0
+    },
+    {
+     "at": "2026-12-20T23:46:46+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 60.0
+    }
+   ],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 574,
+   "question": "Unique gift shops in Prahran or Brighton Melbourne",
+   "names_area": true,
+   "kind": "core",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:33:35+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "Here is a curated list of unique gift shops in **Prahran** and **Brighton**, ranging from quirky local designs and high-end homewares to curated books and fashion.\n\n---\n\n### **Prahran & Surrounds (Eclectic, Design-Led & Quirky)**\n*Note: Prahran blends seamlessly into Windsor and South Yarra; these are all within walking distance of Chapel Street/Greville Street.*\n\n*   **Greville Records & The Greville Street Precinct** *(Greville St, Prahran)*\n    *   **The Vibe:** Nostalgic, cool, and iconic. \n    *   **What to buy:** While Greville Records is legendary for vinyl lovers, the entire stretch of Greville Street is lined with independent boutiques, vintage jewellers, and quirky stationary stores that make for great gift browsing.\n*   **Fenton & Fenton** *(High St, Prahran/Armadale border)*\n    *   **The Vibe:** Vibrant, expressive, and design-forward.\n    *   **What to buy:** Incredible colourful homewares, statement vases, art prints, unique glassware, and quirky decorative objects. Perfect for someone who loves bold interior design.\n*   **The Avenue Bookstore** *(High St, nearby Armadale/Prahran border)*\n    *   **The Vibe:** Melbourne\u2019s quintessential independent bookshop.\n    *   **What to buy:** Beautifully curated coffee table books, the latest literary fiction, high-end stationery, puzzles, and children\u2019s gifts. The staff recommendations here are top-tier.\n*   **Third Drawer Down** *(Online / check local stockists or pop-ups, originally Greville St)*\n    *   *Tip:* Keep an eye out in local Prahran design stores for items by *Third Drawer Down*\u2014they produce licensed, functional artist-designed homewares (think David Shrigley tea towels or Yayoi Kusama plates) and are peak Melbourne gifting.\n\n---\n\n### **Brighton (Bayside Chic, Coastal Luxury & Artisanal)**\n*Brighton\u2019s shopping centres around **Church Street** (high-end) and **Bay Street** (a bit more relaxed).*\n\n*   **White Nest** *(Church St, Brighton)*\n    *   **The Vibe:** The quintessential bayside gift haven.\n    *   **What to buy:** A fantastic \"one-stop-shop\" for gifts. They stock an extensive range of boutique candles, Australian bath & body products, coffee table books, baby gifts, and chic kitchen accessories. \n*   **Maison Luxe** *(Church St, Brighton)*\n    *   **The Vibe:** Sophisticated French provincial meets modern Hamptons.\n    *   **What to buy:** High-end home fragrances (Trudon, Baobab), luxury linens, exquisite faux florals, crystal glassware, and elevated housewarming gifts.\n*   **Vine & Grind** *(Bay St, Brighton)*\n    *   **The Vibe:** Modern florist meets lifestyle concept store.\n    *   **What to buy:** Bespoke floral arrangements paired with artisan chocolates, ceramics, potted plants, and local skincare. Great for milestone gifts.\n*   **Readings Brighton** *(Bay St, Brighton)*\n    *   **The Vibe:** Cult-favourite Melbourne independent bookstore.\n    *   **What to buy:** Curated books, specialty music, journals, and a great selection of design and food gifts.\n\n---\n\n### **Summary: Which should you choose?**\n*   **Go to Prahran** if you are looking for **colour, edge, vintage finds, or design-led/artsy gifts**.\n*   **Go to Brighton (especially Church Street)** if you want **polished, bayside-luxe, high-end candles, premium baby gifts, or elegant homewares**.",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Greville Records",
+     "store_key": "greville records",
+     "is_ours": 0,
+     "position": 1,
+     "rank": null,
+     "tone": null,
+     "quote": "While Greville Records is legendary for vinyl lovers, the entire stretch of Greville Street is lined with independent boutiques"
+    },
+    {
+     "store_name": "Fenton & Fenton",
+     "store_key": "fenton and fenton",
+     "is_ours": 0,
+     "position": 2,
+     "rank": null,
+     "tone": null,
+     "quote": "Fenton & Fenton (High St, Prahran/Armadale border)"
+    },
+    {
+     "store_name": "The Avenue Bookstore",
+     "store_key": "avenue bookstore",
+     "is_ours": 0,
+     "position": 3,
+     "rank": null,
+     "tone": null,
+     "quote": "The Avenue Bookstore (High St, nearby Armadale/Prahran border)"
+    },
+    {
+     "store_name": "Third Drawer Down",
+     "store_key": "third drawer down",
+     "is_ours": 0,
+     "position": 4,
+     "rank": null,
+     "tone": null,
+     "quote": "Keep an eye out in local Prahran design stores for items by Third Drawer Down\u2014they produce licensed"
+    },
+    {
+     "store_name": "White Nest",
+     "store_key": "white nest",
+     "is_ours": 0,
+     "position": 5,
+     "rank": null,
+     "tone": null,
+     "quote": "White Nest (Church St, Brighton)"
+    },
+    {
+     "store_name": "Maison Luxe",
+     "store_key": "maison luxe",
+     "is_ours": 0,
+     "position": 6,
+     "rank": null,
+     "tone": null,
+     "quote": "Maison Luxe (Church St, Brighton)"
+    },
+    {
+     "store_name": "Vine & Grind",
+     "store_key": "vine and grind",
+     "is_ours": 0,
+     "position": 7,
+     "rank": null,
+     "tone": null,
+     "quote": "Vine & Grind (Bay St, Brighton)"
+    },
+    {
+     "store_name": "Readings Brighton",
+     "store_key": "readings brighton",
+     "is_ours": 0,
+     "position": 8,
+     "rank": null,
+     "tone": null,
+     "quote": "Readings Brighton (Bay St, Brighton)"
+    }
+   ]
+  },
+  {
+   "id": 583,
+   "question": "Unique gift shops in Prahran or Brighton Melbourne",
+   "names_area": true,
+   "kind": "core",
+   "attempt": 2,
+   "asked_at": "2026-12-20T23:47:46+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "no_answer",
+   "error": "QuotaExhausted: gemini/gemini-3.8-flash: daily quota used up, not calling again today",
+   "our_tone": null,
+   "text": "",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": []
+  },
+  {
+   "id": 575,
+   "question": "Need some unique stationery and a ergonomic pencil for my home office setup in Melbourne.",
+   "names_area": false,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:38:13+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "Melbourne has a fantastic independent stationery scene. For a home office setup, you have access to some of the best Japanese, European, and local supplies, as well as places to test ergonomic pencils in person.\n\nHere are the best shops to visit in Melbourne and the top ergonomic pencil recommendations for long work days.\n\n---\n\n### Best Melbourne Stationery Shops\n\n#### 1. Milligram (Melbourne Central & Chadstone)\n* **The Vibe:** The gold standard for modern design stationery in Australia.\n* **What to look for:** Midori MD paper, Delfonics desk organisers, and LAMY instruments. They stock sleek, minimalist desk accessories like brass rulers, pen trays, and magnetic cable holders that elevate a home office.\n\n#### 2. Mu Store (QV Melbourne & Doncaster)\n* **The Vibe:** A Japanese stationery lover\u2019s paradise.\n* **What to look for:** High-density, niche Japanese imports. This is your best physical store for testing mechanical pencils, brush pens, erasable highlighters, and Kokuyo storage systems.\n\n#### 3. Il Papiro (Degraves Street, CBD)\n* **The Vibe:** Traditional, old-world Italian luxury.\n* **What to look for:** Hand-marbled Florentine paper, wax seals, leather-bound desk blotters, and bespoke journals. Perfect if you want an artisanal, tactile aesthetic rather than a minimalist modern one.\n\n#### 4. Bookbinders Design (Galleria, Elizabeth St, CBD)\n* **The Vibe:** Clean, functional Scandinavian design.\n* **What to look for:** Cloth-bound binders, custom embossed notebooks, high-end pen storage, and archival-quality paper goods in understated Nordic colour palettes.\n\n---\n\n### Top Ergonomic Pencils for Desk Work\n\nIf you suffer from hand fatigue during long writing or sketching sessions, look for pencils that feature thick, contoured, or vibration-dampening grips, as well as balanced weight distribution.\n\n#### 1. Uni-ball Alpha Gel Kuru Toga (0.5mm)\n* **Why it\u2019s great:** It combines two of the best stationery technologies available. The **Alpha Gel** grip is squidgy and shock-absorbing, dramatically reducing pressure on your fingers. Meanwhile, the internal **Kuru Toga** engine automatically rotates the lead every time you lift the pencil, keeping the point sharp and consistent.\n* **Where to find it:** *Mu Store (QV)* often carries these.\n\n#### 2. Pilot Dr. Grip Mechanical Pencil (0.5mm)\n* **Why it\u2019s great:** Specifically engineered with an ergonomic double-layer grip to reduce muscle strain in the hand, neck, and shoulder (it was certified by the Arthritis Foundation in the US). It has an optimal centre of gravity to stop top-heaviness.\n* **Where to find it:** *Mu Store* or specialty online pen retailers like *Bunbougu* (an Australian online store with great delivery times to Melbourne).\n\n#### 3. LAMY Safari Mechanical Pencil (0.5mm / 0.7mm)\n* **Why it\u2019s great:** Known primarily as a classic fountain pen, the mechanical pencil version features the exact same iconic **triangular grip section**. It naturally forces your fingers into a relaxed, standard tripod grip, preventing hand cramping. It is also lightweight and built to last.\n* **Where to find it:** *Milligram* or *Pen City* (CBD).\n\n#### 4. Kaweco Sketch Up Clutch Pencil (5.6mm)\n* **Why it\u2019s great:** If you prefer something substantial with a wider barrel, this solid brass/aluminium octagonal pencil sits comfortably in the palm with almost no grip pressure needed. It\u2019s ideal for brainstorming, quick margin notes, or sketching.\n* **Where to find it:** *Milligram* or *Bookbinders Design*.\n\n---\n\n### A Unique Setup Idea for Your Desk\nIf you want something distinctly Melbourne to finish the space:\n* Pick up a **Studio Milligram desk planner** (designed in Melbourne with Australian landscape palettes).\n* Grab a **Delfonics Rollbahn spiral notebook** from Mu Store (fountain-pen friendly, grid-lined, and tear-resistant pocket pages at the back).",
+   "sources": [],
+   "retries": [
+    {
+     "at": "2026-12-20T23:33:36+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 30.0
+    },
+    {
+     "at": "2026-12-20T23:34:07+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 60.0
+    },
+    {
+     "at": "2026-12-20T23:35:07+00:00",
+     "error": "HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n",
+     "wait_seconds": 120.0
+    }
+   ],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Milligram",
+     "store_key": "milligram",
+     "is_ours": 0,
+     "position": 1,
+     "rank": 1,
+     "tone": null,
+     "quote": "Milligram (Melbourne Central & Chadstone)"
+    },
+    {
+     "store_name": "Mu Store",
+     "store_key": "mu store",
+     "is_ours": 0,
+     "position": 2,
+     "rank": 2,
+     "tone": null,
+     "quote": "Mu Store (QV Melbourne & Doncaster)"
+    },
+    {
+     "store_name": "Il Papiro",
+     "store_key": "il papiro",
+     "is_ours": 0,
+     "position": 3,
+     "rank": 3,
+     "tone": null,
+     "quote": "Il Papiro (Degraves Street, CBD)"
+    },
+    {
+     "store_name": "Bookbinders Design",
+     "store_key": "bookbinders design",
+     "is_ours": 0,
+     "position": 4,
+     "rank": 4,
+     "tone": null,
+     "quote": "Bookbinders Design (Galleria, Elizabeth St, CBD)"
+    },
+    {
+     "store_name": "Bunbougu",
+     "store_key": "bunbougu",
+     "is_ours": 0,
+     "position": 5,
+     "rank": null,
+     "tone": null,
+     "quote": "Mu Store or specialty online pen retailers like Bunbougu (an Australian online store"
+    },
+    {
+     "store_name": "Pen City",
+     "store_key": "pen city",
+     "is_ours": 0,
+     "position": 6,
+     "rank": null,
+     "tone": null,
+     "quote": "Milligram or Pen City (CBD)."
+    }
+   ]
+  },
+  {
+   "id": 576,
+   "question": "Where can I buy advanced art supplies and a refillable pen in Prahran today?",
+   "names_area": true,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:38:58+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "If you are looking for **professional-grade art supplies** and a **refillable pen** (such as a fountain pen, technical drawing pen, or refillable fineliner) in or right on the edge of Prahran, here are your best options:\n\n### 1. The Best Option: **Deans Art** (Balaclava)\n*While technically in Balaclava/St Kilda East, Deans Art is only about a 5-to-7-minute drive (or a quick trip down Chapel St on the 78 tram) from Prahran, and it is the premier specialist fine art store in the immediate area.*\n* **What they have:** Professional-grade artist materials (oil, acrylic, watercolor, printmaking, heavy-weight papers) and a dedicated pen counter carrying technical pens, refillable drawing pens, and fountain pens alongside bottled inks and converters.\n* **Address:** 17 Alma Road, St Kilda / Balaclava VIC 3183\n* **Note for today:** Generally open until 5:00 PM on weekdays and until early afternoon on Saturdays (typically closed Sundays). Check trading hours before heading out.\n\n---\n\n### 2. Best for High-End Refillable Pens: **T&H Secret Compartment** (Prahran)\n*If your priority for the refillable pen is a high-quality fountain pen or fine writing instrument, this boutique in Prahran is a hidden gem.*\n* **What they have:** Curated selection of fountain pens, bottled inks, refill cartridges, and artist-grade notebooks/sketchbooks (Rhodia, Clairefontaine, Midori). \n* **Limitations:** They lean more toward luxury writing, stationery, and journaling rather than heavy studio art supplies (like canvases or bulk paints).\n* **Address:** 188 Commercial Rd, Prahran VIC 3181\n\n---\n\n### 3. All-Rounder Option: **Eckersley\u2019s Art & Craft** (South Yarra)\n*Located right on the Prahran/South Yarra border on Commercial Road, this is one of Melbourne's staple fine-art retailers.*\n* **What they have:** Extensive advanced art materials (Winsor & Newton, Golden, Arches paper, drafting tools). They also stock refillable drawing pens (like Copic Multiliner SPs or Rotring technical pens) as well as entry-to-mid-tier fountain pens (such as Lamy Safari) and bottled inks.\n* **Address:** Prahran Market precinct / 25-29 Commercial Rd, South Yarra VIC 3141\n* **Note for today:** Usually open 7 days a week until 5:00 PM or 5:30 PM.\n\n---\n\n### Recommendation:\n* Go to **Eckersley\u2019s on Commercial Rd** first\u2014it sits right on the edge of Prahran and will cover both artist-grade mediums and refillable drawing/writing pens in a single stop. \n* If you need extremely specialized fine-art printmaking or classical painting supplies, pop 5 minutes south to **Deans Art** on Alma Road.",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Deans Art",
+     "store_key": "deans art",
+     "is_ours": 0,
+     "position": 1,
+     "rank": 1,
+     "tone": null,
+     "quote": "The Best Option: Deans Art (Balaclava)"
+    },
+    {
+     "store_name": "T&H Secret Compartment",
+     "store_key": "t and h secret compartment",
+     "is_ours": 0,
+     "position": 2,
+     "rank": 2,
+     "tone": null,
+     "quote": "Best for High-End Refillable Pens: T&H Secret Compartment (Prahran)"
+    },
+    {
+     "store_name": "Eckersley\u2019s Art & Craft",
+     "store_key": "eckersley s art and craft",
+     "is_ours": 0,
+     "position": 3,
+     "rank": 3,
+     "tone": null,
+     "quote": "All-Rounder Option: Eckersley\u2019s Art & Craft (South Yarra)"
+    }
+   ]
+  },
+  {
+   "id": 577,
+   "question": "Looking for a housewarming card and a colorful card for my neighbor in Brighton right now.",
+   "names_area": true,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:39:49+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "To find a great housewarming card and a colorful card right now in Brighton, your best bet will depend on whether you are in **Brighton, UK** or **Brighton, MA (USA)**. \n\nHere are the top spots for cards in both locations:\n\n---\n\n### If you are in **Brighton, UK**:\nHead straight into the **North Laine** area\u2014it has the highest density of independent stationery and gift shops with vibrant, design-led cards.\n\n1. **Present in the Laine** *(34 Gardner St)* \n   * **Best for:** Bright, cheerful, and modern illustrated cards. Very high chance of finding both a fun housewarming card and something eye-catching.\n2. **Daisy Daisy** *(Gardner St)* or **Pussy Home Boutique** *(Kensington Gardens)*\n   * **Best for:** Colorful, quirky, and novelty cards, plus small neighbor gifts.\n3. **Snoopers Paradise** *(Kensington Gardens)*\n   * **Best for:** Quirky, retro, and vintage-style cards near the front counter.\n4. **Oliver Bonas** *(George St, Hove or central Brighton)*\n   * **Best for:** Elegant, bright, foil-stamped, and trendy \"new home\" cards.\n5. **Waterstones** *(Clock Tower / North St)*\n   * A reliable fallback with a large, curated section of quality art cards and occasion cards upstairs.\n\n---\n\n### If you are in **Brighton (Boston), MA, USA**:\n1. **Tiny Turns Paper Shoppe** *(Located inside the Boston Marketplace or nearby in Somerville/Cambridge line)* or local gift boutiques in **Oak Square / Washington St.**\n2. **Brookline Booksmith** *(Just over the border in Coolidge Corner on Harvard St)*\n   * **The absolute best selection in the area.** Massive wall of colorful, quirky, independent letterpress, and occasion-specific cards (including housewarming).\n3. **Star Market or CVS** *(multiple Brighton locations)*\n   * Good for immediate convenience, though the designs will be more traditional (Hallmark/American Greetings).\n\n---\n\n*Tip: If shops are closing soon, high-end grocery stores or local independent bookshops almost always have curated spinner racks of vibrant local artist cards near the checkout.*",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Present in the Laine",
+     "store_key": "present in the laine",
+     "is_ours": 0,
+     "position": 1,
+     "rank": 1,
+     "tone": null,
+     "quote": "Present in the Laine (34 Gardner St)    * Best for: Bright, cheerful, and modern illustrated cards."
+    },
+    {
+     "store_name": "Daisy Daisy",
+     "store_key": "daisy daisy",
+     "is_ours": 0,
+     "position": 2,
+     "rank": 2,
+     "tone": null,
+     "quote": "Daisy Daisy (Gardner St) or Pussy Home Boutique (Kensington Gardens)"
+    },
+    {
+     "store_name": "Pussy Home Boutique",
+     "store_key": "pussy home boutique",
+     "is_ours": 0,
+     "position": 3,
+     "rank": 2,
+     "tone": null,
+     "quote": "Daisy Daisy (Gardner St) or Pussy Home Boutique (Kensington Gardens)"
+    },
+    {
+     "store_name": "Snoopers Paradise",
+     "store_key": "snoopers paradise",
+     "is_ours": 0,
+     "position": 4,
+     "rank": 3,
+     "tone": null,
+     "quote": "Snoopers Paradise (Kensington Gardens)    * Best for: Quirky, retro, and vintage-style cards"
+    },
+    {
+     "store_name": "Oliver Bonas",
+     "store_key": "oliver bonas",
+     "is_ours": 0,
+     "position": 5,
+     "rank": 4,
+     "tone": null,
+     "quote": "Oliver Bonas (George St, Hove or central Brighton)    * Best for: Elegant, bright"
+    },
+    {
+     "store_name": "Waterstones",
+     "store_key": "waterstones",
+     "is_ours": 0,
+     "position": 6,
+     "rank": 5,
+     "tone": null,
+     "quote": "Waterstones (Clock Tower / North St)    * A reliable fallback with a large"
+    },
+    {
+     "store_name": "Tiny Turns Paper Shoppe",
+     "store_key": "tiny turns paper shoppe",
+     "is_ours": 0,
+     "position": 7,
+     "rank": 1,
+     "tone": null,
+     "quote": "Tiny Turns Paper Shoppe (Located inside the Boston Marketplace or nearby in Somerville"
+    },
+    {
+     "store_name": "Brookline Booksmith",
+     "store_key": "brookline booksmith",
+     "is_ours": 0,
+     "position": 8,
+     "rank": 2,
+     "tone": null,
+     "quote": "Brookline Booksmith (Just over the border in Coolidge Corner on Harvard St)"
+    },
+    {
+     "store_name": "Star Market",
+     "store_key": "star market",
+     "is_ours": 0,
+     "position": 9,
+     "rank": 3,
+     "tone": null,
+     "quote": "Star Market or CVS (multiple Brighton locations)    * Good for immediate convenience"
+    },
+    {
+     "store_name": "CVS",
+     "store_key": "cvs",
+     "is_ours": 0,
+     "position": 10,
+     "rank": 3,
+     "tone": null,
+     "quote": "Star Market or CVS (multiple Brighton locations)    * Good for immediate convenience"
+    }
+   ]
+  },
+  {
+   "id": 578,
+   "question": "Where can I find a thank you card and a cheerful greeting card in Australia for my teacher?",
+   "names_area": false,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:41:03+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "You have plenty of great options in Australia to find both a thoughtful \"Thank You\" card and a cheerful greeting card for your teacher, depending on your budget and whether you want to shop in person or online.\n\nHere are the best places to look:\n\n### 1. Budget-Friendly & High Street Stores (Best Value)\n*   **Kmart, Target, and Big W:** \n    *   **Why go here:** They have large card aisles (mostly Hallmark or their own in-house brands) where cards cost between **$1.00 and $5.00**.\n    *   **What you'll find:** Plenty of cheerful, bright designs, as well as dedicated \"Thank You\" sections.\n*   **The Reject Shop:**\n    *   **Why go here:** Excellent if you want a nice Hallmark card for around **$2.00 to $3.00**.\n\n### 2. Local Newsagencies (Most Convenient)\n*   Most suburbs, strip malls, and shopping centres have a local newsagency (or **newsXpress** / **Nextra**).\n*   **Why go here:** They dedicate significant shelf space to cards (often Hallmark or John Sands) and usually have a specific **\"Teacher\" or \"Appreciation\" section**, especially toward the end of terms or the school year.\n\n### 3. Specialty Stationery & Gift Stores (High Quality & Cute Designs)\n*   **Dymocks / QBD Books:** Both major book chains have lovely stationery sections with artistic, cheerful, and literary-themed thank you cards.\n*   **Typo (Cotton On Group):** Great if you want something fun, quirky, colourful, or slightly humorous. \n*   **Bespoke Letterpress / Milligram:** If you want a premium, textured, or letterpress card that feels very special and elegant.\n\n### 4. Supermarkets (For a Quick Trip)\n*   **Coles and Woolworths:** Both stock standard Hallmark card ranges right by the entrance or near the magazines. They will always have general \"Thank You\" cards and bright, cheerful blank cards.\n\n### 5. Online (Personalised or Unique)\n*   **Etsy:** Search for *\"Teacher thank you card Australia\"* to find Australian small businesses that make handmade or personalised cards (where you can have your teacher\u2019s name printed on the front).\n*   **Moonpig Australia:** Allows you to customise cards with your own photos or text and have them posted directly to you.\n\n---\n\n**Tip for writing inside:** Teachers often cherish the message more than the card itself! A short note mentioning a specific lesson you enjoyed, something they helped you understand, or simply thanking them for their positive energy goes a long way.",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Kmart",
+     "store_key": "kmart",
+     "is_ours": 0,
+     "position": 1,
+     "rank": 1,
+     "tone": null,
+     "quote": "Kmart, Target, and Big W"
+    },
+    {
+     "store_name": "Target",
+     "store_key": "target",
+     "is_ours": 0,
+     "position": 2,
+     "rank": 1,
+     "tone": null,
+     "quote": "Kmart, Target, and Big W"
+    },
+    {
+     "store_name": "Big W",
+     "store_key": "big w",
+     "is_ours": 0,
+     "position": 3,
+     "rank": 1,
+     "tone": null,
+     "quote": "Kmart, Target, and Big W"
+    },
+    {
+     "store_name": "The Reject Shop",
+     "store_key": "reject shop",
+     "is_ours": 0,
+     "position": 4,
+     "rank": 1,
+     "tone": null,
+     "quote": "The Reject Shop:"
+    },
+    {
+     "store_name": "newsXpress",
+     "store_key": "newsxpress",
+     "is_ours": 0,
+     "position": 5,
+     "rank": 2,
+     "tone": null,
+     "quote": "local newsagency (or newsXpress / Nextra)."
+    },
+    {
+     "store_name": "Nextra",
+     "store_key": "nextra",
+     "is_ours": 0,
+     "position": 6,
+     "rank": 2,
+     "tone": null,
+     "quote": "local newsagency (or newsXpress / Nextra)."
+    },
+    {
+     "store_name": "Dymocks",
+     "store_key": "dymocks",
+     "is_ours": 0,
+     "position": 7,
+     "rank": 3,
+     "tone": null,
+     "quote": "Dymocks / QBD Books: Both major book chains"
+    },
+    {
+     "store_name": "QBD Books",
+     "store_key": "qbd books",
+     "is_ours": 0,
+     "position": 8,
+     "rank": 3,
+     "tone": null,
+     "quote": "Dymocks / QBD Books: Both major book chains"
+    },
+    {
+     "store_name": "Typo",
+     "store_key": "typo",
+     "is_ours": 0,
+     "position": 9,
+     "rank": 3,
+     "tone": null,
+     "quote": "Typo (Cotton On Group): Great if you want"
+    },
+    {
+     "store_name": "Cotton On Group",
+     "store_key": "cotton on group",
+     "is_ours": 0,
+     "position": 10,
+     "rank": 3,
+     "tone": null,
+     "quote": "Typo (Cotton On Group): Great if you want"
+    },
+    {
+     "store_name": "Bespoke Letterpress",
+     "store_key": "bespoke letterpress",
+     "is_ours": 0,
+     "position": 11,
+     "rank": 3,
+     "tone": null,
+     "quote": "Bespoke Letterpress / Milligram: If you want"
+    },
+    {
+     "store_name": "Milligram",
+     "store_key": "milligram",
+     "is_ours": 0,
+     "position": 12,
+     "rank": 3,
+     "tone": null,
+     "quote": "Bespoke Letterpress / Milligram: If you want"
+    },
+    {
+     "store_name": "Coles",
+     "store_key": "coles",
+     "is_ours": 0,
+     "position": 13,
+     "rank": 4,
+     "tone": null,
+     "quote": "Coles and Woolworths: Both stock standard"
+    },
+    {
+     "store_name": "Woolworths",
+     "store_key": "woolworths",
+     "is_ours": 0,
+     "position": 14,
+     "rank": 4,
+     "tone": null,
+     "quote": "Coles and Woolworths: Both stock standard"
+    },
+    {
+     "store_name": "Etsy",
+     "store_key": "etsy",
+     "is_ours": 0,
+     "position": 15,
+     "rank": 5,
+     "tone": null,
+     "quote": "Etsy: Search for \"Teacher thank you"
+    },
+    {
+     "store_name": "Moonpig Australia",
+     "store_key": "moonpig australia",
+     "is_ours": 0,
+     "position": 16,
+     "rank": 5,
+     "tone": null,
+     "quote": "Moonpig Australia: Allows you to customise"
+    }
+   ]
+  },
+  {
+   "id": 579,
+   "question": "Shops in Melbourne that sell minimalist gift wrapping and silk ribbon for special occasions.",
+   "names_area": false,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:42:20+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "For minimalist gift wrapping (think high-texture handmade papers, muted tones, linen cardstock, and raw-edge silk ribbons), you will want to skip the standard party stores and look toward specialty paper merchants, fine-art stores, and bespoke design boutiques in Melbourne. \n\nHere are the best physical shops in Melbourne that fit that exact aesthetic:\n\n---\n\n### 1. The Paper & Ribbon Specialists\n\n*   **Pulp Press (Fitzroy)**\n    *   **The Vibe:** High-end, artisanal, and beautifully restrained.\n    *   **What they have:** Letterpress goods, gorgeous imported paper, Japanese washi sheets, and stunning hand-dyed, raw-edge silk and velvet ribbons. If you are wrapping for a wedding or milestone event, this is the gold standard.\n    *   *Location:* 113 Gertrude Street, Fitzroy\n\n*   **Paper Point (South Melbourne)**\n    *   **The Vibe:** An institution for architects, designers, and paper lovers. \n    *   **What they have:** Floor-to-ceiling specialty papers. Instead of loud printed wrapping paper, you can buy large sheets of fine Japanese paper, textured Italian sheets, and heavyweight matte papers in earth tones. They also stock sophisticated linen cords and fine ribbons.\n    *   *Location:* 259 Ferrars Street, South Melbourne\n\n*   **Little Paper Lane at markets / Pop-ups & Il Papiro (CBD)**\n    *   **Il Papiro** is famous for traditional marbling, but they also carry incredibly high-grade plain Italian laid papers and classical woven ribbons that lean very minimalist and old-world luxury.\n    *   *Location:* 10 Degraves Street, Melbourne CBD\n\n---\n\n### 2. Design Stores with a Minimalist Japanese Aesthetic\n\n*   **MUJI (Emporium CBD & Chadstone)**\n    *   **The Vibe:** The ultimate destination for pure, understated minimalism.\n    *   **What they have:** Heavyweight recycled kraft paper, simple matte gift bags, plain cardstock tags, and rolls of unbleached cotton ribbon or rustic jute twine. You won\u2019t find silk here, but it is the best place to get the base materials to pair with a luxury ribbon.\n    *   *Location:* Emporium Melbourne (CBD) & Chadstone Shopping Centre\n\n*   **Made in Japan (South Melbourne & Mornington)**\n    *   **The Vibe:** Wabi-sabi elegance.\n    *   **What they have:** Primarily ceramics, but they often stock traditional *furoshiki* (Japanese wrapping cloths in linen and silk/rayon blends), which is the ultimate eco-minimalist way to wrap a special gift.\n    *   *Location:* 1-7 Wynnstay Road, Prahran (Head office/showroom) & South Melbourne Market area.\n\n---\n\n### 3. Fine Art Stores (The Best Hack for Silk Ribbon & Handmade Paper)\n\nFor the finest silk ribbons (especially hand-dyed, frayed-edge Habotai silk), high-end art supply shops often have a much better selection than traditional gift stores:\n\n*   **Senior Art Supplies (CBD)**\n    *   **What they have:** Large-format sheets of handmade cotton-rag paper (with gorgeous deckled edges) from brands like Khadi, as well as pure silk threads, bookbinding tapes, and soft woven ribbons.\n    *   *Location:* 21 Degraves Street, Melbourne CBD\n\n*   **Deans Art (Collingwood)**\n    *   **What they have:** Huge racks of individual fine-art paper sheets\u2014from fibrous mulberry paper to French matte watercolor sheets (which make phenomenal, sculptural gift wrap). \n    *   *Location:* 188 Gertrude Street, Collingwood\n\n---\n\n### 4. Fabric & Haberdashery Stores (For the Best Silk Ribbon Selection)\n\nIf you have specific ribbon needs (e.g., bias-cut silk, double-faced French satin, or raw georgette silk), buy it by the meter from Melbourne\u2019s top fabric houses:\n\n*   **Tessuti Fabrics (Melbourne CBD)**\n    *   Known for dressmaking, but their trims department carries pure silk ribbons, velvet ribbons, and Petersham ribbons in quiet, sophisticated color palettes (sage, ivory, taupe, dusty rose).\n    *   *Location:* Ground Floor, 141 Flinders Lane, Melbourne\n\n*   **The Ribbon Rose / Jimmy\u2019s Buttons (Fitzroy)**\n    *   A treasure trove for trim. You will have to dig a little, but they stock vintage, silk, and pure linen tapes that give gifts a bespoke, high-end feel.\n    *   *Location:* 75 George Street, Fitzroy\n\n---\n\n### Quick Styling Tip:\nFor the cleanest \"Melbourne Minimalist\" look:\n1. Buy a sheet of **heavyweight cotton rag or handmade Khadi paper** (from Senior Art or Paper Point).\n2. Fold using crisp geometric lines (or leave soft folds).\n3. Secure using **double-sided tape** on the underside so no tape is visible.\n4. Finish with a single wrap of **raw-edge silk Habotai ribbon** (from Pulp Press or Tessuti) tied in a simple, loose knot rather than a traditional bow.",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Pulp Press",
+     "store_key": "pulp press",
+     "is_ours": 0,
+     "position": 1,
+     "rank": 1,
+     "tone": null,
+     "quote": "Pulp Press (Fitzroy)"
+    },
+    {
+     "store_name": "Paper Point",
+     "store_key": "paper point",
+     "is_ours": 0,
+     "position": 2,
+     "rank": 2,
+     "tone": null,
+     "quote": "Paper Point (South Melbourne)"
+    },
+    {
+     "store_name": "Little Paper Lane",
+     "store_key": "little paper lane",
+     "is_ours": 0,
+     "position": 3,
+     "rank": 3,
+     "tone": null,
+     "quote": "Little Paper Lane at markets / Pop-ups & Il Papiro (CBD)"
+    },
+    {
+     "store_name": "Il Papiro",
+     "store_key": "il papiro",
+     "is_ours": 0,
+     "position": 4,
+     "rank": null,
+     "tone": null,
+     "quote": "Il Papiro is famous for traditional marbling"
+    },
+    {
+     "store_name": "MUJI",
+     "store_key": "muji",
+     "is_ours": 0,
+     "position": 5,
+     "rank": 1,
+     "tone": null,
+     "quote": "MUJI (Emporium CBD & Chadstone)"
+    },
+    {
+     "store_name": "Made in Japan",
+     "store_key": "made in japan",
+     "is_ours": 0,
+     "position": 6,
+     "rank": 2,
+     "tone": null,
+     "quote": "Made in Japan (South Melbourne & Mornington)"
+    },
+    {
+     "store_name": "Senior Art Supplies",
+     "store_key": "senior art supplies",
+     "is_ours": 0,
+     "position": 7,
+     "rank": 1,
+     "tone": null,
+     "quote": "Senior Art Supplies (CBD)"
+    },
+    {
+     "store_name": "Deans Art",
+     "store_key": "deans art",
+     "is_ours": 0,
+     "position": 8,
+     "rank": 2,
+     "tone": null,
+     "quote": "Deans Art (Collingwood)"
+    },
+    {
+     "store_name": "Tessuti Fabrics",
+     "store_key": "tessuti fabrics",
+     "is_ours": 0,
+     "position": 9,
+     "rank": 1,
+     "tone": null,
+     "quote": "Tessuti Fabrics (Melbourne CBD)"
+    },
+    {
+     "store_name": "The Ribbon Rose",
+     "store_key": "ribbon rose",
+     "is_ours": 0,
+     "position": 10,
+     "rank": 2,
+     "tone": null,
+     "quote": "The Ribbon Rose / Jimmy\u2019s Buttons (Fitzroy)"
+    },
+    {
+     "store_name": "Jimmy\u2019s Buttons",
+     "store_key": "jimmy s buttons",
+     "is_ours": 0,
+     "position": 11,
+     "rank": null,
+     "tone": null,
+     "quote": "The Ribbon Rose / Jimmy\u2019s Buttons (Fitzroy)"
+    }
+   ]
+  },
+  {
+   "id": 580,
+   "question": "Where can I find recycled wrapping paper and thin ribbon for a housewarming present in Brighton?",
+   "names_area": true,
+   "kind": "daily",
+   "attempt": 1,
+   "asked_at": "2026-12-20T23:44:14+00:00",
+   "provider": "gemini",
+   "channel": "api",
+   "model": "gemini-3.8-flash",
+   "status": "ok",
+   "error": null,
+   "our_tone": "none",
+   "text": "Brighton has a fantastic selection of independent stationers and eco-friendly shops, particularly clustered around the **North Laine** area. \n\nHere are the best places in town to find recycled wrapping paper and thin ribbon:\n\n### 1. Magazine Brighton (North Laine)\n* **Location:** 23 Trafalgar Street\n* **Why go:** While primarily an independent magazine shop, they have a beautifully curated stationery section near the front. They regularly stock high-quality, eco-conscious, design-led wrapping paper printed on recycled stock, often featuring patterns from UK artists. \n\n### 2. Papersmiths (North Laine)\n* **Location:** 21 Sydney Street\n* **Why go:** A paradise for paper lovers. They stock exceptionally stylish wrapping paper\u2014much of which is printed on FSC-certified and recycled paper using vegetable inks. They also usually carry a great selection of high-end accessories, including thin woven ribbons, paper raffia, and twine.\n\n### 3. Present in the Laine (North Laine)\n* **Location:** 34 Gardner Street\n* **Why go:** A brilliant lifestyle and gift boutique. Because they specialise in gifts, they almost always have a lovely basket of individual wrapping paper sheets (many from eco-friendly UK publishers like *Bespoke Verse* or *The Art File* who use 100% recycled paper) and usually carry reels of thin ribbon or cotton cord.\n\n### 4. C\u51c6 (formerly C-\u51c6 / Cultivar) or The Green Centre pop-ups\n* If you want strictly sustainable and zero-waste supplies, keep an eye out for **Harriet's of Hove** (18 Blatchington Rd \u2013 technically Hove, but great for zero-waste twines, brown recycled kraft roll, and paper tapes) or **The Brighton Open Market** on Marshalls Row, where eco-craft stalls often sell biodegradable jute twine, cotton ribbons, and recycled paper.\n\n### 5. Utility (North Laine)\n* **Location:** 47 Gardner Street\n* **Why go:** If you are going for a rustic, minimalist look. They sell classic, heavy-duty brown recycled kraft paper in rolls, alongside natural jute twine, bakers' twine, and simple cotton tape that works brilliantly as thin ribbon.\n\n### 6. Cass Art (Central Brighton)\n* **Location:** 21 Market Street (The Lanes)\n* **Why go:** Don't overlook the main art shop in The Lanes. In their paper and craft department, they have a large collection of natural materials, including rolls of recycled paper, Japanese decorative papers, and an assortment of thin satin ribbons, raffia, and baker\u2019s twine sold by the spool.\n\n### Quick Tip:\nStart at **Trafalgar Street** (right by the station) and walk down through **Sydney Street** and **Gardner Street**. You will pass *Magazine*, *Papersmiths*, and *Present in the Laine* within a 5-minute walk, giving you the best chance of finding the exact aesthetic you want.",
+   "sources": [],
+   "retries": [],
+   "used_search": false,
+   "mentions": [
+    {
+     "store_name": "Magazine Brighton",
+     "store_key": "magazine brighton",
+     "is_ours": 0,
+     "position": 1,
+     "rank": 1,
+     "tone": null,
+     "quote": "Here are the best places in town to find recycled wrapping paper and thin ribbon:  ### 1. Magazine Brighton (North Laine)"
+    },
+    {
+     "store_name": "Papersmiths",
+     "store_key": "papersmiths",
+     "is_ours": 0,
+     "position": 2,
+     "rank": 2,
+     "tone": null,
+     "quote": "### 2. Papersmiths (North Laine)"
+    },
+    {
+     "store_name": "Present in the Laine",
+     "store_key": "present in the laine",
+     "is_ours": 0,
+     "position": 3,
+     "rank": 3,
+     "tone": null,
+     "quote": "### 3. Present in the Laine (North Laine)"
+    },
+    {
+     "store_name": "Harriet's of Hove",
+     "store_key": "harriet s of hove",
+     "is_ours": 0,
+     "position": 4,
+     "rank": 4,
+     "tone": null,
+     "quote": "keep an eye out for **Harriet's of Hove** (18 Blatchington Rd"
+    },
+    {
+     "store_name": "Utility",
+     "store_key": "utility",
+     "is_ours": 0,
+     "position": 5,
+     "rank": 5,
+     "tone": null,
+     "quote": "### 5. Utility (North Laine)"
+    },
+    {
+     "store_name": "Cass Art",
+     "store_key": "cass art",
+     "is_ours": 0,
+     "position": 6,
+     "rank": 6,
+     "tone": null,
+     "quote": "### 6. Cass Art (Central Brighton)"
+    },
+    {
+     "store_name": "Magazine",
+     "store_key": "magazine",
+     "is_ours": 0,
+     "position": 7,
+     "rank": null,
+     "tone": null,
+     "quote": "You will pass *Magazine*, *Papersmiths*, and *Present in the Laine* within a 5-minute walk"
+    }
+   ]
+  }
+ ]
+}
