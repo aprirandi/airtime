@@ -5,7 +5,7 @@
  "run_date": "2026-12-25",
  "run_id": 145,
  "started_at": "2026-12-25T00:14:08+00:00",
- "updated_at": "2026-12-25T00:14:13+00:00",
+ "updated_at": "2026-12-25T00:21:00+00:00",
  "steps": [
   {
    "step": 1,
@@ -72,9 +72,15 @@
   }
  ],
  "current": "ask_questions",
- "progress": null,
- "last_event": "Asking Gemini.",
- "last_event_id": "Bertanya ke Gemini.",
+ "progress": {
+  "done": 11,
+  "total": 12,
+  "unit": "questions asked",
+  "ok": 11,
+  "no_answer": 0
+ },
+ "last_event": "Asked \"Where can I buy greeting cards and wrapping paper in Melbourne?\" (try 2): answered.",
+ "last_event_id": "Bertanya \"Where can I buy greeting cards and wrapping paper in Melbourne?\" (percobaan 2): dijawab.",
  "agents": [
   "asker",
   "analyst"
