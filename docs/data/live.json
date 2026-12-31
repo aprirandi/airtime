@@ -5,7 +5,7 @@
  "run_date": "2026-12-31",
  "run_id": 151,
  "started_at": "2026-12-31T01:01:49+00:00",
- "updated_at": "2026-12-31T01:36:35+00:00",
+ "updated_at": "2026-12-31T01:44:48+00:00",
  "steps": [
   {
    "step": 1,
@@ -32,7 +32,7 @@
    "agent": "asker",
    "title": "Asking Gemini",
    "title_id": "Bertanya ke Gemini",
-   "status": "working"
+   "status": "done"
   },
   {
    "step": 4,
@@ -41,7 +41,7 @@
    "agent": "analyst",
    "title": "Reading the answers",
    "title_id": "Membaca jawaban",
-   "status": "todo"
+   "status": "working"
   },
   {
    "step": 5,
@@ -71,19 +71,17 @@
    "status": "todo"
   }
  ],
- "current": "ask_questions",
+ "current": "extract_mentions",
  "progress": {
-  "done": 9,
+  "done": 4,
   "total": 12,
-  "unit": "questions asked",
-  "ok": 9,
-  "no_answer": 0
+  "unit": "answers read"
  },
- "last_event": "Asked \"Looking for a hardcover sketchbook and a lined journal for my poetry in Prahran this evening.\" (try 1): answered.",
- "last_event_id": "Bertanya \"Looking for a hardcover sketchbook and a lined journal for my poetry in Prahran this evening.\" (percobaan 1): dijawab.",
+ "last_event": "Reading the answer to \"Looking for eco friendly stationery and a fountain pen for my home office in Brighton today.\".",
+ "last_event_id": "Membaca jawaban untuk \"Looking for eco friendly stationery and a fountain pen for my home office in Brighton today.\".",
  "agents": [
   "asker",
   "analyst"
  ],
- "agent_now": "asker"
+ "agent_now": "analyst"
 }
