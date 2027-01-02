@@ -5,7 +5,7 @@
  "run_date": "2027-01-02",
  "run_id": 153,
  "started_at": "2027-01-02T01:12:37+00:00",
- "updated_at": "2027-01-02T01:13:31+00:00",
+ "updated_at": "2027-01-02T01:20:37+00:00",
  "steps": [
   {
    "step": 1,
@@ -32,7 +32,7 @@
    "agent": "asker",
    "title": "Asking Gemini",
    "title_id": "Bertanya ke Gemini",
-   "status": "working"
+   "status": "done"
   },
   {
    "step": 4,
@@ -41,7 +41,7 @@
    "agent": "analyst",
    "title": "Reading the answers",
    "title_id": "Membaca jawaban",
-   "status": "todo"
+   "status": "done"
   },
   {
    "step": 5,
@@ -50,7 +50,7 @@
    "agent": "analyst",
    "title": "Checking quotes and counting",
    "title_id": "Mengecek kutipan dan menghitung",
-   "status": "todo"
+   "status": "working"
   },
   {
    "step": 6,
@@ -71,19 +71,13 @@
    "status": "todo"
   }
  ],
- "current": "ask_questions",
- "progress": {
-  "done": 1,
-  "total": 12,
-  "unit": "questions asked",
-  "ok": 1,
-  "no_answer": 0
- },
- "last_event": "Asked \"Best stationery shops in Melbourne\" (try 1): answered.",
- "last_event_id": "Bertanya \"Best stationery shops in Melbourne\" (percobaan 1): dijawab.",
+ "current": "verify_and_count",
+ "progress": null,
+ "last_event": "Checking quotes and counting.",
+ "last_event_id": "Mengecek kutipan dan menghitung.",
  "agents": [
   "asker",
   "analyst"
  ],
- "agent_now": "asker"
+ "agent_now": "analyst"
 }
